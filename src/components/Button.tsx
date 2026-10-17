@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import { cn } from '@/lib/cn';
 
-type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
+type ButtonVariant = 'primary' | 'secondary' | 'light' | 'danger' | 'ghost';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 interface ButtonProps extends ComponentProps<'button'> {
@@ -18,6 +18,7 @@ const raisedClasses =
 const variantClasses: Record<ButtonVariant, string> = {
   primary: cn(raisedClasses, 'bg-lantern text-ink hover:bg-[#f7c552]'),
   secondary: cn(raisedClasses, 'bg-bark text-parchment hover:bg-bark-light'),
+  light: cn(raisedClasses, 'bg-white text-ink hover:bg-cloak-white'),
   danger: cn(raisedClasses, 'bg-blood text-parchment hover:bg-[#c93a31]'),
   ghost: 'border-transparent text-text hover:bg-surface-sunken',
 };

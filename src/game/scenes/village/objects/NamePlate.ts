@@ -1,0 +1,59 @@
+import { cssColor, cssVar } from '@/game/theme';
+import Phaser from 'phaser';
+import { NAME_PLATE_SHADOW } from '../config';
+import type { Rect } from '../layout';
+
+/** 양피지 패널 + 잉크 외곽선 이름표. */
+export class NamePlate extends Phaser.GameObjects.Container {
+  /** 부모 원점 기준으로 이름표(그림자 포함)가 차지하는 영역. */
+  readonly bounds: Rect;
+  private plate: Phaser.GameObjects.Graphics;
+  private plateWidth: number;
+  private plateHeight: number;
+
+  /** bottom은 부모 원점 기준, 그림자를 포함한 이름표 아래쪽 위치. */
+  constructor(scene: Phaser.Scene, text: string, bottom: number) {
+    super(scene);
+
+    const label = new Phaser.GameObjects.Text(scene, 0, 0, text, {
+      fontFamily: cssVar('--typeface-display'),
+      fontSize: '22px',
+      color: cssVar('--ink'),
+    }).setOrigin(0.5);
+
+    this.plateWidth = label.width + 24;
+    this.plateHeight = label.height + 8;
+    this.plate = new Phaser.GameObjects.Graphics(scene);
+
+    this.add([this.plate, label]);
+    this.setY(bottom - NAME_PLATE_SHADOW - this.plateHeight / 2);
+    this.bounds = {
+      left: -this.plateWidth / 2,
+      right: this.plateWidth / 2,
+      top: bottom - NAME_PLATE_SHADOW - this.plateHeight,
+      bottom,
+    };
+
+    this.setHighlighted(false);
+  }
+
+  /** 이름표 판을 다시 그린다. 내가 투표한 대상이면 가로등 색으로 칠한다. */
+  setHighlighted(highlighted: boolean) {
+    const { plate, plateWidth: width, plateHeight: height } = this;
+
+    plate.clear();
+    plate.fillStyle(cssColor('--ink'));
+    plate.fillRoundedRect(
+      -width / 2,
+      -height / 2 + NAME_PLATE_SHADOW,
+      width,
+      height,
+      12,
+    );
+    plate.fillStyle(cssColor(highlighted ? '--lantern' : '--parchment'));
+    plate.lineStyle(3, cssColor('--ink'));
+    plate.fillRoundedRect(-width / 2, -height / 2, width, height, 12);
+    plate.strokeRoundedRect(-width / 2, -height / 2, width, height, 12);
+    return this;
+  }
+}

@@ -1,0 +1,15 @@
+import { REGISTRY_KEYS, type VillageRegistry } from '@/game/bridge';
+import type Phaser from 'phaser';
+
+/** registry에서 씬 상태를 읽는다. 아직 set되지 않은 키는 빈 값으로 채운다. */
+export function readVillageState(
+  registry: Phaser.Data.DataManager,
+): VillageRegistry {
+  return {
+    players: registry.get(REGISTRY_KEYS.players) ?? [],
+    voteTally: registry.get(REGISTRY_KEYS.voteTally) ?? null,
+    selectedTargetId: registry.get(REGISTRY_KEYS.selectedTargetId) ?? null,
+    myVote: registry.get(REGISTRY_KEYS.myVote) ?? null,
+    phase: registry.get(REGISTRY_KEYS.phase) ?? null,
+  };
+}
