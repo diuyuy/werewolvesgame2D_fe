@@ -1,0 +1,54 @@
+import type { ComponentProps } from 'react';
+import { cn } from '@/lib/cn';
+
+type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
+type ButtonSize = 'sm' | 'md' | 'lg';
+
+interface ButtonProps extends ComponentProps<'button'> {
+  /** primary는 화면당 하나만 — 가로등 불빛처럼 눈에 띄는 단 하나의 행동 */
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  fullWidth?: boolean;
+}
+
+// 누르면 그림자만큼 내려앉는 스티커 버튼
+const raisedClasses =
+  'border-line shadow-chunky active:translate-y-[3px] active:shadow-[0_1px_0_0_var(--line)] disabled:shadow-none';
+
+const variantClasses: Record<ButtonVariant, string> = {
+  primary: cn(raisedClasses, 'bg-lantern text-ink hover:bg-[#f7c552]'),
+  secondary: cn(raisedClasses, 'bg-bark text-parchment hover:bg-bark-light'),
+  danger: cn(raisedClasses, 'bg-blood text-parchment hover:bg-[#c93a31]'),
+  ghost: 'border-transparent text-text hover:bg-surface-sunken',
+};
+
+const sizeClasses: Record<ButtonSize, string> = {
+  sm: 'min-h-9 px-3 text-body',
+  md: 'min-h-11 px-5 text-lead',
+  lg: 'min-h-14 px-7 text-title',
+};
+
+export function Button({
+  variant = 'secondary',
+  size = 'md',
+  fullWidth = false,
+  type = 'button',
+  className,
+  ...props
+}: ButtonProps) {
+  return (
+    <button
+      type={type}
+      className={cn(
+        'inline-flex cursor-pointer items-center justify-center gap-2 rounded-control border-3 font-display',
+        'transition-[translate,box-shadow,background-color] duration-100 ease-out',
+        'disabled:pointer-events-none disabled:opacity-45',
+        variantClasses[variant],
+        sizeClasses[size],
+        fullWidth && 'w-full',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
