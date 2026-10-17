@@ -140,22 +140,12 @@ export default function GameScreen() {
 
       {/* 낮 투표는 DAY 페이즈에만 가능 */}
       <div
-        className="absolute right-4 bottom-4 flex w-32 flex-col gap-3 sm:right-6 sm:bottom-6 sm:w-40"
+        className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-3 sm:bottom-6 sm:gap-4"
         hidden={isNight}
       >
         <Button
-          variant="primary"
-          fullWidth
-          disabled={selectedTargetId === null}
-          onClick={() => selectedTargetId && submitVote(selectedTargetId)}
-        >
-          <Vote className="size-5" aria-hidden />
-          투표하기
-        </Button>
-        <Button
           variant="light"
-          fullWidth
-          className="relative"
+          className="relative w-32 sm:w-40"
           aria-pressed={myVote === 'SKIP'}
           onClick={() => submitVote('SKIP')}
         >
@@ -167,6 +157,15 @@ export default function GameScreen() {
           >
             {voteTally.skip}
           </span>
+        </Button>
+        <Button
+          variant="primary"
+          className="w-32 sm:w-40"
+          disabled={selectedTargetId === null}
+          onClick={() => selectedTargetId && submitVote(selectedTargetId)}
+        >
+          <Vote className="size-5" aria-hidden />
+          투표하기
         </Button>
       </div>
     </main>
