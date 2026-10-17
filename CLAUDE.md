@@ -29,6 +29,11 @@ use `pnpm type`
 
 `pnpm prettier --write .`
 
+## Reference
+
+- Feature Spec: `reference/feature-spec.md`
+- Game Images: `public/images`
+
 ## Rules
 
 1. Ensure the UI is implemented with a responsive design.
