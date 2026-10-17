@@ -1,4 +1,10 @@
-import { GAME_EVENTS, REGISTRY_KEYS } from '@/game/bridge';
+import {
+  GAME_EVENTS,
+  REGISTRY_KEYS,
+  RENDER_SCALE,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
+} from '@/game/bridge';
 import type { PlayerId } from '@/types/types';
 import Phaser from 'phaser';
 import { preloadVillageAssets, TEXTURES } from './assets';
@@ -22,6 +28,11 @@ export class VillageScene extends Phaser.Scene {
   }
 
   create() {
+    // 캔버스는 RENDER_SCALE배 크기이므로 카메라를 그만큼 확대해 월드 전체를 맞춘다.
+    this.cameras.main
+      .setZoom(RENDER_SCALE)
+      .centerOn(WORLD_WIDTH / 2, WORLD_HEIGHT / 2);
+
     this.add.image(0, 0, TEXTURES.background).setOrigin(0);
     // 좌석(캐릭터·이름표)은 밤에도 잘 보이도록 밤 연출 위에 그린다.
     this.nightOverlay = new NightOverlay(this);

@@ -3,6 +3,7 @@ import { MOCK_PLAYERS, MOCK_VOTE_TALLY } from '@/game/mock';
 import {
   GAME_EVENTS,
   REGISTRY_KEYS,
+  RENDER_SCALE,
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from '@/game/bridge';
@@ -61,9 +62,12 @@ export default function GameScreen() {
         scale: {
           mode: Phaser.Scale.FIT,
           autoCenter: Phaser.Scale.CENTER_BOTH,
-          width: WORLD_WIDTH,
-          height: WORLD_HEIGHT,
+          width: Math.round(WORLD_WIDTH * RENDER_SCALE),
+          height: Math.round(WORLD_HEIGHT * RENDER_SCALE),
         },
+        // 큰 원본 텍스처를 크게 축소해 그리므로 mipmap으로 외곽선 뭉개짐을 줄인다.
+        // Phaser는 2의 거듭제곱 크기 텍스처에만 mipmap을 만든다.
+        render: { mipmapFilter: 'LINEAR_MIPMAP_LINEAR' },
         scene: [VillageScene],
       });
       instance.registry.set(REGISTRY_KEYS.players, MOCK_PLAYERS);

@@ -1,3 +1,4 @@
+import { RENDER_SCALE } from '@/game/bridge';
 import { cssColor, cssVar } from '@/game/theme';
 import type { PlayerId, PublicPlayer } from '@/types/types';
 import Phaser from 'phaser';
@@ -107,6 +108,7 @@ export class SeatView {
         fontFamily: cssVar('--typeface-display'),
         fontSize: '24px',
         color: cssVar('--blood-deep'),
+        resolution: RENDER_SCALE,
       },
     ).setOrigin(0.5);
 

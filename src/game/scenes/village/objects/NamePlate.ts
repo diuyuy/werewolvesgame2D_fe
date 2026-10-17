@@ -1,3 +1,4 @@
+import { RENDER_SCALE } from '@/game/bridge';
 import { cssColor, cssVar } from '@/game/theme';
 import Phaser from 'phaser';
 import { NAME_PLATE_SHADOW } from '../config';
@@ -19,6 +20,8 @@ export class NamePlate extends Phaser.GameObjects.Container {
       fontFamily: cssVar('--typeface-display'),
       fontSize: '22px',
       color: cssVar('--ink'),
+      // 카메라 zoom만큼 텍스트 캔버스도 크게 그려야 선명하다.
+      resolution: RENDER_SCALE,
     }).setOrigin(0.5);
 
     this.plateWidth = label.width + 24;

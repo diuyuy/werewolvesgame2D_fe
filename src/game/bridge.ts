@@ -35,3 +35,10 @@ export const GAME_EVENTS = {
 /** 월드 크기 = 배경 이미지 원본 크기. 화면 맞춤은 Scale Manager(FIT)가 담당. */
 export const WORLD_WIDTH = 1672;
 export const WORLD_HEIGHT = 941;
+
+/**
+ * 캔버스를 월드 크기의 몇 배 픽셀로 그릴지. 고해상도 화면에서 CSS 확대로 흐려지지 않도록
+ * devicePixelRatio를 따르고, 카메라 zoom으로 월드 좌표는 그대로 유지한다.
+ * 픽셀 수가 제곱으로 늘어나므로 2배까지만 허용한다.
+ */
+export const RENDER_SCALE = Math.min(window.devicePixelRatio || 1, 2);

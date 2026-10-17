@@ -18,27 +18,27 @@ export const SEAT_CLOAKS: CloakColor[] = [
 export const CLEARING = { x: 830, y: 500 };
 export const CHARACTER_RING = { rx: 380, ry: 165 };
 
-export const CHARACTER_SCALE = 0.16;
-export const STUMP_SCALE = 0.075;
+export const CHARACTER_SCALE = 0.5;
+export const STUMP_SCALE = 0.5;
 /** 그루터기 이미지에서 바닥(원점)부터 윗면 중앙까지의 거리 (원본 px). */
-export const STUMP_TOP_OFFSET = 465;
+export const STUMP_TOP_OFFSET = 70;
 
-/** 캐릭터 이미지의 불투명 영역 (원본 px 120~434, 43~491 / 원점 256, 486). */
+/** 캐릭터 이미지의 불투명 영역 (원본 px 36~141, 11~159 / 원점 82, 156). */
 export const CHARACTER_BOUNDS: Rect = {
-  left: -136 * CHARACTER_SCALE,
-  right: 178 * CHARACTER_SCALE,
-  top: -443 * CHARACTER_SCALE,
-  bottom: 5 * CHARACTER_SCALE,
+  left: -46 * CHARACTER_SCALE,
+  right: 59 * CHARACTER_SCALE,
+  top: -145 * CHARACTER_SCALE,
+  bottom: 3 * CHARACTER_SCALE,
 };
-/** 그루터기 이미지의 불투명 영역 (원본 px 168~1257, 218~952 / 원점 713, 937). */
+/** 그루터기 이미지의 불투명 영역 (원본 px 23~190, 30~144 / 원점 107, 140). */
 export const STUMP_BOUNDS: Rect = {
-  left: -545 * STUMP_SCALE,
-  right: 544 * STUMP_SCALE,
-  top: -719 * STUMP_SCALE,
-  bottom: 15 * STUMP_SCALE,
+  left: -84 * STUMP_SCALE,
+  right: 83 * STUMP_SCALE,
+  top: -110 * STUMP_SCALE,
+  bottom: 4 * STUMP_SCALE,
 };
 /** 그루터기 클릭 영역 = 불투명 영역 (원본 텍스처 px). */
-export const STUMP_HIT_AREA = new Phaser.Geom.Rectangle(168, 218, 1089, 734);
+export const STUMP_HIT_AREA = new Phaser.Geom.Rectangle(23, 30, 167, 114);
 /** 선택된 그루터기 바닥에 깔리는 불빛 타원 (월드 px). */
 export const SELECTION_RING = { width: 116, height: 36 };
 /** 대기 중 캐릭터가 위아래로 들썩이는 움직임. 좌석마다 위상을 어긋나게 한다. */
