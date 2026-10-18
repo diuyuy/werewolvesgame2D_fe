@@ -11,19 +11,30 @@ import {
   MOCK_NIGHT_DEATHS,
   MOCK_NIGHT_RESULT,
   MOCK_PLAYERS,
+  MOCK_SHOOTER_IDS,
   MOCK_VOTE_TALLY,
 } from '@/game/mock';
 import { VillageScene } from '@/game/scenes/village/VillageScene';
 import type { Phase, PlayerId, VoteChoice, VoteTally } from '@/types/types';
-import { Moon, SkipForward, Sun, Sunrise, Vote } from 'lucide-react';
+import {
+  Crosshair,
+  Crown,
+  Moon,
+  SkipForward,
+  Sun,
+  Sunrise,
+  Vote,
+} from 'lucide-react';
 import Phaser from 'phaser';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-/** 화면 확인용 mock 페이즈 순서: 낮 → 밤 → 밤 결과 → 낮. */
+/** 화면 확인용 mock 페이즈 순서: 낮 → 밤 → 밤 결과 → 사냥꾼 → 독재자 → 낮. */
 const NEXT_PHASE: Partial<Record<Phase, Phase>> = {
   DAY: 'NIGHT',
   NIGHT: 'NIGHT_RESULT',
-  NIGHT_RESULT: 'DAY',
+  NIGHT_RESULT: 'HUNTER',
+  HUNTER: 'DICTATOR',
+  DICTATOR: 'DAY',
 };
 
 const PHASE_BUTTON: Partial<
@@ -31,7 +42,9 @@ const PHASE_BUTTON: Partial<
 > = {
   DAY: { label: '밤으로', Icon: Moon },
   NIGHT: { label: '아침으로', Icon: Sunrise },
-  NIGHT_RESULT: { label: '낮으로', Icon: Sun },
+  NIGHT_RESULT: { label: '사냥꾼으로', Icon: Crosshair },
+  HUNTER: { label: '독재자로', Icon: Crown },
+  DICTATOR: { label: '낮으로', Icon: Sun },
 };
 
 /** 서버 연동 전까지 내 투표 가중치는 1표로 가정한다. */
@@ -129,9 +142,12 @@ export default function GameScreen() {
     if (!game) return;
 
     const nightResult = phase === 'NIGHT_RESULT';
+    // 사냥꾼·독재자 페이즈는 밤 결과 뒤에 온다.
+    const afterNight =
+      nightResult || phase === 'HUNTER' || phase === 'DICTATOR';
     game.registry.set(
       REGISTRY_KEYS.players,
-      nightResult ? applyDeaths(MOCK_PLAYERS, MOCK_NIGHT_DEATHS) : MOCK_PLAYERS,
+      afterNight ? applyDeaths(MOCK_PLAYERS, MOCK_NIGHT_DEATHS) : MOCK_PLAYERS,
     );
     game.registry.set(
       REGISTRY_KEYS.lastNightResult,
@@ -140,7 +156,18 @@ export default function GameScreen() {
     game.registry.set(REGISTRY_KEYS.phase, phase);
   }, [game, phase]);
 
+  // TODO: 서버 연동 후 사격자는 game.shooterId를 따른다.
+  const shooterId = MOCK_SHOOTER_IDS[phase] ?? null;
+
+  useEffect(() => {
+    if (!game) return;
+
+    game.registry.set(REGISTRY_KEYS.shooterId, shooterId);
+  }, [game, shooterId]);
+
   const isNight = phase === 'NIGHT';
+  // TODO: 서버 연동 후 me.playerId === game.shooterId로 판단한다. 지금은 사격자 시점으로 본다.
+  const isShooter = shooterId !== null;
   const phaseButton = PHASE_BUTTON[phase];
 
   const submitVote = (vote: VoteChoice) => {
@@ -152,6 +179,13 @@ export default function GameScreen() {
   const nextPhase = () => {
     setPhase((prev) => NEXT_PHASE[prev] ?? 'DAY');
     setSelectedTargetId(null);
+  };
+
+  // TODO: 서버 연동 후 페이즈에 따라 'hunter:shoot' / 'dictator:shoot'을
+  // { targetId }와 함께 보내고, 페이즈 전환은 서버 상태를 따른다. 지금은 사격하면 바로 다음 페이즈로 넘어간다.
+  const shoot = () => {
+    if (!selectedTargetId) return;
+    nextPhase();
   };
 
   return (
@@ -204,6 +238,23 @@ export default function GameScreen() {
         >
           <Vote className="size-4 roomy:size-5" aria-hidden />
           투표하기
+        </Button>
+      </div>
+
+      {/* 사냥꾼·독재자 페이즈에 사격자 본인에게만 보인다. 위치·크기는 투표 버튼과 같다. */}
+      <div
+        className="absolute bottom-4 left-1/2 -translate-x-1/2 roomy:bottom-6 short:right-4 short:left-auto short:translate-x-0"
+        hidden={!isShooter}
+      >
+        <Button
+          variant="primary"
+          size="sm"
+          className="w-28 roomy:min-h-11 roomy:w-40 roomy:px-5 roomy:text-lead"
+          disabled={selectedTargetId === null}
+          onClick={shoot}
+        >
+          <Crosshair className="size-4 roomy:size-5" aria-hidden />
+          사격하기
         </Button>
       </div>
     </main>

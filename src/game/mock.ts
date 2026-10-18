@@ -1,4 +1,6 @@
 import type {
+  Phase,
+  PlayerId,
   PublicDeath,
   PublicNightResult,
   PublicPlayer,
@@ -61,6 +63,15 @@ export const MOCK_NIGHT_DEATHS: PublicDeath[] = [
   { playerId: 'player-9', cause: 'DEATH_POTION', team: 'WEREWOLF' },
   { playerId: 'player-12', cause: 'WIZARD_GUESS', team: 'INDEPENDENT' },
 ];
+
+/**
+ * 사격 페이즈 확인용 사격자. 지난밤 늑대에게 죽은 player-4가 사냥꾼, 살아 있는 player-6이 독재자다.
+ * 서버 연동 전까지는 사격 버튼을 보기 위해 화면을 보는 플레이어도 사격자로 둔다.
+ */
+export const MOCK_SHOOTER_IDS: Partial<Record<Phase, PlayerId>> = {
+  HUNTER: 'player-4',
+  DICTATOR: 'player-6',
+};
 
 /** 밤 연출 확인용: 의사 치료와 회복의 물약 치료가 모두 나오도록 고른 지난밤 결과. */
 export const MOCK_NIGHT_RESULT: PublicNightResult = {

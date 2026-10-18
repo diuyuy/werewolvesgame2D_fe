@@ -32,6 +32,14 @@ export function isFacingLeft(cos: number, sin: number): boolean {
   return cos > EPSILON || (Math.abs(cos) <= EPSILON && sin < 0);
 }
 
+/** 사각형의 가운데 점. */
+export function center(rect: Rect) {
+  return {
+    x: (rect.left + rect.right) / 2,
+    y: (rect.top + rect.bottom) / 2,
+  };
+}
+
 /** 원점 기준 좌우 반전된 사각형. */
 export function mirrorRect(rect: Rect): Rect {
   return { ...rect, left: -rect.right, right: -rect.left };

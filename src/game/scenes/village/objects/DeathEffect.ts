@@ -2,7 +2,7 @@ import { cssColor } from '@/game/theme';
 import type { DeathCause } from '@/types/types';
 import Phaser from 'phaser';
 import { BUBBLES, CLAW, LIGHTNING } from '../config';
-import type { Rect } from '../layout';
+import { center, type Rect } from '../layout';
 
 const BUBBLE_TEXTURE = 'fx_bubble';
 
@@ -35,13 +35,6 @@ export function playDeathEffect(
 
 function wait(scene: Phaser.Scene, ms: number) {
   return new Promise<void>((resolve) => scene.time.delayedCall(ms, resolve));
-}
-
-function center(target: Rect): Point {
-  return {
-    x: (target.left + target.right) / 2,
-    y: (target.top + target.bottom) / 2,
-  };
 }
 
 /** 오른쪽 위에서 왼쪽 아래로 그어지는 발톱 자국이 차례로 나타났다가 사라진다. */

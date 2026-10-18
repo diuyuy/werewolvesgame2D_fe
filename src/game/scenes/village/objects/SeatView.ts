@@ -2,8 +2,9 @@ import { RENDER_SCALE } from '@/game/bridge';
 import { cssColor, cssVar } from '@/game/theme';
 import type { PlayerId, PublicPlayer } from '@/types/types';
 import Phaser from 'phaser';
-import { TEXTURES } from '../assets';
+import { TEXTURES, WEAPON_TEXTURES } from '../assets';
 import {
+  AIM,
   CHARACTER_BOUNDS,
   CHARACTER_SCALE,
   DEATH_SCENE,
@@ -15,6 +16,8 @@ import {
   STUMP_HIT_AREA,
   STUMP_SCALE,
   STUMP_TOP_OFFSET,
+  WEAPONS,
+  type Weapon,
 } from '../config';
 import {
   mirrorRect,
@@ -56,6 +59,10 @@ export class SeatView {
   private sprite: Phaser.GameObjects.Container;
   private body: Phaser.GameObjects.Image;
   private detail: Phaser.GameObjects.Image;
+  private cloakColor: number;
+  /** 사격 페이즈에 든 무기. 원점은 손이며 손을 축으로 돌려 겨눈다. */
+  private gun: Phaser.GameObjects.Container | null = null;
+  private weapon: Weapon | null = null;
   private facingLeft: boolean;
   private dead: boolean;
   private bobPhase: number;
@@ -67,7 +74,8 @@ export class SeatView {
     scene: Phaser.Scene,
     player: PublicPlayer,
     totalSeats: number,
-    onStumpClick: (playerId: PlayerId) => void,
+    /** null이면 그루터기를 누를 수 없다. */
+    onStumpClick: ((playerId: PlayerId) => void) | null,
   ) {
     const { x, y, cos, sin, facingLeft } = seatPlacement(
       player.seatIndex,
@@ -78,9 +86,14 @@ export class SeatView {
     this.dead = !player.alive;
 
     // 정렬 기준인 character.y(발 위치)는 고정하고, 안쪽 그림만 들썩이게 한다.
-    const { body, detail } = createCharacterImages(scene, player, facingLeft);
+    const { body, detail, cloakColor } = createCharacterImages(
+      scene,
+      player,
+      facingLeft,
+    );
     this.body = body;
     this.detail = detail;
+    this.cloakColor = cloakColor;
     this.sprite = new Phaser.GameObjects.Container(scene, 0, 0, [body, detail]);
     this.setDead(this.dead);
     this.character = new Phaser.GameObjects.Container(scene, x, y, [
@@ -91,7 +104,7 @@ export class SeatView {
       .setOrigin(0.5, 0.85)
       .setScale(STUMP_SCALE);
 
-    if (player.alive) {
+    if (player.alive && onStumpClick) {
       stumpImage
         .setInteractive({
           hitArea: STUMP_HIT_AREA,
@@ -211,6 +224,89 @@ export class SeatView {
       -IDLE_BOB.amplitude * (0.5 - 0.5 * Math.cos(t + this.bobPhase));
   }
 
+  /** 무기를 들거나(null이면) 내려놓는다. 손은 망토색으로 칠하고 캐릭터 그림 앞에 그린다. */
+  setArmed(weapon: Weapon | null) {
+    if (weapon === this.weapon) return;
+
+    if (this.gun) {
+      this.character.scene.tweens.killTweensOf(this.gun);
+      this.gun.destroy();
+      this.gun = null;
+    }
+    this.weapon = weapon;
+    if (!weapon) {
+      this.face(this.facingLeft);
+      return;
+    }
+
+    const { scene } = this.character;
+    const { origin, scale } = WEAPONS[weapon];
+    const textures = WEAPON_TEXTURES[weapon];
+    const [hand, gun] = [textures.hand, textures.detail].map((key) =>
+      new Phaser.GameObjects.Image(scene, 0, 0, key)
+        .setOrigin(origin.x, origin.y)
+        .setScale(scale),
+    );
+    hand.setTint(this.cloakColor);
+
+    // 왼쪽을 볼 때는 이미지 대신 컨테이너를 뒤집어, 회전 축(손)이 그대로 따라가게 한다.
+    this.gun = new Phaser.GameObjects.Container(scene, 0, 0, [hand, gun]);
+    this.sprite.add(this.gun);
+    this.face(this.facingLeft);
+  }
+
+  /**
+   * 총구를 대상(월드 좌표) 쪽으로 돌린다. 대상이 등 뒤에 있으면 몸을 돌려 겨누고,
+   * null이면 원래 방향으로 총을 수평으로 든다.
+   */
+  aimAt(target: { x: number; y: number } | null) {
+    const { gun } = this;
+    if (!gun) return;
+
+    const facingLeft = target ? target.x < this.character.x : this.facingLeft;
+    this.face(facingLeft);
+
+    let rotation = 0;
+    if (target) {
+      const direction = facingLeft ? -1 : 1;
+      // 바라보는 방향 기준의 앞쪽 거리와 아래쪽 거리로 각도를 구한다.
+      const forward = (target.x - (this.character.x + gun.x)) * direction;
+      const down = target.y - (this.character.y + gun.y);
+      const angle = Phaser.Math.Clamp(
+        Math.atan2(down, Math.max(forward, 1)),
+        -AIM.maxAngle,
+        AIM.maxAngle,
+      );
+      // 뒤집힌 컨테이너는 회전 방향도 거울처럼 바뀐다.
+      rotation = angle * direction;
+    }
+
+    const { scene } = this.character;
+    scene.tweens.killTweensOf(gun);
+    scene.tweens.add({
+      targets: gun,
+      rotation,
+      duration: AIM.turnMs,
+      ease: 'Sine.easeOut',
+    });
+  }
+
+  /** 캐릭터 그림과 총이 바라보는 방향을 바꾼다. 좌석 배치(그루터기 위치)는 그대로 둔다. */
+  private face(left: boolean) {
+    this.body.setFlipX(left);
+    this.detail.setFlipX(left);
+    if (!this.gun) return;
+
+    const direction = left ? -1 : 1;
+    // 방향이 바뀌면 거울에 비친 각도에서 이어서 돌도록 회전도 뒤집는다.
+    if (Math.sign(this.gun.scaleX) !== direction) {
+      this.gun.rotation = -this.gun.rotation;
+    }
+    this.gun
+      .setPosition(AIM.handOffset.x * direction, AIM.handOffset.y)
+      .setScale(direction, 1);
+  }
+
   /** 서 있는 그림과 쓰러진 그림을 바꾼다. */
   private setDead(dead: boolean) {
     this.dead = dead;
@@ -230,6 +326,7 @@ function createCharacterImages(
   facingLeft: boolean,
 ) {
   const cloak = SEAT_CLOAKS[player.seatIndex % SEAT_CLOAKS.length];
+  const cloakColor = cssColor(`--cloak-${cloak}`);
 
   const body = new Phaser.GameObjects.Image(
     scene,
@@ -240,7 +337,7 @@ function createCharacterImages(
     .setOrigin(0.5, 0.95)
     .setScale(CHARACTER_SCALE)
     .setFlipX(facingLeft)
-    .setTint(cssColor(`--cloak-${cloak}`));
+    .setTint(cloakColor);
   const detail = new Phaser.GameObjects.Image(
     scene,
     0,
@@ -251,5 +348,5 @@ function createCharacterImages(
     .setScale(CHARACTER_SCALE)
     .setFlipX(facingLeft);
 
-  return { body, detail };
+  return { body, detail, cloakColor };
 }

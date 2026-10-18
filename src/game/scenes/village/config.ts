@@ -1,4 +1,5 @@
 import type { CloakColor } from '@/components/PlayerAvatar';
+import type { Phase } from '@/types/types';
 import Phaser from 'phaser';
 import type { Rect } from './layout';
 
@@ -47,6 +48,51 @@ export const STUMP_BOUNDS: Rect = {
 export const STUMP_HIT_AREA = new Phaser.Geom.Rectangle(23, 30, 167, 114);
 /** 선택된 그루터기 바닥에 깔리는 불빛 타원 (월드 px). */
 export const SELECTION_RING = { width: 116, height: 36 };
+/** 사격 페이즈에 사격자가 드는 무기. */
+export type Weapon = 'hunterGun' | 'dictatorPistol';
+
+/** 사격 페이즈마다 사격자가 드는 무기. */
+export const SHOOTING_WEAPONS: Partial<Record<Phase, Weapon>> = {
+  HUNTER: 'hunterGun',
+  DICTATOR: 'dictatorPistol',
+};
+
+/**
+ * 무기 이미지(오른쪽을 겨눔)의 손 중심을 원점으로 잡아 캐릭터 손 위치에 붙인다.
+ * 손 크기가 무기마다 비슷해 보이도록 배율을 맞춘다.
+ */
+export const WEAPONS: Record<
+  Weapon,
+  { origin: { x: number; y: number }; scale: number }
+> = {
+  /** 사냥꾼 장총 (360×118). 손(흰 덩어리) 중심 원본 px 106, 75. */
+  hunterGun: { origin: { x: 106 / 360, y: 75 / 118 }, scale: 0.22 },
+  /** 독재자 권총 (274×127). 손 중심 원본 px 64, 69. */
+  dictatorPistol: { origin: { x: 64 / 274, y: 69 / 127 }, scale: 0.22 },
+};
+
+/** 무기를 손을 축으로 돌려 대상을 겨누는 움직임. */
+export const AIM = {
+  /** 캐릭터 발 기준 손 위치 (월드 px, 오른쪽을 볼 때). */
+  handOffset: { x: 18, y: -26 },
+  /** 위아래로 겨눌 수 있는 최대 각도 (라디안). */
+  maxAngle: Math.PI / 3,
+  turnMs: 180,
+};
+/** 사격자가 고른 대상 위에 뜨는 조준선 (월드 px). */
+export const AIM_RETICLE = {
+  radius: 22,
+  /** 원 밖으로 뻗는 눈금 길이와 원 안으로 들어오는 길이. */
+  tickOuter: 10,
+  tickInner: 8,
+  width: 4,
+  outline: 3,
+  /** 나타날 때 크게 시작해 줄어드는 배율. */
+  popScale: 1.6,
+  popMs: 160,
+  /** 천천히 도는 한 바퀴 시간. */
+  spinMs: 6000,
+};
 /** 대기 중 캐릭터가 위아래로 들썩이는 움직임. 좌석마다 위상을 어긋나게 한다. */
 export const IDLE_BOB = { amplitude: 2, periodMs: 2000, seatPhase: 0.9 };
 /**

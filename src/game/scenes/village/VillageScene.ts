@@ -8,25 +8,35 @@ import {
 import type { PlayerId, PublicDeath } from '@/types/types';
 import Phaser from 'phaser';
 import { preloadVillageAssets, TEXTURES } from './assets';
-import { DEATH_SCENE } from './config';
+import { DEATH_SCENE, SHOOTING_WEAPONS, type Weapon } from './config';
 import {
   AnnouncementDialog,
   teamRevealContent,
   type AnnouncementContent,
 } from './objects/AnnouncementDialog';
-import type { Rect } from './layout';
+import { center, type Rect } from './layout';
+import { AimReticle } from './objects/AimReticle';
 import { playDeathEffect } from './objects/DeathEffect';
 import { playHealEffect } from './objects/HealEffect';
 import { NightOverlay } from './objects/NightOverlay';
 import { SeatView } from './objects/SeatView';
 import { readVillageState } from './state';
 
+/** 사격 페이즈의 사격자와 그가 드는 무기. */
+interface Shooter {
+  id: PlayerId;
+  weapon: Weapon;
+}
+
 export class VillageScene extends Phaser.Scene {
   private nightOverlay!: NightOverlay;
   private seatLayer!: Phaser.GameObjects.Container;
   private effectLayer!: Phaser.GameObjects.Container;
   private announcement!: AnnouncementDialog;
+  private aimReticle!: AimReticle;
   private seats = new Map<PlayerId, SeatView>();
+  /** 지금 좌석에 무기를 든 모습으로 그려진 사격자. */
+  private armedShooter: Shooter | null = null;
   /**
    * 사망 연출을 아직 보여 주지 않은 플레이어. 서버 상태에서는 이미 죽었어도
    * 연출 차례가 올 때까지 서 있는 모습으로 그린다.
@@ -58,6 +68,7 @@ export class VillageScene extends Phaser.Scene {
     this.nightOverlay = new NightOverlay(this);
     this.seatLayer = this.add.container();
     this.effectLayer = this.add.container();
+    this.aimReticle = new AimReticle(this, this.reducedMotion);
     // 알림창은 모든 오브젝트 위에 띄운다.
     this.announcement = new AnnouncementDialog(this, this.reducedMotion);
 
@@ -86,11 +97,21 @@ export class VillageScene extends Phaser.Scene {
 
   /** 좌석 구성이 바뀔 때만 다시 만들고, 투표·선택 상태는 기존 오브젝트를 갱신한다. */
   private handleRegistryChange(_parent: unknown, key: string) {
-    if (key === REGISTRY_KEYS.players) {
+    if (key === REGISTRY_KEYS.players || key === REGISTRY_KEYS.shooterId) {
       this.buildSeats();
     } else if (key === REGISTRY_KEYS.phase) {
       this.applyTimeOfDay(true);
-      this.updateSeats();
+      // 사격 페이즈가 시작되거나 끝나 사격자 모습이 바뀔 때만 좌석을 다시 만든다.
+      // 진행 중인 사망 연출이 끊기지 않도록 그 밖에는 기존 좌석을 갱신한다.
+      const shooter = this.activeShooter();
+      if (
+        shooter?.id !== this.armedShooter?.id ||
+        shooter?.weapon !== this.armedShooter?.weapon
+      ) {
+        this.buildSeats();
+      } else {
+        this.updateSeats();
+      }
       this.nightResultPlayed = false;
       void this.playNightResult();
     } else if (key === REGISTRY_KEYS.lastNightResult) {
@@ -177,9 +198,10 @@ export class VillageScene extends Phaser.Scene {
 
   /** 대상 영역 가운데로 카메라를 당겨 확대한다. */
   private focusOn(bounds: Rect) {
+    const { x, y } = center(bounds);
     return this.moveCamera(
-      (bounds.left + bounds.right) / 2,
-      (bounds.top + bounds.bottom) / 2,
+      x,
+      y,
       RENDER_SCALE * DEATH_SCENE.zoom,
       DEATH_SCENE.focusMs,
     );
@@ -212,20 +234,36 @@ export class VillageScene extends Phaser.Scene {
     });
   }
 
+  /** 사격 페이즈(사냥꾼·독재자)의 사격자와 그가 드는 무기. 다른 페이즈면 null. */
+  private activeShooter(): Shooter | null {
+    const { phase, shooterId } = readVillageState(this.registry);
+    const weapon = phase ? SHOOTING_WEAPONS[phase] : undefined;
+    return weapon && shooterId ? { id: shooterId, weapon } : null;
+  }
+
   private buildSeats() {
     const { players } = readVillageState(this.registry);
+    const shooter = this.activeShooter();
+    this.armedShooter = shooter;
 
     this.seatLayer.removeAll(true);
     this.seats.clear();
 
     players.forEach((player) => {
-      // 연출 차례가 오지 않은 사망자는 아직 살아 있는 것처럼 그린다.
-      const shown = this.unrevealedDeathIds.has(player.id)
-        ? { ...player, alive: true }
-        : player;
-      const seat = new SeatView(this, shown, players.length, (playerId) => {
-        this.game.events.emit(GAME_EVENTS.stumpClick, playerId);
-      });
+      const shooting = player.id === shooter?.id;
+      // 연출 차례가 오지 않은 사망자와 사격 중인 사냥꾼(이미 사망)은 살아 있는 것처럼 그린다.
+      const shown =
+        this.unrevealedDeathIds.has(player.id) || shooting
+          ? { ...player, alive: true }
+          : player;
+      // 사격자는 자기 자신을 쏠 수 없다.
+      const onStumpClick = shooting
+        ? null
+        : (playerId: PlayerId) => {
+            this.game.events.emit(GAME_EVENTS.stumpClick, playerId);
+          };
+      const seat = new SeatView(this, shown, players.length, onStumpClick);
+      seat.setArmed(shooting ? shooter.weapon : null);
       this.seatLayer.add([seat.character, seat.stump]);
       this.seats.set(player.id, seat);
     });
@@ -236,7 +274,7 @@ export class VillageScene extends Phaser.Scene {
     this.updateSeats();
   }
 
-  /** 낮 투표가 없는 밤에는 득표 수를 숨긴다. */
+  /** 낮 투표가 없는 밤과 사격 페이즈에는 득표 수를 숨긴다. */
   private updateSeats() {
     const { phase, voteTally, selectedTargetId, myVote } = readVillageState(
       this.registry,
@@ -245,10 +283,27 @@ export class VillageScene extends Phaser.Scene {
     this.seats.forEach((seat, playerId) => {
       seat.render({
         votes: voteTally ? (voteTally.byTarget[playerId] ?? 0) : null,
-        showCount: phase !== 'NIGHT',
+        showCount: phase !== 'NIGHT' && !(phase && SHOOTING_WEAPONS[phase]),
         selected: playerId === selectedTargetId,
         voted: playerId === myVote,
       });
     });
+
+    this.updateAim();
+  }
+
+  /** 사격 페이즈에 고른 대상을 사격자가 무기로 겨누고, 대상 위에 조준선을 띄운다. */
+  private updateAim() {
+    const { selectedTargetId } = readVillageState(this.registry);
+    const shooterId = this.activeShooter()?.id;
+    const shooter = shooterId ? this.seats.get(shooterId) : undefined;
+    const target =
+      shooter && selectedTargetId
+        ? this.seats.get(selectedTargetId)
+        : undefined;
+    const point = target ? center(target.characterBounds) : null;
+
+    shooter?.aimAt(point);
+    this.aimReticle.aimAt(point);
   }
 }

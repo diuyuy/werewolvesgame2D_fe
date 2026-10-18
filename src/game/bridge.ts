@@ -18,6 +18,8 @@ export interface VillageRegistry {
   phase: Phase | null;
   /** 지난밤 결과. NIGHT_RESULT 페이즈가 되면 치료 연출, 사망 연출 후 진영 알림 순으로 보여 준다. */
   lastNightResult: PublicNightResult | null;
+  /** HUNTER / DICTATOR 페이즈 사격자. 서 있는 모습(사냥꾼은 사망했어도)으로 무기를 들고, 고른 대상을 겨눈다. */
+  shooterId: PlayerId | null;
 }
 
 /** 씬 상태는 game.registry로 주입한다. React(추후 소켓)가 값을 바꾸면 씬이 다시 그린다. */
@@ -28,6 +30,7 @@ export const REGISTRY_KEYS = {
   myVote: 'myVote',
   phase: 'phase',
   lastNightResult: 'lastNightResult',
+  shooterId: 'shooterId',
 } as const satisfies { [K in keyof VillageRegistry]: K };
 
 /** 씬 → React 방향 이벤트는 game.events로 보낸다. */

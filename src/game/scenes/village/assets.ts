@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import type { Weapon } from './config';
 
 /** 마을 씬에서 쓰는 텍스처 키. */
 export const TEXTURES = {
@@ -8,6 +9,10 @@ export const TEXTURES = {
   villagerIdleDetail: 'villager_idle_detail',
   villagerDeadBody: 'villager_dead_body',
   villagerDeadDetail: 'villager_dead_detail',
+  hunterGunBody: 'hunter_gun_body',
+  hunterGunDetail: 'hunter_gun_detail',
+  dictatorPistolBody: 'dictator_pistol_body',
+  dictatorPistolDetail: 'dictator_pistol_detail',
 } as const;
 
 const TEXTURE_URLS: Record<keyof typeof TEXTURES, string> = {
@@ -17,7 +22,24 @@ const TEXTURE_URLS: Record<keyof typeof TEXTURES, string> = {
   villagerIdleDetail: '/images/villager_idle_detail.png',
   villagerDeadBody: '/images/villager_dead_body.png',
   villagerDeadDetail: '/images/villager_dead_detail.png',
+  hunterGunBody: '/images/hunter_gun_body.png',
+  hunterGunDetail: '/images/hunter_gun_detail.png',
+  dictatorPistolBody: '/images/dictator_pistol_body.png',
+  dictatorPistolDetail: '/images/dictator_pistol_detail.png',
 };
+
+/** 무기별 손(망토색으로 칠함)과 무기 그림 텍스처. */
+export const WEAPON_TEXTURES: Record<Weapon, { hand: string; detail: string }> =
+  {
+    hunterGun: {
+      hand: TEXTURES.hunterGunBody,
+      detail: TEXTURES.hunterGunDetail,
+    },
+    dictatorPistol: {
+      hand: TEXTURES.dictatorPistolBody,
+      detail: TEXTURES.dictatorPistolDetail,
+    },
+  };
 
 /** 알림창에 쓰는 아이콘 텍스처 키. SVG라 원하는 크기로 래스터화해 불러온다. */
 export const ICON_TEXTURES = {
