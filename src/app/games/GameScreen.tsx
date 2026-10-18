@@ -10,6 +10,7 @@ import {
   applyDeaths,
   MOCK_NIGHT_DEATHS,
   MOCK_NIGHT_RESULT,
+  MOCK_PHASE_SECONDS,
   MOCK_PLAYERS,
   MOCK_SHOOTER_IDS,
   MOCK_VOTE_TALLY,
@@ -154,6 +155,17 @@ export default function GameScreen() {
       nightResult ? MOCK_NIGHT_RESULT : null,
     );
     game.registry.set(REGISTRY_KEYS.phase, phase);
+  }, [game, phase]);
+
+  // TODO: 서버 연동 후 phaseEndsAt을 serverNow와의 차이만큼 보정해 넣는다. 지금은 페이즈가 바뀔 때 mock 시간으로 시작한다.
+  useEffect(() => {
+    if (!game) return;
+
+    const seconds = MOCK_PHASE_SECONDS[phase];
+    game.registry.set(
+      REGISTRY_KEYS.phaseEndsAt,
+      seconds ? Date.now() + seconds * 1000 : null,
+    );
   }, [game, phase]);
 
   // TODO: 서버 연동 후 사격자는 game.shooterId를 따른다.

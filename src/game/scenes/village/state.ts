@@ -13,5 +13,6 @@ export function readVillageState(
     phase: registry.get(REGISTRY_KEYS.phase) ?? null,
     lastNightResult: registry.get(REGISTRY_KEYS.lastNightResult) ?? null,
     shooterId: registry.get(REGISTRY_KEYS.shooterId) ?? null,
+    phaseEndsAt: registry.get(REGISTRY_KEYS.phaseEndsAt) ?? null,
   };
 }

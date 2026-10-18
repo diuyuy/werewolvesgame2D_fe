@@ -111,6 +111,25 @@ export const SEAT_GAP = 10;
 export const NAME_PLATE_GAP = 4;
 export const NAME_PLATE_SHADOW = 3;
 /**
+ * 화면 위쪽 가운데의 페이즈 남은 시간. 시계 아이콘과 m:ss를 보여 준다.
+ * 크기는 월드 px이며, top은 화면에 보이는 영역의 위 끝 기준이다.
+ */
+export const PHASE_CLOCK = {
+  top: 16,
+  paddingX: 18,
+  paddingY: 6,
+  radius: 14,
+  shadow: 4,
+  outline: 3,
+  fontSize: 30,
+  iconRadius: 12,
+  iconGap: 10,
+  /** 숫자 폭이 달라도 판 크기가 흔들리지 않도록 이 문자열 폭만큼 자리를 잡는다. */
+  sampleText: '00:00',
+  /** 이 값(초) 이하로 남으면 위험 색으로 바뀐다. */
+  urgentAt: 10,
+};
+/**
  * 중앙 알림창. 크기는 월드 px이며 높이는 내용에 맞춰 늘어난다.
  * 기본적으로 autoCloseMs 뒤에 닫히고, 그 전에 화면을 누르면 바로 닫힌다.
  */

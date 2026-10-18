@@ -3,6 +3,7 @@ import type {
   PlayerId,
   PublicNightResult,
   PublicPlayer,
+  Timestamp,
   VoteChoice,
   VoteTally,
 } from '@/types/types';
@@ -20,6 +21,11 @@ export interface VillageRegistry {
   lastNightResult: PublicNightResult | null;
   /** HUNTER / DICTATOR 페이즈 사격자. 서 있는 모습(사냥꾼은 사망했어도)으로 무기를 들고, 고른 대상을 겨눈다. */
   shooterId: PlayerId | null;
+  /**
+   * 현재 페이즈가 끝나는 시각 (클라이언트 시계 기준 epoch ms). 서버 시각과의 차이(serverNow)는
+   * 넣는 쪽에서 보정한다. 타이머 없는 페이즈는 null이며 타이머를 숨긴다.
+   */
+  phaseEndsAt: Timestamp | null;
 }
 
 /** 씬 상태는 game.registry로 주입한다. React(추후 소켓)가 값을 바꾸면 씬이 다시 그린다. */
@@ -31,6 +37,7 @@ export const REGISTRY_KEYS = {
   phase: 'phase',
   lastNightResult: 'lastNightResult',
   shooterId: 'shooterId',
+  phaseEndsAt: 'phaseEndsAt',
 } as const satisfies { [K in keyof VillageRegistry]: K };
 
 /** 씬 → React 방향 이벤트는 game.events로 보낸다. */

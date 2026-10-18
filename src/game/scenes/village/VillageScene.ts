@@ -8,7 +8,12 @@ import {
 import type { PlayerId, PublicDeath } from '@/types/types';
 import Phaser from 'phaser';
 import { preloadVillageAssets, TEXTURES } from './assets';
-import { DEATH_SCENE, SHOOTING_WEAPONS, type Weapon } from './config';
+import {
+  DEATH_SCENE,
+  PHASE_CLOCK,
+  SHOOTING_WEAPONS,
+  type Weapon,
+} from './config';
 import {
   AnnouncementDialog,
   teamRevealContent,
@@ -19,6 +24,7 @@ import { AimReticle } from './objects/AimReticle';
 import { playDeathEffect } from './objects/DeathEffect';
 import { playHealEffect } from './objects/HealEffect';
 import { NightOverlay } from './objects/NightOverlay';
+import { PhaseClock } from './objects/PhaseClock';
 import { SeatView } from './objects/SeatView';
 import { readVillageState } from './state';
 
@@ -34,6 +40,7 @@ export class VillageScene extends Phaser.Scene {
   private effectLayer!: Phaser.GameObjects.Container;
   private announcement!: AnnouncementDialog;
   private aimReticle!: AimReticle;
+  private phaseClock!: PhaseClock;
   private seats = new Map<PlayerId, SeatView>();
   /** 지금 좌석에 무기를 든 모습으로 그려진 사격자. */
   private armedShooter: Shooter | null = null;
@@ -71,18 +78,59 @@ export class VillageScene extends Phaser.Scene {
     this.aimReticle = new AimReticle(this, this.reducedMotion);
     // 알림창은 모든 오브젝트 위에 띄운다.
     this.announcement = new AnnouncementDialog(this, this.reducedMotion);
+    this.createHud();
 
     this.buildSeats();
     this.applyTimeOfDay(false);
+    this.phaseClock.setEndsAt(readVillageState(this.registry).phaseEndsAt);
 
     // 처음 set되는 키는 setdata, 이후 값 변경은 changedata로 들어온다.
     this.registry.events.on('setdata', this.handleRegistryChange, this);
     this.registry.events.on('changedata', this.handleRegistryChange, this);
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.layoutHud, this);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.registry.events.off('setdata', this.handleRegistryChange, this);
       this.registry.events.off('changedata', this.handleRegistryChange, this);
+      this.scale.off(Phaser.Scale.Events.RESIZE, this.layoutHud, this);
     });
+  }
+
+  /**
+   * 타이머처럼 화면에 고정되는 HUD는 별도 카메라로 그려 사망 연출의 확대·이동에 휩쓸리지 않게 한다.
+   * HUD 카메라는 지금까지 씬에 추가된 오브젝트를 모두 무시하므로, 월드 오브젝트는 그 전에 만들어야 한다.
+   * (좌석·연출은 각 레이어 컨테이너 안에 추가되므로 레이어만 무시하면 된다.)
+   */
+  private createHud() {
+    const worldObjects = [...this.children.list];
+    this.phaseClock = new PhaseClock(this);
+
+    this.cameras.main.ignore(this.phaseClock);
+    this.cameras
+      .add(0, 0, this.scale.width, this.scale.height)
+      .setZoom(RENDER_SCALE)
+      .centerOn(WORLD_WIDTH / 2, WORLD_HEIGHT / 2)
+      .ignore(worldObjects);
+
+    this.layoutHud();
+  }
+
+  /**
+   * 화면 비율이 월드와 달라 위아래가 잘려도(ENVELOP) 타이머가 보이도록,
+   * 실제로 보이는 영역의 위 끝 기준으로 놓는다.
+   */
+  private layoutHud() {
+    const { displaySize, parentSize } = this.scale;
+    const croppedHeight = Math.max(0, displaySize.height - parentSize.height);
+    const visibleTop =
+      displaySize.height > 0
+        ? (croppedHeight / 2 / displaySize.height) * WORLD_HEIGHT
+        : 0;
+
+    this.phaseClock.setPosition(
+      WORLD_WIDTH / 2,
+      visibleTop + PHASE_CLOCK.top + this.phaseClock.plateHeight / 2,
+    );
   }
 
   /** 화면 가운데에 알림창을 띄운다. 닫히면 resolve된다. */
@@ -91,6 +139,7 @@ export class VillageScene extends Phaser.Scene {
   }
 
   update(time: number) {
+    this.phaseClock.tick(Date.now());
     if (this.reducedMotion) return;
     this.seats.forEach((seat) => seat.bob(time));
   }
@@ -116,6 +165,8 @@ export class VillageScene extends Phaser.Scene {
       void this.playNightResult();
     } else if (key === REGISTRY_KEYS.lastNightResult) {
       void this.playNightResult();
+    } else if (key === REGISTRY_KEYS.phaseEndsAt) {
+      this.phaseClock.setEndsAt(readVillageState(this.registry).phaseEndsAt);
     } else {
       this.updateSeats();
     }
@@ -150,11 +201,18 @@ export class VillageScene extends Phaser.Scene {
     const savedIds = new Set(
       protectedId ? [protectedId, ...healedIds] : healedIds,
     );
-    for (const playerId of savedIds) {
-      await this.playHeal(playerId);
-    }
-    for (const death of lastNightDeaths) {
-      await this.playDeath(death);
+
+    // 연출(진영 알림 포함)이 끝날 때까지 타이머를 숨긴다.
+    this.phaseClock.setSuppressed(true);
+    try {
+      for (const playerId of savedIds) {
+        await this.playHeal(playerId);
+      }
+      for (const death of lastNightDeaths) {
+        await this.playDeath(death);
+      }
+    } finally {
+      this.phaseClock.setSuppressed(false);
     }
   }
 

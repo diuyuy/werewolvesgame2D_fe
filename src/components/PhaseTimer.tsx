@@ -1,4 +1,5 @@
 import { cn } from '@/lib/cn';
+import { formatSeconds } from '@/lib/time';
 
 interface PhaseTimerProps {
   /** 남은 시간 (초) */
@@ -9,13 +10,6 @@ interface PhaseTimerProps {
   /** 이 값 이하로 남으면 위험 색으로 바뀐다 (기본 10초) */
   urgentAt?: number;
   className?: string;
-}
-
-function formatSeconds(seconds: number) {
-  const safe = Math.max(0, Math.ceil(seconds));
-  const m = Math.floor(safe / 60);
-  const s = safe % 60;
-  return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
 /** 타들어가는 심지처럼 줄어드는 페이즈 제한 시간 표시 */

@@ -57,6 +57,15 @@ export const MOCK_VOTE_TALLY: VoteTally = {
   aliveCount: MOCK_PLAYERS.length,
 };
 
+/** 타이머 확인용 페이즈별 제한 시간 (초). */
+export const MOCK_PHASE_SECONDS: Partial<Record<Phase, number>> = {
+  DAY: 120,
+  NIGHT: 60,
+  NIGHT_RESULT: 15,
+  HUNTER: 30,
+  DICTATOR: 30,
+};
+
 /** 밤 연출 확인용: 원인마다 다른 효과가 나오도록 고른 지난밤 사망자. */
 export const MOCK_NIGHT_DEATHS: PublicDeath[] = [
   { playerId: 'player-4', cause: 'WOLF_ATTACK', team: 'CITIZEN' },
