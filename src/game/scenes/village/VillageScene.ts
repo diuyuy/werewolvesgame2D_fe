@@ -5,9 +5,16 @@ import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from '@/game/bridge';
-import type { PlayerId } from '@/types/types';
+import type { PlayerId, PublicDeath } from '@/types/types';
 import Phaser from 'phaser';
 import { preloadVillageAssets, TEXTURES } from './assets';
+import { DEATH_SCENE } from './config';
+import {
+  AnnouncementDialog,
+  teamRevealContent,
+  type AnnouncementContent,
+} from './objects/AnnouncementDialog';
+import { playDeathEffect } from './objects/DeathEffect';
 import { NightOverlay } from './objects/NightOverlay';
 import { SeatView } from './objects/SeatView';
 import { readVillageState } from './state';
@@ -15,7 +22,16 @@ import { readVillageState } from './state';
 export class VillageScene extends Phaser.Scene {
   private nightOverlay!: NightOverlay;
   private seatLayer!: Phaser.GameObjects.Container;
+  private effectLayer!: Phaser.GameObjects.Container;
+  private announcement!: AnnouncementDialog;
   private seats = new Map<PlayerId, SeatView>();
+  /**
+   * 사망 연출을 아직 보여 주지 않은 플레이어. 서버 상태에서는 이미 죽었어도
+   * 연출 차례가 올 때까지 서 있는 모습으로 그린다.
+   */
+  private unrevealedDeathIds = new Set<PlayerId>();
+  /** 이번 NIGHT_RESULT 페이즈의 연출을 이미 시작했는지. 페이즈가 바뀌면 초기화한다. */
+  private nightResultPlayed = false;
   private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     .matches;
 
@@ -29,7 +45,9 @@ export class VillageScene extends Phaser.Scene {
 
   create() {
     // 캔버스는 RENDER_SCALE배 크기이므로 카메라를 그만큼 확대해 월드 전체를 맞춘다.
+    // 사망 연출로 확대·이동해도 월드 밖이 보이지 않도록 경계를 둔다.
     this.cameras.main
+      .setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT)
       .setZoom(RENDER_SCALE)
       .centerOn(WORLD_WIDTH / 2, WORLD_HEIGHT / 2);
 
@@ -37,6 +55,9 @@ export class VillageScene extends Phaser.Scene {
     // 좌석(캐릭터·이름표)은 밤에도 잘 보이도록 밤 연출 위에 그린다.
     this.nightOverlay = new NightOverlay(this);
     this.seatLayer = this.add.container();
+    this.effectLayer = this.add.container();
+    // 알림창은 모든 오브젝트 위에 띄운다.
+    this.announcement = new AnnouncementDialog(this, this.reducedMotion);
 
     this.buildSeats();
     this.applyTimeOfDay(false);
@@ -51,6 +72,11 @@ export class VillageScene extends Phaser.Scene {
     });
   }
 
+  /** 화면 가운데에 알림창을 띄운다. 닫히면 resolve된다. */
+  announce(content: AnnouncementContent) {
+    return this.announcement.show(content);
+  }
+
   update(time: number) {
     if (this.reducedMotion) return;
     this.seats.forEach((seat) => seat.bob(time));
@@ -63,6 +89,10 @@ export class VillageScene extends Phaser.Scene {
     } else if (key === REGISTRY_KEYS.phase) {
       this.applyTimeOfDay(true);
       this.updateSeats();
+      this.nightResultPlayed = false;
+      void this.playNightResult();
+    } else if (key === REGISTRY_KEYS.lastNightDeaths) {
+      void this.playNightResult();
     } else {
       this.updateSeats();
     }
@@ -77,6 +107,77 @@ export class VillageScene extends Phaser.Scene {
     );
   }
 
+  /**
+   * NIGHT_RESULT 페이즈에 지난밤 사망자를 한 명씩 보여 준다.
+   * 페이즈와 사망자 중 어느 쪽이 먼저 들어와도 둘 다 갖춰지면 한 번만 시작한다.
+   */
+  private async playNightResult() {
+    const { phase, lastNightDeaths } = readVillageState(this.registry);
+    if (phase !== 'NIGHT_RESULT' || !lastNightDeaths || this.nightResultPlayed)
+      return;
+
+    this.nightResultPlayed = true;
+    lastNightDeaths.forEach(({ playerId }) =>
+      this.unrevealedDeathIds.add(playerId),
+    );
+    this.buildSeats();
+
+    for (const death of lastNightDeaths) {
+      await this.playDeath(death);
+    }
+  }
+
+  /** 사망자에게 카메라를 당겨 원인별 효과 → 쓰러짐을 보여 주고, 카메라를 되돌린 뒤 진영을 알린다. */
+  private async playDeath({ playerId, cause, team }: PublicDeath) {
+    const seat = this.seats.get(playerId);
+    const player = readVillageState(this.registry).players.find(
+      ({ id }) => id === playerId,
+    );
+
+    if (seat && !this.reducedMotion) {
+      const bounds = seat.characterBounds;
+      await this.moveCamera(
+        (bounds.left + bounds.right) / 2,
+        (bounds.top + bounds.bottom) / 2,
+        RENDER_SCALE * DEATH_SCENE.zoom,
+        DEATH_SCENE.focusMs,
+      );
+      await playDeathEffect(this.effectLayer, cause, bounds);
+      await seat.collapse();
+      await new Promise((resolve) =>
+        this.time.delayedCall(DEATH_SCENE.holdMs, resolve),
+      );
+      // 알림창은 월드 가운데에 그려지므로 카메라를 되돌린 뒤에 띄운다.
+      await this.moveCamera(
+        WORLD_WIDTH / 2,
+        WORLD_HEIGHT / 2,
+        RENDER_SCALE,
+        DEATH_SCENE.returnMs,
+      );
+    }
+
+    this.unrevealedDeathIds.delete(playerId);
+    this.buildSeats();
+
+    // 블라인드 모드면 진영을 알 수 없으므로 알리지 않는다.
+    if (player && team) {
+      await this.announce(teamRevealContent(player, team));
+    }
+  }
+
+  /** 카메라 중심과 확대 배율을 함께 바꾼다. */
+  private moveCamera(x: number, y: number, zoom: number, duration: number) {
+    const camera = this.cameras.main;
+    const ease = 'Sine.easeInOut';
+
+    return new Promise<void>((resolve) => {
+      camera.zoomTo(zoom, duration, ease, true);
+      camera.pan(x, y, duration, ease, true, (_camera, progress) => {
+        if (progress === 1) resolve();
+      });
+    });
+  }
+
   private buildSeats() {
     const { players } = readVillageState(this.registry);
 
@@ -84,7 +185,11 @@ export class VillageScene extends Phaser.Scene {
     this.seats.clear();
 
     players.forEach((player) => {
-      const seat = new SeatView(this, player, players.length, (playerId) => {
+      // 연출 차례가 오지 않은 사망자는 아직 살아 있는 것처럼 그린다.
+      const shown = this.unrevealedDeathIds.has(player.id)
+        ? { ...player, alive: true }
+        : player;
+      const seat = new SeatView(this, shown, players.length, (playerId) => {
         this.game.events.emit(GAME_EVENTS.stumpClick, playerId);
       });
       this.seatLayer.add([seat.character, seat.stump]);

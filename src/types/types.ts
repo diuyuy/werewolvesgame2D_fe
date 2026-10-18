@@ -30,6 +30,16 @@ export type IndependentRole = 'WHITE_WOLF' | 'WIZARD';
 export type RoleId = CitizenRole | WerewolfRole | SharedRole | IndependentRole;
 export type GameMode = 'BLIND' | 'ACCUSATION';
 export type VoteChoice = PlayerId | 'SKIP';
+export type DeathCause =
+  | 'WOLF_ATTACK'
+  | 'WHITE_WOLF_ATTACK'
+  | 'DEATH_POTION'
+  | 'DAY_VOTE'
+  | 'HUNTER_SHOT'
+  | 'DICTATOR_SHOT'
+  | 'DICTATOR_BACKFIRE' // 독재자가 시민을 쏴서 본인도 사망
+  | 'WIZARD_GUESS'
+  | 'WIZARD_BACKFIRE'; // 마법사 추측 실패
 
 // 방장 설정
 export interface TeamCounts {
@@ -137,9 +147,11 @@ export interface PublicPlayer {
   revealedTeam: Team | null;
 }
 
+/** 공개용 사망 정보 (사망 원인 포함, 직업 제외) */
 export interface PublicDeath {
   playerId: PlayerId;
-  /** 블라인드 모드면 null. 사망 원인과 직업은 전송하지 않음. */
+  cause: DeathCause;
+  /** 블라인드 모드면 null */
   team: Team | null;
 }
 

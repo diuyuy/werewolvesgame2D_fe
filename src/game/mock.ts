@@ -1,4 +1,4 @@
-import type { PublicPlayer, VoteTally } from '@/types/types';
+import type { PublicDeath, PublicPlayer, VoteTally } from '@/types/types';
 
 /** 서버 연동 전까지 사용하는 14인 마을 mock 데이터. */
 const NICKNAMES = [
@@ -49,3 +49,23 @@ export const MOCK_VOTE_TALLY: VoteTally = {
   skip: 0,
   aliveCount: MOCK_PLAYERS.length,
 };
+
+/** 밤 연출 확인용: 원인마다 다른 효과가 나오도록 고른 지난밤 사망자. */
+export const MOCK_NIGHT_DEATHS: PublicDeath[] = [
+  { playerId: 'player-4', cause: 'WOLF_ATTACK', team: 'CITIZEN' },
+  { playerId: 'player-9', cause: 'DEATH_POTION', team: 'WEREWOLF' },
+  { playerId: 'player-12', cause: 'WIZARD_GUESS', team: 'INDEPENDENT' },
+];
+
+/** 지난밤 사망자를 반영한 플레이어 목록. */
+export function applyDeaths(
+  players: PublicPlayer[],
+  deaths: PublicDeath[],
+): PublicPlayer[] {
+  return players.map((player) => {
+    const death = deaths.find(({ playerId }) => playerId === player.id);
+    return death
+      ? { ...player, alive: false, revealedTeam: death.team }
+      : player;
+  });
+}

@@ -64,3 +64,86 @@ export const SEAT_GAP = 10;
 /** 그루터기 윗부분과 이름표 사이 간격. */
 export const NAME_PLATE_GAP = 4;
 export const NAME_PLATE_SHADOW = 3;
+/**
+ * 중앙 알림창. 크기는 월드 px이며 높이는 내용에 맞춰 늘어난다.
+ * 기본적으로 autoCloseMs 뒤에 닫히고, 그 전에 화면을 누르면 바로 닫힌다.
+ */
+export const ANNOUNCEMENT = {
+  width: 620,
+  minHeight: 280,
+  padding: 48,
+  radius: 28,
+  shadow: 10,
+  outline: 4,
+  /** 제목·캐릭터·강조 문구 사이 간격. */
+  gap: 28,
+  backdropAlpha: 0.35,
+  characterScale: 0.9,
+  /** 캐릭터 발밑 그림자 타원. */
+  characterShadow: { width: 120, height: 26, alpha: 0.18 },
+  iconSize: 68,
+  iconGap: 16,
+  titleFontSize: 40,
+  messageFontSize: 26,
+  labelFontSize: 52,
+  autoCloseMs: 3000,
+  showMs: 320,
+  hideMs: 200,
+};
+/**
+ * NIGHT_RESULT 사망 연출. 사망자에게 카메라를 당겨 원인별 효과를 보여 주고,
+ * 캐릭터가 쓰러지면 카메라를 되돌린 뒤 진영 알림창을 띄운다.
+ */
+export const DEATH_SCENE = {
+  /** 기본 zoom 대비 확대 배율. */
+  zoom: 1.8,
+  focusMs: 700,
+  returnMs: 600,
+  /** 쓰러진 뒤 카메라를 되돌리기 전까지 머무는 시간. */
+  holdMs: 500,
+  /** 기울어지며 넘어지는 시간과 바닥에 닿은 뒤 출렁이는 시간. */
+  tipMs: 200,
+  settleMs: 260,
+  tipAngle: 24,
+};
+/** 늑대 발톱: 캐릭터를 대각선으로 가르는 자국. 하얀 늑대는 흰 자국을 남긴다. */
+export const CLAW = {
+  count: 3,
+  length: 80,
+  width: 8,
+  /** 자국 사이 간격. */
+  spacing: 18,
+  outline: 2.5,
+  slashMs: 110,
+  staggerMs: 70,
+  holdMs: 300,
+  fadeMs: 300,
+};
+/** 죽음의 물약: 캐릭터 몸에서 독 거품이 피어오른다. */
+export const BUBBLES = {
+  /** 거품 텍스처 반지름 (원본 px). 확대해도 흐려지지 않도록 크게 그리고 줄여서 쓴다. */
+  textureRadius: 32,
+  durationMs: 1300,
+  frequency: 30,
+  lifespan: { min: 600, max: 1000 },
+  scale: { start: 0.18, end: 0.42 },
+  speedY: { min: -150, max: -60 },
+  speedX: { min: -24, max: 24 },
+  /** 캐릭터 몸통 기준 거품이 생기는 영역. */
+  zone: { width: 70, height: 80 },
+};
+/** 마법사 번개: 하늘에서 머리 위로 내리치는 지그재그 번개가 몇 번 깜빡인다. */
+export const LIGHTNING = {
+  height: 420,
+  segments: 9,
+  jitter: 26,
+  flickers: 3,
+  flickerMs: 70,
+  gapMs: 50,
+  glowWidth: 22,
+  outlineWidth: 11,
+  coreWidth: 5,
+  shakeMs: 260,
+  shakeIntensity: 0.008,
+  flashMs: 160,
+};

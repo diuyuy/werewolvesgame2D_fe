@@ -6,12 +6,32 @@ import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from '@/game/bridge';
-import { MOCK_PLAYERS, MOCK_VOTE_TALLY } from '@/game/mock';
+import {
+  applyDeaths,
+  MOCK_NIGHT_DEATHS,
+  MOCK_PLAYERS,
+  MOCK_VOTE_TALLY,
+} from '@/game/mock';
 import { VillageScene } from '@/game/scenes/village/VillageScene';
 import type { Phase, PlayerId, VoteChoice, VoteTally } from '@/types/types';
-import { Moon, SkipForward, Sun, Vote } from 'lucide-react';
+import { Moon, SkipForward, Sun, Sunrise, Vote } from 'lucide-react';
 import Phaser from 'phaser';
 import { useEffect, useMemo, useRef, useState } from 'react';
+
+/** 화면 확인용 mock 페이즈 순서: 낮 → 밤 → 밤 결과 → 낮. */
+const NEXT_PHASE: Partial<Record<Phase, Phase>> = {
+  DAY: 'NIGHT',
+  NIGHT: 'NIGHT_RESULT',
+  NIGHT_RESULT: 'DAY',
+};
+
+const PHASE_BUTTON: Partial<
+  Record<Phase, { label: string; Icon: typeof Moon }>
+> = {
+  DAY: { label: '밤으로', Icon: Moon },
+  NIGHT: { label: '아침으로', Icon: Sunrise },
+  NIGHT_RESULT: { label: '낮으로', Icon: Sun },
+};
 
 /** 서버 연동 전까지 내 투표 가중치는 1표로 가정한다. */
 const MY_VOTE_WEIGHT = 1;
@@ -71,7 +91,6 @@ export default function GameScreen() {
         render: { mipmapFilter: 'LINEAR_MIPMAP_LINEAR' },
         scene: [VillageScene],
       });
-      instance.registry.set(REGISTRY_KEYS.players, MOCK_PLAYERS);
       setGame(instance);
     });
 
@@ -104,13 +123,24 @@ export default function GameScreen() {
     game.registry.set(REGISTRY_KEYS.myVote, myVote);
   }, [game, voteTally, selectedTargetId, myVote]);
 
+  // TODO: 서버 연동 후 플레이어·사망자는 서버 상태를 따른다. 지금은 밤 결과에만 mock 사망자를 반영한다.
   useEffect(() => {
     if (!game) return;
 
+    const nightResult = phase === 'NIGHT_RESULT';
+    game.registry.set(
+      REGISTRY_KEYS.players,
+      nightResult ? applyDeaths(MOCK_PLAYERS, MOCK_NIGHT_DEATHS) : MOCK_PLAYERS,
+    );
+    game.registry.set(
+      REGISTRY_KEYS.lastNightDeaths,
+      nightResult ? MOCK_NIGHT_DEATHS : null,
+    );
     game.registry.set(REGISTRY_KEYS.phase, phase);
   }, [game, phase]);
 
   const isNight = phase === 'NIGHT';
+  const phaseButton = PHASE_BUTTON[phase];
 
   const submitVote = (vote: VoteChoice) => {
     setMyVote(vote);
@@ -118,8 +148,8 @@ export default function GameScreen() {
   };
 
   // TODO: 서버 연동 후 페이즈는 서버 상태를 따른다. 지금은 화면 확인용 mock 전환.
-  const togglePhase = () => {
-    setPhase((prev) => (prev === 'NIGHT' ? 'DAY' : 'NIGHT'));
+  const nextPhase = () => {
+    setPhase((prev) => NEXT_PHASE[prev] ?? 'DAY');
     setSelectedTargetId(null);
   };
 
@@ -130,24 +160,22 @@ export default function GameScreen() {
     >
       <div ref={containerRef} className="size-full" />
 
-      <Button
-        variant="secondary"
-        size="sm"
-        className="absolute top-4 left-4 sm:top-6 sm:left-6"
-        onClick={togglePhase}
-      >
-        {isNight ? (
-          <Sun className="size-4" aria-hidden />
-        ) : (
-          <Moon className="size-4" aria-hidden />
-        )}
-        {isNight ? '낮으로' : '밤으로'}
-      </Button>
+      {phaseButton && (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="absolute top-4 left-4 sm:top-6 sm:left-6"
+          onClick={nextPhase}
+        >
+          <phaseButton.Icon className="size-4" aria-hidden />
+          {phaseButton.label}
+        </Button>
+      )}
 
       {/* 낮 투표는 DAY 페이즈에만 가능. 높이가 낮으면 우측 하단에 세로로 두고 투표하기를 위에 둔다. */}
       <div
         className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-3 roomy:bottom-6 roomy:gap-4 short:right-4 short:left-auto short:translate-x-0 short:flex-col-reverse"
-        hidden={isNight}
+        hidden={phase !== 'DAY'}
       >
         {/* 작은 화면에서는 sm 크기로 시작해 너비·높이가 모두 넉넉하면(roomy) md 크기로 키운다. */}
         <Button

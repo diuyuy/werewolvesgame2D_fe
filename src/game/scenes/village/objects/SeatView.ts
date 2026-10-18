@@ -6,6 +6,7 @@ import { TEXTURES } from '../assets';
 import {
   CHARACTER_BOUNDS,
   CHARACTER_SCALE,
+  DEATH_SCENE,
   IDLE_BOB,
   NAME_PLATE_GAP,
   SEAT_CLOAKS,
@@ -20,6 +21,7 @@ import {
   seatPlacement,
   separationDistance,
   unionRect,
+  type Rect,
 } from '../layout';
 import { NamePlate } from './NamePlate';
 
@@ -52,6 +54,10 @@ export class SeatView {
 
   /** 들썩임을 적용할 캐릭터 그림. */
   private sprite: Phaser.GameObjects.Container;
+  private body: Phaser.GameObjects.Image;
+  private detail: Phaser.GameObjects.Image;
+  private facingLeft: boolean;
+  private dead: boolean;
   private bobPhase: number;
   private ring: Phaser.GameObjects.Graphics;
   private count: Phaser.GameObjects.Text;
@@ -68,9 +74,15 @@ export class SeatView {
       totalSeats,
     );
     this.bobPhase = player.seatIndex * IDLE_BOB.seatPhase;
+    this.facingLeft = facingLeft;
+    this.dead = !player.alive;
 
     // 정렬 기준인 character.y(발 위치)는 고정하고, 안쪽 그림만 들썩이게 한다.
-    this.sprite = createCharacterSprite(scene, player, facingLeft);
+    const { body, detail } = createCharacterImages(scene, player, facingLeft);
+    this.body = body;
+    this.detail = detail;
+    this.sprite = new Phaser.GameObjects.Container(scene, 0, 0, [body, detail]);
+    this.setDead(this.dead);
     this.character = new Phaser.GameObjects.Container(scene, x, y, [
       this.sprite,
     ]);
@@ -142,17 +154,77 @@ export class SeatView {
     this.namePlate.setHighlighted(voted);
   }
 
-  /** 씬 시간으로 높이를 계산해 좌석을 다시 만들어도 움직임이 이어지게 한다. */
+  /** 캐릭터가 차지하는 월드 영역. 카메라 초점과 사망 효과 위치로 쓴다. */
+  get characterBounds(): Rect {
+    const bounds = this.facingLeft
+      ? mirrorRect(CHARACTER_BOUNDS)
+      : CHARACTER_BOUNDS;
+    const { x, y } = this.character;
+    return {
+      left: x + bounds.left,
+      right: x + bounds.right,
+      top: y + bounds.top,
+      bottom: y + bounds.bottom,
+    };
+  }
+
+  /** 바라보는 쪽으로 기울어지다 쓰러진 모습으로 바뀌고, 바닥에 닿으며 출렁인다. 끝나면 resolve된다. */
+  collapse(): Promise<void> {
+    const { scene } = this.character;
+    const direction = this.facingLeft ? -1 : 1;
+
+    scene.tweens.killTweensOf(this.sprite);
+    this.sprite.setY(0);
+
+    return new Promise((resolve) => {
+      scene.tweens.chain({
+        targets: this.sprite,
+        tweens: [
+          {
+            angle: DEATH_SCENE.tipAngle * direction,
+            scaleY: 0.92,
+            duration: DEATH_SCENE.tipMs,
+            ease: 'Quad.easeIn',
+            onComplete: () => {
+              this.setDead(true);
+              this.sprite.setAngle(0).setScale(1.12, 0.84);
+            },
+          },
+          {
+            scaleX: 1,
+            scaleY: 1,
+            duration: DEATH_SCENE.settleMs,
+            ease: 'Back.easeOut',
+          },
+        ],
+        onComplete: () => resolve(),
+      });
+    });
+  }
+
+  /** 씬 시간으로 높이를 계산해 좌석을 다시 만들어도 움직임이 이어지게 한다. 쓰러진 캐릭터는 움직이지 않는다. */
   bob(time: number) {
+    if (this.dead) return;
     const t = (time / IDLE_BOB.periodMs) * Math.PI * 2;
     // 발이 땅 아래로 내려가지 않도록 0 ~ -amplitude 사이에서만 움직인다.
     this.sprite.y =
       -IDLE_BOB.amplitude * (0.5 - 0.5 * Math.cos(t + this.bobPhase));
   }
+
+  /** 서 있는 그림과 쓰러진 그림을 바꾼다. */
+  private setDead(dead: boolean) {
+    this.dead = dead;
+    this.body.setTexture(
+      dead ? TEXTURES.villagerDeadBody : TEXTURES.villagerIdleBody,
+    );
+    this.detail.setTexture(
+      dead ? TEXTURES.villagerDeadDetail : TEXTURES.villagerIdleDetail,
+    );
+  }
 }
 
 /** 망토색을 입힌 캐릭터 그림. 원본 이미지는 오른쪽을 바라본다. */
-function createCharacterSprite(
+function createCharacterImages(
   scene: Phaser.Scene,
   player: PublicPlayer,
   facingLeft: boolean,
@@ -179,5 +251,5 @@ function createCharacterSprite(
     .setScale(CHARACTER_SCALE)
     .setFlipX(facingLeft);
 
-  return new Phaser.GameObjects.Container(scene, 0, 0, [body, detail]);
+  return { body, detail };
 }
