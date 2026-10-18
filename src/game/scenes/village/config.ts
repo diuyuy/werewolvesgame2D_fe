@@ -12,11 +12,17 @@ export const SEAT_CLOAKS: CloakColor[] = [
   'orange',
   'pink',
   'sky',
+  'teal',
+  'lime',
+  'brown',
+  'gray',
+  'black',
+  'white',
 ];
 
 /** 공터(흙바닥) 중심과 캐릭터가 놓이는 타원 반지름 (월드 좌표). */
 export const CLEARING = { x: 830, y: 500 };
-export const CHARACTER_RING = { rx: 380, ry: 165 };
+export const CHARACTER_RING = { rx: 440, ry: 165 };
 
 export const CHARACTER_SCALE = 0.5;
 export const STUMP_SCALE = 0.5;

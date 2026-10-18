@@ -1,5 +1,4 @@
 import { Button } from '@/components/Button';
-import { MOCK_PLAYERS, MOCK_VOTE_TALLY } from '@/game/mock';
 import {
   GAME_EVENTS,
   REGISTRY_KEYS,
@@ -7,6 +6,7 @@ import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from '@/game/bridge';
+import { MOCK_PLAYERS, MOCK_VOTE_TALLY } from '@/game/mock';
 import { VillageScene } from '@/game/scenes/village/VillageScene';
 import type { Phase, PlayerId, VoteChoice, VoteTally } from '@/types/types';
 import { Moon, SkipForward, Sun, Vote } from 'lucide-react';
@@ -60,7 +60,8 @@ export default function GameScreen() {
         parent,
         transparent: true,
         scale: {
-          mode: Phaser.Scale.FIT,
+          // 화면 비율이 월드(16:9)와 달라도 검은 여백 없이 꽉 채우고, 넘치는 쪽을 잘라낸다.
+          mode: Phaser.Scale.ENVELOP,
           autoCenter: Phaser.Scale.CENTER_BOTH,
           width: Math.round(WORLD_WIDTH * RENDER_SCALE),
           height: Math.round(WORLD_HEIGHT * RENDER_SCALE),
@@ -89,6 +90,7 @@ export default function GameScreen() {
     };
 
     game.events.on(GAME_EVENTS.stumpClick, handleStumpClick);
+
     return () => {
       game.events.off(GAME_EVENTS.stumpClick, handleStumpClick);
     };
@@ -142,21 +144,23 @@ export default function GameScreen() {
         {isNight ? '낮으로' : '밤으로'}
       </Button>
 
-      {/* 낮 투표는 DAY 페이즈에만 가능 */}
+      {/* 낮 투표는 DAY 페이즈에만 가능. 높이가 낮으면 우측 하단에 세로로 두고 투표하기를 위에 둔다. */}
       <div
-        className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-3 sm:bottom-6 sm:gap-4"
+        className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-3 roomy:bottom-6 roomy:gap-4 short:right-4 short:left-auto short:translate-x-0 short:flex-col-reverse"
         hidden={isNight}
       >
+        {/* 작은 화면에서는 sm 크기로 시작해 너비·높이가 모두 넉넉하면(roomy) md 크기로 키운다. */}
         <Button
           variant="light"
-          className="relative w-32 sm:w-40"
+          size="sm"
+          className="relative w-28 roomy:min-h-11 roomy:w-40 roomy:px-5 roomy:text-lead"
           aria-pressed={myVote === 'SKIP'}
           onClick={() => submitVote('SKIP')}
         >
-          <SkipForward className="size-5" aria-hidden />
+          <SkipForward className="size-4 roomy:size-5" aria-hidden />
           건너뛰기
           <span
-            className="absolute -top-3 -right-3 inline-flex min-w-7 items-center justify-center rounded-full border-2 border-line bg-blood px-1.5 font-display text-caption text-parchment shadow-chunky-sm"
+            className="absolute -top-2.5 -right-2.5 inline-flex min-w-6 items-center justify-center rounded-full border-2 border-line bg-blood px-1 font-display text-caption text-parchment shadow-chunky-sm roomy:-top-3 roomy:-right-3 roomy:min-w-7 roomy:px-1.5"
             aria-label={`건너뛰기 ${voteTally.skip}표`}
           >
             {voteTally.skip}
@@ -164,11 +168,12 @@ export default function GameScreen() {
         </Button>
         <Button
           variant="primary"
-          className="w-32 sm:w-40"
+          size="sm"
+          className="w-28 roomy:min-h-11 roomy:w-40 roomy:px-5 roomy:text-lead"
           disabled={selectedTargetId === null}
           onClick={() => selectedTargetId && submitVote(selectedTargetId)}
         >
-          <Vote className="size-5" aria-hidden />
+          <Vote className="size-4 roomy:size-5" aria-hidden />
           투표하기
         </Button>
       </div>
