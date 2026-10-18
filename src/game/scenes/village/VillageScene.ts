@@ -36,6 +36,9 @@ interface Shooter {
   weapon: Weapon;
 }
 
+/** 연출 도중 페이즈가 바뀌어 남은 단계를 건너뛸 때 던진다. */
+class StaleSequenceError extends Error {}
+
 export class VillageScene extends Phaser.Scene {
   private nightOverlay!: NightOverlay;
   private seatLayer!: Phaser.GameObjects.Container;
@@ -53,6 +56,8 @@ export class VillageScene extends Phaser.Scene {
   private unrevealedDeathIds = new Set<PlayerId>();
   /** 이번 결과 페이즈(밤·투표·사격 결과)의 연출을 이미 시작했는지. 페이즈가 바뀌면 초기화한다. */
   private resultPlayed = false;
+  /** 페이즈가 바뀔 때마다 올린다. 시작할 때와 값이 다른 결과 연출은 더 이어 가지 않는다. */
+  private sequenceId = 0;
   /**
    * 이번 사격 결과 페이즈에서 사격자가 총을 내려놓았는지. 그 전까지는 쏜 대상을 겨눈 모습으로 그린다.
    * 페이즈가 바뀌면 초기화한다.
@@ -156,12 +161,15 @@ export class VillageScene extends Phaser.Scene {
     if (key === REGISTRY_KEYS.players || key === REGISTRY_KEYS.shooterId) {
       this.buildSeats();
     } else if (key === REGISTRY_KEYS.phase) {
+      const hadUnrevealedDeaths = this.unrevealedDeathIds.size > 0;
+      this.cancelSequence();
       this.applyTimeOfDay(true);
       this.shotDisarmed = false;
-      // 사격 페이즈가 시작되거나 끝나 사격자 모습이 바뀔 때만 좌석을 다시 만든다.
-      // 진행 중인 사망 연출이 끊기지 않도록 그 밖에는 기존 좌석을 갱신한다.
+      // 사격자 모습이 바뀌거나 연출하지 못한 사망자를 쓰러진 모습으로 바꿔야 할 때만 좌석을 다시 만든다.
+      // 진행 중인 쓰러짐 애니메이션이 끊기지 않도록 그 밖에는 기존 좌석을 갱신한다.
       const shooter = this.activeShooter();
       if (
+        hadUnrevealedDeaths ||
         shooter?.id !== this.armedShooter?.id ||
         shooter?.weapon !== this.armedShooter?.weapon
       ) {
@@ -169,7 +177,6 @@ export class VillageScene extends Phaser.Scene {
       } else {
         this.updateSeats();
       }
-      this.resultPlayed = false;
       void this.playNightResult();
       void this.playVoteResult();
       void this.playShotResult();
@@ -205,7 +212,6 @@ export class VillageScene extends Phaser.Scene {
       return;
 
     const { lastNightDeaths, protectedId, healedIds } = lastNightResult;
-    this.resultPlayed = true;
     lastNightDeaths.forEach(({ playerId }) =>
       this.unrevealedDeathIds.add(playerId),
     );
@@ -216,18 +222,14 @@ export class VillageScene extends Phaser.Scene {
       protectedId ? [protectedId, ...healedIds] : healedIds,
     );
 
-    // 연출(진영 알림 포함)이 끝날 때까지 타이머를 숨긴다.
-    this.phaseClock.setSuppressed(true);
-    try {
+    await this.runSequence(async () => {
       for (const playerId of savedIds) {
         await this.playHeal(playerId);
       }
       for (const death of lastNightDeaths) {
         await this.playDeath(death);
       }
-    } finally {
-      this.phaseClock.setSuppressed(false);
-    }
+    });
   }
 
   /**
@@ -239,23 +241,20 @@ export class VillageScene extends Phaser.Scene {
     if (phase !== 'VOTE_RESULT' || !lastVoteResult || this.resultPlayed) return;
 
     const { killed } = lastVoteResult;
-    this.resultPlayed = true;
     if (killed) {
       this.unrevealedDeathIds.add(killed.playerId);
       this.buildSeats();
     }
 
-    // 연출(알림 포함)이 끝날 때까지 타이머를 숨긴다.
-    this.phaseClock.setSuppressed(true);
-    try {
+    await this.runSequence(async () => {
       if (killed) {
         await this.playDeath(killed);
       } else {
-        await this.announce({ title: '아무도 처형되지 않았습니다.' });
+        await this.step(
+          this.announce({ title: '아무도 처형되지 않았습니다.' }),
+        );
       }
-    } finally {
-      this.phaseClock.setSuppressed(false);
-    }
+    });
   }
 
   /**
@@ -270,13 +269,10 @@ export class VillageScene extends Phaser.Scene {
     const { shooterId, targetId, deaths } = lastShotResult;
     // 이미 죽은 사냥꾼, 역효과로 죽는 독재자도 쓰러질 차례까지 서 있는 모습으로 그린다.
     const revealIds = [shooterId, ...deaths.map(({ playerId }) => playerId)];
-    this.resultPlayed = true;
     revealIds.forEach((id) => this.unrevealedDeathIds.add(id));
     this.buildSeats();
 
-    // 연출(진영 알림 포함)이 끝날 때까지 타이머를 숨긴다.
-    this.phaseClock.setSuppressed(true);
-    try {
+    await this.runSequence(async () => {
       if (!this.reducedMotion) await this.playShot(shooterId, targetId, deaths);
 
       this.shotDisarmed = true;
@@ -288,12 +284,52 @@ export class VillageScene extends Phaser.Scene {
       for (const { playerId, team } of deaths) {
         const player = players.find(({ id }) => id === playerId);
         if (player && team && playerId !== shooterId) {
-          await this.announce(teamRevealContent(player, team));
+          await this.step(this.announce(teamRevealContent(player, team)));
         }
       }
+    });
+  }
+
+  /**
+   * 결과 연출을 이번 페이즈에 한 번만 시작하고, 끝날 때까지(진영 알림 포함) 타이머를 숨긴다.
+   * 도중에 페이즈가 바뀌면 남은 단계를 건너뛴다. 연출이 남긴 상태는 cancelSequence가 되돌린다.
+   */
+  private async runSequence(sequence: () => Promise<void>) {
+    const id = this.sequenceId;
+    this.resultPlayed = true;
+    this.phaseClock.setSuppressed(true);
+    try {
+      await sequence();
+    } catch (error) {
+      if (!(error instanceof StaleSequenceError)) throw error;
     } finally {
-      this.phaseClock.setSuppressed(false);
+      if (id === this.sequenceId) this.phaseClock.setSuppressed(false);
     }
+  }
+
+  /** 연출 단계 하나를 기다린다. 그동안 페이즈가 바뀌었으면 연출을 멈춘다. */
+  private async step<T>(promise: Promise<T>) {
+    const id = this.sequenceId;
+    const result = await promise;
+    if (id !== this.sequenceId) throw new StaleSequenceError();
+    return result;
+  }
+
+  /**
+   * 진행 중인 결과 연출을 멈추고 연출이 바꿔 둔 카메라·타이머를 되돌린다.
+   * 아직 연출하지 못한 사망자는 바로 쓰러진 모습으로 그리도록 목록을 비운다.
+   * 이미 띄운 알림창은 스스로 줄을 세우므로 그대로 둔다.
+   */
+  private cancelSequence() {
+    this.sequenceId += 1;
+    this.resultPlayed = false;
+    this.unrevealedDeathIds.clear();
+    this.phaseClock.setSuppressed(false);
+
+    const camera = this.cameras.main;
+    camera.resetFX();
+    camera.zoomEffect.reset();
+    camera.setZoom(RENDER_SCALE).centerOn(WORLD_WIDTH / 2, WORLD_HEIGHT / 2);
   }
 
   /**
@@ -314,7 +350,7 @@ export class VillageScene extends Phaser.Scene {
 
     // 누구를 겨눴는지 보이도록 잠시 겨눈 채 머문다.
     // 그동안 좌석이 다시 만들어질 수 있으므로 좌석은 그 뒤에 찾는다.
-    await this.wait(SHOT_SCENE.aimHoldMs);
+    await this.step(this.wait(SHOT_SCENE.aimHoldMs));
     const shooter = this.seats.get(shooterId);
 
     if (targetId) {
@@ -323,14 +359,16 @@ export class VillageScene extends Phaser.Scene {
         ...hits.map(async ({ playerId, cause }) => {
           const seat = this.seats.get(playerId);
           if (!seat) return;
-          await playDeathEffect(this.effectLayer, cause, seat.characterBounds);
+          await this.step(
+            playDeathEffect(this.effectLayer, cause, seat.characterBounds),
+          );
           await seat.collapse();
         }),
       ]);
     }
 
     if (!shooter) return;
-    await this.wait(SHOT_SCENE.holdMs);
+    await this.step(this.wait(SHOT_SCENE.holdMs));
     if (backfire) {
       const hand = shooter.handPoint;
       const area = hand
@@ -339,16 +377,16 @@ export class VillageScene extends Phaser.Scene {
       // 터지는 순간 총이 사라져 불꽃에 가려지게 한다.
       shooter.setArmed(null);
       this.shotDisarmed = true;
-      await playDeathEffect(this.effectLayer, backfire.cause, area);
-      await shooter.collapse();
+      await this.step(playDeathEffect(this.effectLayer, backfire.cause, area));
+      await this.step(shooter.collapse());
     } else {
-      await shooter.disarm();
+      await this.step(shooter.disarm());
       this.shotDisarmed = true;
       if (!shooterAlive) {
-        await shooter.collapse();
+        await this.step(shooter.collapse());
       }
     }
-    await this.wait(SHOT_SCENE.holdMs);
+    await this.step(this.wait(SHOT_SCENE.holdMs));
   }
 
   /** 치료된 플레이어에게 카메라를 당겨 초록빛 치료 효과를 보여 주고 카메라를 되돌린다. 알림창은 띄우지 않는다. */
@@ -357,10 +395,10 @@ export class VillageScene extends Phaser.Scene {
     if (!seat || this.reducedMotion) return;
 
     const bounds = seat.characterBounds;
-    await this.focusOn(bounds);
-    await playHealEffect(this.effectLayer, bounds);
-    await this.wait(DEATH_SCENE.holdMs);
-    await this.resetCamera();
+    await this.step(this.focusOn(bounds));
+    await this.step(playHealEffect(this.effectLayer, bounds));
+    await this.step(this.wait(DEATH_SCENE.holdMs));
+    await this.step(this.resetCamera());
   }
 
   /** 사망자에게 카메라를 당겨 원인별 효과 → 쓰러짐을 보여 주고, 카메라를 되돌린 뒤 진영을 알린다. */
@@ -372,12 +410,12 @@ export class VillageScene extends Phaser.Scene {
 
     if (seat && !this.reducedMotion) {
       const bounds = seat.characterBounds;
-      await this.focusOn(bounds);
-      await playDeathEffect(this.effectLayer, cause, bounds);
-      await seat.collapse();
-      await this.wait(DEATH_SCENE.holdMs);
+      await this.step(this.focusOn(bounds));
+      await this.step(playDeathEffect(this.effectLayer, cause, bounds));
+      await this.step(seat.collapse());
+      await this.step(this.wait(DEATH_SCENE.holdMs));
       // 알림창은 월드 가운데에 그려지므로 카메라를 되돌린 뒤에 띄운다.
-      await this.resetCamera();
+      await this.step(this.resetCamera());
     }
 
     this.unrevealedDeathIds.delete(playerId);
@@ -385,7 +423,7 @@ export class VillageScene extends Phaser.Scene {
 
     // 블라인드 모드면 진영을 알 수 없으므로 알리지 않는다.
     if (player && team) {
-      await this.announce(teamRevealContent(player, team));
+      await this.step(this.announce(teamRevealContent(player, team)));
     }
   }
 
