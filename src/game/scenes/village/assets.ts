@@ -16,7 +16,7 @@ export const TEXTURES = {
 } as const;
 
 const TEXTURE_URLS: Record<keyof typeof TEXTURES, string> = {
-  background: '/images/background.png',
+  background: '/images/background.webp',
   stump: '/images/stump.png',
   villagerIdleBody: '/images/villager_idle_body.png',
   villagerIdleDetail: '/images/villager_idle_detail.png',
