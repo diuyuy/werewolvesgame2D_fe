@@ -8,12 +8,14 @@ import {
 } from '@/game/bridge';
 import {
   applyDeaths,
+  applyMayor,
   MOCK_NIGHT_DEATHS,
   MOCK_NIGHT_RESULT,
   MOCK_PHASE_SECONDS,
   MOCK_PLAYERS,
   MOCK_SHOOTER_IDS,
   MOCK_VOTE_TALLY,
+  mockMayorId,
   mockShotResult,
   mockVoteResult,
 } from '@/game/mock';
@@ -41,9 +43,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 /**
  * 화면 확인용 mock 페이즈 순서:
- * 낮 → 투표 결과 → 밤 → 밤 결과 → 사냥꾼 → 사냥꾼 사격 결과 → 독재자 → 독재자 사격 결과 → 낮.
+ * 시장 선거 → 시장 선거 결과 → 밤 → 밤 결과 → … → 낮 → 투표 결과 → 밤 → 밤 결과 → 사냥꾼 → 사냥꾼 사격 결과 → 독재자 → 독재자 사격 결과 → 낮.
  */
 const NEXT_PHASE: Partial<Record<Phase, Phase>> = {
+  MAYOR_ELECTION: 'MAYOR_RESULT',
+  MAYOR_RESULT: 'NIGHT',
   DAY: 'VOTE_RESULT',
   VOTE_RESULT: 'NIGHT',
   NIGHT: 'NIGHT_RESULT',
@@ -68,6 +72,8 @@ function isShotPhase(phase: Phase): phase is ShotPhase {
 const PHASE_BUTTON: Partial<
   Record<Phase, { label: string; Icon: typeof Moon }>
 > = {
+  MAYOR_ELECTION: { label: '투표 마감', Icon: Gavel },
+  MAYOR_RESULT: { label: '밤으로', Icon: Moon },
   DAY: { label: '투표 마감', Icon: Gavel },
   VOTE_RESULT: { label: '밤으로', Icon: Moon },
   NIGHT: { label: '아침으로', Icon: Sunrise },
@@ -98,11 +104,12 @@ function applyMyVote(base: VoteTally, vote: VoteChoice | null): VoteTally {
 export default function GameScreen() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [game, setGame] = useState<Phaser.Game | null>(null);
-  const [phase, setPhase] = useState<Phase>('DAY');
+  const [phase, setPhase] = useState<Phase>('MAYOR_ELECTION');
   const [selectedTargetId, setSelectedTargetId] = useState<PlayerId | null>(
     null,
   );
   const [myVote, setMyVote] = useState<VoteChoice | null>(null);
+  const [mayorId, setMayorId] = useState<PlayerId | null>(null);
   const [voteResult, setVoteResult] = useState<PublicVoteResult | null>(null);
   const [shotResults, setShotResults] = useState<
     Partial<Record<ShotPhase, PublicShotResult>>
@@ -172,7 +179,7 @@ export default function GameScreen() {
     game.registry.set(REGISTRY_KEYS.myVote, myVote);
   }, [game, voteTally, selectedTargetId, myVote]);
 
-  // TODO: 서버 연동 후 플레이어·사망자는 서버 상태를 따른다. 지금은 밤·투표·사격 결과에만 mock 사망자를 반영한다.
+  // TODO: 서버 연동 후 플레이어·사망자는 서버 상태를 따른다. 지금은 밤·투표·사격 결과에만 mock 사망자를, 시장 선거 뒤에는 mock 시장을 반영한다.
   useEffect(() => {
     if (!game) return;
 
@@ -200,11 +207,12 @@ export default function GameScreen() {
       (shotPhase) => SHOT_PHASES[shotPhase] === phase,
     );
     const shotResult = resultOf ? (shotResults[resultOf] ?? null) : null;
+    const players = applyMayor(MOCK_PLAYERS, mayorId);
     game.registry.set(
       REGISTRY_KEYS.players,
       order >= 0
-        ? applyDeaths(MOCK_PLAYERS, [...MOCK_NIGHT_DEATHS, ...shotDeaths])
-        : applyDeaths(MOCK_PLAYERS, executed),
+        ? applyDeaths(players, [...MOCK_NIGHT_DEATHS, ...shotDeaths])
+        : applyDeaths(players, executed),
     );
     game.registry.set(
       REGISTRY_KEYS.lastNightResult,
@@ -216,7 +224,7 @@ export default function GameScreen() {
     );
     game.registry.set(REGISTRY_KEYS.lastShotResult, shotResult);
     game.registry.set(REGISTRY_KEYS.phase, phase);
-  }, [game, phase, voteResult, shotResults]);
+  }, [game, phase, mayorId, voteResult, shotResults]);
 
   // TODO: 서버 연동 후 phaseEndsAt을 serverNow와의 차이만큼 보정해 넣는다. 지금은 페이즈가 바뀔 때 mock 시간으로 시작한다.
   useEffect(() => {
@@ -239,6 +247,9 @@ export default function GameScreen() {
   }, [game, shooterId]);
 
   const isNight = phase === 'NIGHT';
+  // 시장 선거도 낮 투표와 같은 화면으로 투표한다. 단, 시장 선거는 건너뛸 수 없다.
+  const isMayorElection = phase === 'MAYOR_ELECTION';
+  const isVoting = phase === 'DAY' || isMayorElection;
   // TODO: 서버 연동 후 me.playerId === game.shooterId로 판단한다. 지금은 사격자 시점으로 본다.
   const isShooter = shooterId !== null;
   const phaseButton = PHASE_BUTTON[phase];
@@ -251,7 +262,10 @@ export default function GameScreen() {
   // TODO: 서버 연동 후 페이즈는 서버 상태를 따른다. 지금은 화면 확인용 mock 전환.
   // targetId는 사격자가 쏜 대상이며, 버튼으로 넘기면 사격 포기로 본다.
   const nextPhase = (targetId: PlayerId | null = null) => {
-    // 낮이 끝나면 내 투표로, 사격 페이즈가 끝나면 사격 대상으로 mock 결과를 만든다.
+    // 시장 선거·낮이 끝나면 내 투표로, 사격 페이즈가 끝나면 사격 대상으로 mock 결과를 만든다.
+    if (phase === 'MAYOR_ELECTION') setMayorId(mockMayorId(myVote, voteTally));
+    // 시장 선거 투표가 낮 투표로 이어지지 않도록 결과 공개가 끝나면 지운다.
+    if (phase === 'MAYOR_RESULT') setMyVote(null);
     if (phase === 'DAY') setVoteResult(mockVoteResult(myVote, voteTally));
     if (isShotPhase(phase) && shooterId) {
       const result = mockShotResult(phase, shooterId, targetId);
@@ -287,16 +301,17 @@ export default function GameScreen() {
         </Button>
       )}
 
-      {/* 낮 투표는 DAY 페이즈에만 가능. 높이가 낮으면 우측 하단에 세로로 두고 투표하기를 위에 둔다. */}
+      {/* 투표는 시장 선거·DAY 페이즈에만 가능. 높이가 낮으면 우측 하단에 세로로 두고 투표하기를 위에 둔다. */}
       <div
         className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-3 roomy:bottom-6 roomy:gap-4 short:right-4 short:left-auto short:translate-x-0 short:flex-col-reverse"
-        hidden={phase !== 'DAY'}
+        hidden={!isVoting}
       >
         {/* 작은 화면에서는 sm 크기로 시작해 너비·높이가 모두 넉넉하면(roomy) md 크기로 키운다. */}
         <Button
           variant="light"
           size="sm"
           className="relative w-28 roomy:min-h-11 roomy:w-40 roomy:px-5 roomy:text-lead"
+          hidden={isMayorElection}
           aria-pressed={myVote === 'SKIP'}
           onClick={() => submitVote('SKIP')}
         >

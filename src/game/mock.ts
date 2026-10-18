@@ -11,7 +11,7 @@ import type {
   VoteTally,
 } from '@/types/types';
 
-/** 서버 연동 전까지 사용하는 14인 마을 mock 데이터. */
+/** 서버 연동 전까지 사용하는 14인 마을 mock 데이터. 시장은 시장 선거 뒤 applyMayor로 정한다. */
 const NICKNAMES = [
   '달빛나그네',
   '도토리',
@@ -35,7 +35,7 @@ export const MOCK_PLAYERS: PublicPlayer[] = NICKNAMES.map((nickname, i) => ({
   seatIndex: i,
   connected: true,
   alive: true,
-  isMayor: i === 2,
+  isMayor: false,
   isHost: i === 0,
   revealedTeam: null,
 }));
@@ -63,6 +63,8 @@ export const MOCK_VOTE_TALLY: VoteTally = {
 
 /** 타이머 확인용 페이즈별 제한 시간 (초). */
 export const MOCK_PHASE_SECONDS: Partial<Record<Phase, number>> = {
+  MAYOR_ELECTION: 60,
+  MAYOR_RESULT: 10,
   DAY: 120,
   NIGHT: 60,
   NIGHT_RESULT: 15,
@@ -113,6 +115,22 @@ export function mockVoteResult(
     votes: null,
     fog: false,
   };
+}
+
+/**
+ * 시장 선거 결과 확인용: 내가 투표한 플레이어가 시장이 된다.
+ * 투표하지 않았으면 최다 득표자가 시장이 된다.
+ */
+export function mockMayorId(
+  vote: VoteChoice | null,
+  tally: VoteTally,
+): PlayerId {
+  if (vote && vote !== 'SKIP') return vote;
+
+  const [topId] = Object.entries(tally.byTarget).reduce((top, entry) =>
+    entry[1] > top[1] ? entry : top,
+  );
+  return topId;
 }
 
 /** 사격 결과 확인용 진영. 지난밤 사망자 진영과 맞추고, 나머지는 시민이다. */
@@ -167,4 +185,15 @@ export function applyDeaths(
       ? { ...player, alive: false, revealedTeam: death.team }
       : player;
   });
+}
+
+/** 시장을 반영한 플레이어 목록. */
+export function applyMayor(
+  players: PublicPlayer[],
+  mayorId: PlayerId | null,
+): PublicPlayer[] {
+  return players.map((player) => ({
+    ...player,
+    isMayor: player.id === mayorId,
+  }));
 }

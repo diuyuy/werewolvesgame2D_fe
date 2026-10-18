@@ -119,8 +119,8 @@ export class SeatView {
 
     // 선택 불빛은 미리 그려 두고 표시 여부만 바꾼다.
     this.ring = new Phaser.GameObjects.Graphics(scene).setVisible(false);
-    this.ring.fillStyle(cssColor('--pond'), 0.45);
-    this.ring.lineStyle(4, cssColor('--pond'));
+    this.ring.fillStyle(cssColor('--blood'), 0.45);
+    this.ring.lineStyle(4, cssColor('--blood'));
     this.ring.fillEllipse(0, 0, SELECTION_RING.width, SELECTION_RING.height);
     this.ring.strokeEllipse(0, 0, SELECTION_RING.width, SELECTION_RING.height);
 
@@ -142,6 +142,7 @@ export class SeatView {
       scene,
       player.nickname,
       STUMP_BOUNDS.top - NAME_PLATE_GAP,
+      player.isMayor,
     );
 
     // 그루터기(+이름표)가 캐릭터와 겹치지 않는 가장 가까운 거리만큼 바깥쪽으로 배치

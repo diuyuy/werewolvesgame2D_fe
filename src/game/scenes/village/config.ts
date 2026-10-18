@@ -116,6 +116,8 @@ export const SEAT_GAP = 10;
 /** 그루터기 윗부분과 이름표 사이 간격. */
 export const NAME_PLATE_GAP = 4;
 export const NAME_PLATE_SHADOW = 3;
+/** 시장 이름표에서 이름 오른쪽에 붙는 별. radius는 꼭짓점까지, gap은 이름과의 간격. */
+export const MAYOR_STAR = { radius: 11, innerRatio: 0.45, gap: 5, outline: 2 };
 /**
  * 화면 위쪽 가운데의 페이즈 남은 시간. 시계 아이콘과 m:ss를 보여 준다.
  * 크기는 월드 px이며, top은 화면에 보이는 영역의 위 끝 기준이다.

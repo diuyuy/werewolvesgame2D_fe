@@ -17,7 +17,7 @@ export interface VillageRegistry {
   /** 투표 대상으로 고른(아직 제출 전) 플레이어. */
   selectedTargetId: PlayerId | null;
   myVote: VoteChoice | null;
-  /** 현재 페이즈. NIGHT면 밤 연출을 켠다. */
+  /** 현재 페이즈. NIGHT면 밤 연출을 켜고, MAYOR_RESULT면 시장(isMayor) 선출을 알린다. */
   phase: Phase | null;
   /** 지난밤 결과. NIGHT_RESULT 페이즈가 되면 치료 연출, 사망 연출 후 진영 알림 순으로 보여 준다. */
   lastNightResult: PublicNightResult | null;

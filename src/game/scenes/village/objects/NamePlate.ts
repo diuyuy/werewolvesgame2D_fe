@@ -1,10 +1,10 @@
 import { RENDER_SCALE } from '@/game/bridge';
 import { cssColor, cssVar } from '@/game/theme';
 import Phaser from 'phaser';
-import { NAME_PLATE_SHADOW } from '../config';
+import { MAYOR_STAR, NAME_PLATE_SHADOW } from '../config';
 import type { Rect } from '../layout';
 
-/** 양피지 패널 + 잉크 외곽선 이름표. */
+/** 양피지 패널 + 잉크 외곽선 이름표. 시장이면 이름 오른쪽에 노란 별을 붙인다. */
 export class NamePlate extends Phaser.GameObjects.Container {
   /** 부모 원점 기준으로 이름표(그림자 포함)가 차지하는 영역. */
   readonly bounds: Rect;
@@ -13,7 +13,12 @@ export class NamePlate extends Phaser.GameObjects.Container {
   private plateHeight: number;
 
   /** bottom은 부모 원점 기준, 그림자를 포함한 이름표 아래쪽 위치. */
-  constructor(scene: Phaser.Scene, text: string, bottom: number) {
+  constructor(
+    scene: Phaser.Scene,
+    text: string,
+    bottom: number,
+    mayor = false,
+  ) {
     super(scene);
 
     const label = new Phaser.GameObjects.Text(scene, 0, 0, text, {
@@ -24,11 +29,23 @@ export class NamePlate extends Phaser.GameObjects.Container {
       resolution: RENDER_SCALE,
     }).setOrigin(0.5);
 
-    this.plateWidth = label.width + 24;
+    const starWidth = mayor ? MAYOR_STAR.gap + MAYOR_STAR.radius * 2 : 0;
+    this.plateWidth = label.width + starWidth + 24;
     this.plateHeight = label.height + 8;
     this.plate = new Phaser.GameObjects.Graphics(scene);
-
     this.add([this.plate, label]);
+
+    // 이름과 별을 한 덩어리로 보고 판 가운데에 둔다.
+    if (mayor) {
+      label.setX(-starWidth / 2);
+      this.add(
+        createStar(
+          scene,
+          label.x + label.width / 2 + starWidth - MAYOR_STAR.radius,
+        ),
+      );
+    }
+
     this.setY(bottom - NAME_PLATE_SHADOW - this.plateHeight / 2);
     this.bounds = {
       left: -this.plateWidth / 2,
@@ -59,4 +76,22 @@ export class NamePlate extends Phaser.GameObjects.Container {
     plate.strokeRoundedRect(-width / 2, -height / 2, width, height, 12);
     return this;
   }
+}
+
+/** 중심이 (x, 0)인 오각 별. 가로등 색으로 칠하고 잉크로 테두리를 둘러 노란 이름표 위에서도 보이게 한다. */
+function createStar(scene: Phaser.Scene, x: number) {
+  const { radius, innerRatio, outline } = MAYOR_STAR;
+  const points = Array.from({ length: 10 }, (_, i) => {
+    const r = i % 2 === 0 ? radius : radius * innerRatio;
+    // 첫 꼭짓점이 위를 향하도록 -90도에서 시작한다.
+    const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+    return new Phaser.Math.Vector2(r * Math.cos(angle), r * Math.sin(angle));
+  });
+
+  const star = new Phaser.GameObjects.Graphics(scene, { x, y: 0 });
+  star.fillStyle(cssColor('--lantern'));
+  star.lineStyle(outline, cssColor('--ink'));
+  star.fillPoints(points, true);
+  star.strokePoints(points, true);
+  return star;
 }

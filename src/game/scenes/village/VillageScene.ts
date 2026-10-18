@@ -160,6 +160,7 @@ export class VillageScene extends Phaser.Scene {
   private handleRegistryChange(_parent: unknown, key: string) {
     if (key === REGISTRY_KEYS.players || key === REGISTRY_KEYS.shooterId) {
       this.buildSeats();
+      if (key === REGISTRY_KEYS.players) void this.playMayorResult();
     } else if (key === REGISTRY_KEYS.phase) {
       const hadUnrevealedDeaths = this.unrevealedDeathIds.size > 0;
       this.cancelSequence();
@@ -177,6 +178,7 @@ export class VillageScene extends Phaser.Scene {
       } else {
         this.updateSeats();
       }
+      void this.playMayorResult();
       void this.playNightResult();
       void this.playVoteResult();
       void this.playShotResult();
@@ -200,6 +202,22 @@ export class VillageScene extends Phaser.Scene {
       phase === 'NIGHT',
       animate && !this.reducedMotion,
     );
+  }
+
+  /**
+   * MAYOR_RESULT 페이즈에 선출된 시장을 알린다.
+   * 페이즈와 시장이 정해진 플레이어 목록 중 어느 쪽이 먼저 들어와도 둘 다 갖춰지면 한 번만 시작한다.
+   */
+  private async playMayorResult() {
+    const { phase, players } = readVillageState(this.registry);
+    const mayor = players.find(({ isMayor }) => isMayor);
+    if (phase !== 'MAYOR_RESULT' || !mayor || this.resultPlayed) return;
+
+    await this.runSequence(async () => {
+      await this.step(
+        this.announce({ title: `${mayor.nickname}님이 시장이 되었습니다.` }),
+      );
+    });
   }
 
   /**

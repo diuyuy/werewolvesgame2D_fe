@@ -11,6 +11,8 @@ export type Phase =
   | 'LOBBY'
   | 'ROLE_REVEAL'
   | 'MAYOR_ELECTION'
+  /** 시장 선거 결과 공개. 서버 명세에 아직 없는 페이즈로 `[확인 필요]`. */
+  | 'MAYOR_RESULT'
   | 'NIGHT'
   | 'NIGHT_RESULT'
   | 'HUNTER'
