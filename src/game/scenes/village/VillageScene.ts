@@ -14,7 +14,9 @@ import {
   teamRevealContent,
   type AnnouncementContent,
 } from './objects/AnnouncementDialog';
+import type { Rect } from './layout';
 import { playDeathEffect } from './objects/DeathEffect';
+import { playHealEffect } from './objects/HealEffect';
 import { NightOverlay } from './objects/NightOverlay';
 import { SeatView } from './objects/SeatView';
 import { readVillageState } from './state';
@@ -91,7 +93,7 @@ export class VillageScene extends Phaser.Scene {
       this.updateSeats();
       this.nightResultPlayed = false;
       void this.playNightResult();
-    } else if (key === REGISTRY_KEYS.lastNightDeaths) {
+    } else if (key === REGISTRY_KEYS.lastNightResult) {
       void this.playNightResult();
     } else {
       this.updateSeats();
@@ -108,23 +110,43 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /**
-   * NIGHT_RESULT 페이즈에 지난밤 사망자를 한 명씩 보여 준다.
-   * 페이즈와 사망자 중 어느 쪽이 먼저 들어와도 둘 다 갖춰지면 한 번만 시작한다.
+   * NIGHT_RESULT 페이즈에 지난밤 치료된 플레이어, 사망자를 차례로 한 명씩 보여 준다.
+   * 페이즈와 밤 결과 중 어느 쪽이 먼저 들어와도 둘 다 갖춰지면 한 번만 시작한다.
    */
   private async playNightResult() {
-    const { phase, lastNightDeaths } = readVillageState(this.registry);
-    if (phase !== 'NIGHT_RESULT' || !lastNightDeaths || this.nightResultPlayed)
+    const { phase, lastNightResult } = readVillageState(this.registry);
+    if (phase !== 'NIGHT_RESULT' || !lastNightResult || this.nightResultPlayed)
       return;
 
+    const { lastNightDeaths, protectedId, healedIds } = lastNightResult;
     this.nightResultPlayed = true;
     lastNightDeaths.forEach(({ playerId }) =>
       this.unrevealedDeathIds.add(playerId),
     );
     this.buildSeats();
 
+    // 의사 치료와 회복의 물약이 같은 사람을 살렸으면 한 번만 보여 준다.
+    const savedIds = new Set(
+      protectedId ? [protectedId, ...healedIds] : healedIds,
+    );
+    for (const playerId of savedIds) {
+      await this.playHeal(playerId);
+    }
     for (const death of lastNightDeaths) {
       await this.playDeath(death);
     }
+  }
+
+  /** 치료된 플레이어에게 카메라를 당겨 초록빛 치료 효과를 보여 주고 카메라를 되돌린다. 알림창은 띄우지 않는다. */
+  private async playHeal(playerId: PlayerId) {
+    const seat = this.seats.get(playerId);
+    if (!seat || this.reducedMotion) return;
+
+    const bounds = seat.characterBounds;
+    await this.focusOn(bounds);
+    await playHealEffect(this.effectLayer, bounds);
+    await this.wait(DEATH_SCENE.holdMs);
+    await this.resetCamera();
   }
 
   /** 사망자에게 카메라를 당겨 원인별 효과 → 쓰러짐을 보여 주고, 카메라를 되돌린 뒤 진영을 알린다. */
@@ -136,24 +158,12 @@ export class VillageScene extends Phaser.Scene {
 
     if (seat && !this.reducedMotion) {
       const bounds = seat.characterBounds;
-      await this.moveCamera(
-        (bounds.left + bounds.right) / 2,
-        (bounds.top + bounds.bottom) / 2,
-        RENDER_SCALE * DEATH_SCENE.zoom,
-        DEATH_SCENE.focusMs,
-      );
+      await this.focusOn(bounds);
       await playDeathEffect(this.effectLayer, cause, bounds);
       await seat.collapse();
-      await new Promise((resolve) =>
-        this.time.delayedCall(DEATH_SCENE.holdMs, resolve),
-      );
+      await this.wait(DEATH_SCENE.holdMs);
       // 알림창은 월드 가운데에 그려지므로 카메라를 되돌린 뒤에 띄운다.
-      await this.moveCamera(
-        WORLD_WIDTH / 2,
-        WORLD_HEIGHT / 2,
-        RENDER_SCALE,
-        DEATH_SCENE.returnMs,
-      );
+      await this.resetCamera();
     }
 
     this.unrevealedDeathIds.delete(playerId);
@@ -163,6 +173,30 @@ export class VillageScene extends Phaser.Scene {
     if (player && team) {
       await this.announce(teamRevealContent(player, team));
     }
+  }
+
+  /** 대상 영역 가운데로 카메라를 당겨 확대한다. */
+  private focusOn(bounds: Rect) {
+    return this.moveCamera(
+      (bounds.left + bounds.right) / 2,
+      (bounds.top + bounds.bottom) / 2,
+      RENDER_SCALE * DEATH_SCENE.zoom,
+      DEATH_SCENE.focusMs,
+    );
+  }
+
+  /** 카메라를 월드 전체가 보이는 처음 상태로 되돌린다. */
+  private resetCamera() {
+    return this.moveCamera(
+      WORLD_WIDTH / 2,
+      WORLD_HEIGHT / 2,
+      RENDER_SCALE,
+      DEATH_SCENE.returnMs,
+    );
+  }
+
+  private wait(ms: number) {
+    return new Promise<void>((resolve) => this.time.delayedCall(ms, resolve));
   }
 
   /** 카메라 중심과 확대 배율을 함께 바꾼다. */

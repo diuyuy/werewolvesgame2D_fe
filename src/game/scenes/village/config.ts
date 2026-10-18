@@ -93,6 +93,7 @@ export const ANNOUNCEMENT = {
 /**
  * NIGHT_RESULT 사망 연출. 사망자에게 카메라를 당겨 원인별 효과를 보여 주고,
  * 캐릭터가 쓰러지면 카메라를 되돌린 뒤 진영 알림창을 띄운다.
+ * 치료 연출도 같은 카메라 움직임을 쓴다.
  */
 export const DEATH_SCENE = {
   /** 기본 zoom 대비 확대 배율. */
@@ -132,7 +133,29 @@ export const BUBBLES = {
   /** 캐릭터 몸통 기준 거품이 생기는 영역. */
   zone: { width: 70, height: 80 },
 };
-/** 마법사 번개: 하늘에서 머리 위로 내리치는 지그재그 번개가 몇 번 깜빡인다. */
+/**
+ * 치료(의사 치료·회복의 물약): 캐릭터가 초록빛에 감싸이고 십자 빛 조각이 피어오른다.
+ * 빛은 밤 가로등처럼 반투명 타원을 가산 합성으로 겹쳐 그린다.
+ */
+export const HEAL = {
+  glow: { width: 150, height: 190, alpha: 0.09, steps: 8 },
+  glowInMs: 350,
+  /** 빛이 밝아졌다 어두워지기를 반복하는 주기와 최저 밝기. */
+  pulseMs: 450,
+  pulseAlpha: 0.6,
+  glowOutMs: 400,
+  /** 십자 텍스처 한 변 (원본 px). 확대해도 흐려지지 않도록 크게 그리고 줄여서 쓴다. */
+  textureSize: 64,
+  durationMs: 1400,
+  frequency: 70,
+  lifespan: { min: 700, max: 1100 },
+  scale: { start: 0.32, end: 0.12 },
+  speedY: { min: -110, max: -50 },
+  speedX: { min: -16, max: 16 },
+  /** 캐릭터 몸통 기준 빛 조각이 생기는 영역. */
+  zone: { width: 80, height: 90 },
+};
+/** 마법사 번개:하늘에서 머리 위로 내리치는 지그재그 번개가 몇 번 깜빡인다. */
 export const LIGHTNING = {
   height: 420,
   segments: 9,

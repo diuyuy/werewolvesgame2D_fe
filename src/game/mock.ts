@@ -1,4 +1,9 @@
-import type { PublicDeath, PublicPlayer, VoteTally } from '@/types/types';
+import type {
+  PublicDeath,
+  PublicNightResult,
+  PublicPlayer,
+  VoteTally,
+} from '@/types/types';
 
 /** 서버 연동 전까지 사용하는 14인 마을 mock 데이터. */
 const NICKNAMES = [
@@ -56,6 +61,13 @@ export const MOCK_NIGHT_DEATHS: PublicDeath[] = [
   { playerId: 'player-9', cause: 'DEATH_POTION', team: 'WEREWOLF' },
   { playerId: 'player-12', cause: 'WIZARD_GUESS', team: 'INDEPENDENT' },
 ];
+
+/** 밤 연출 확인용: 의사 치료와 회복의 물약 치료가 모두 나오도록 고른 지난밤 결과. */
+export const MOCK_NIGHT_RESULT: PublicNightResult = {
+  lastNightDeaths: MOCK_NIGHT_DEATHS,
+  protectedId: 'player-1',
+  healedIds: ['player-7'],
+};
 
 /** 지난밤 사망자를 반영한 플레이어 목록. */
 export function applyDeaths(

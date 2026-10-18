@@ -155,6 +155,15 @@ export interface PublicDeath {
   team: Team | null;
 }
 
+/** 지난밤 결과. NIGHT_RESULT 페이즈에 공개한다. */
+export interface PublicNightResult {
+  lastNightDeaths: PublicDeath[];
+  /** 의사 치료로 살아난 플레이어. */
+  protectedId: PlayerId | null;
+  /** 마녀의 회복의 물약으로 살아난 플레이어. */
+  healedIds: PlayerId[];
+}
+
 export interface PublicDayVote {
   /** 안개여도 투표 완료 여부는 공개. */
   votedIds: PlayerId[];
@@ -207,7 +216,7 @@ export interface PublicGameState {
   infectionNotice: boolean;
   /** 회색 늑대 효과로 낮 시간이 1분으로 고정되었는지. */
   grayWolfActive: boolean;
-  lastNightDeaths: PublicDeath[] | null;
+  lastNightResult: PublicNightResult | null;
   lastVoteResult: PublicVoteResult | null;
   /** HUNTER / DICTATOR 페이즈 사격자. 공개 범위는 원본 명세상 확인 필요. */
   shooterId: PlayerId | null;

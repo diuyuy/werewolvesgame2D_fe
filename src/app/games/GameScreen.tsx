@@ -9,6 +9,7 @@ import {
 import {
   applyDeaths,
   MOCK_NIGHT_DEATHS,
+  MOCK_NIGHT_RESULT,
   MOCK_PLAYERS,
   MOCK_VOTE_TALLY,
 } from '@/game/mock';
@@ -133,8 +134,8 @@ export default function GameScreen() {
       nightResult ? applyDeaths(MOCK_PLAYERS, MOCK_NIGHT_DEATHS) : MOCK_PLAYERS,
     );
     game.registry.set(
-      REGISTRY_KEYS.lastNightDeaths,
-      nightResult ? MOCK_NIGHT_DEATHS : null,
+      REGISTRY_KEYS.lastNightResult,
+      nightResult ? MOCK_NIGHT_RESULT : null,
     );
     game.registry.set(REGISTRY_KEYS.phase, phase);
   }, [game, phase]);

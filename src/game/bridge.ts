@@ -1,7 +1,7 @@
 import type {
   Phase,
   PlayerId,
-  PublicDeath,
+  PublicNightResult,
   PublicPlayer,
   VoteChoice,
   VoteTally,
@@ -16,8 +16,8 @@ export interface VillageRegistry {
   myVote: VoteChoice | null;
   /** 현재 페이즈. NIGHT면 밤 연출을 켠다. */
   phase: Phase | null;
-  /** 지난밤 사망자. NIGHT_RESULT 페이즈가 되면 사망 연출 후 진영을 알린다. */
-  lastNightDeaths: PublicDeath[] | null;
+  /** 지난밤 결과. NIGHT_RESULT 페이즈가 되면 치료 연출, 사망 연출 후 진영 알림 순으로 보여 준다. */
+  lastNightResult: PublicNightResult | null;
 }
 
 /** 씬 상태는 game.registry로 주입한다. React(추후 소켓)가 값을 바꾸면 씬이 다시 그린다. */
@@ -27,7 +27,7 @@ export const REGISTRY_KEYS = {
   selectedTargetId: 'selectedTargetId',
   myVote: 'myVote',
   phase: 'phase',
-  lastNightDeaths: 'lastNightDeaths',
+  lastNightResult: 'lastNightResult',
 } as const satisfies { [K in keyof VillageRegistry]: K };
 
 /** 씬 → React 방향 이벤트는 game.events로 보낸다. */
