@@ -14,12 +14,22 @@ import {
   MOCK_PLAYERS,
   MOCK_SHOOTER_IDS,
   MOCK_VOTE_TALLY,
+  mockShotResult,
+  mockVoteResult,
 } from '@/game/mock';
 import { VillageScene } from '@/game/scenes/village/VillageScene';
-import type { Phase, PlayerId, VoteChoice, VoteTally } from '@/types/types';
+import type {
+  Phase,
+  PlayerId,
+  PublicShotResult,
+  PublicVoteResult,
+  VoteChoice,
+  VoteTally,
+} from '@/types/types';
 import {
   Crosshair,
   Crown,
+  Gavel,
   Moon,
   SkipForward,
   Sun,
@@ -29,23 +39,43 @@ import {
 import Phaser from 'phaser';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-/** 화면 확인용 mock 페이즈 순서: 낮 → 밤 → 밤 결과 → 사냥꾼 → 독재자 → 낮. */
+/**
+ * 화면 확인용 mock 페이즈 순서:
+ * 낮 → 투표 결과 → 밤 → 밤 결과 → 사냥꾼 → 사냥꾼 사격 결과 → 독재자 → 독재자 사격 결과 → 낮.
+ */
 const NEXT_PHASE: Partial<Record<Phase, Phase>> = {
-  DAY: 'NIGHT',
+  DAY: 'VOTE_RESULT',
+  VOTE_RESULT: 'NIGHT',
   NIGHT: 'NIGHT_RESULT',
   NIGHT_RESULT: 'HUNTER',
-  HUNTER: 'DICTATOR',
-  DICTATOR: 'DAY',
+  HUNTER: 'HUNTER_RESULT',
+  HUNTER_RESULT: 'DICTATOR',
+  DICTATOR: 'DICTATOR_RESULT',
+  DICTATOR_RESULT: 'DAY',
 };
+
+/** 사격 페이즈마다 이어지는 사격 결과 페이즈. */
+const SHOT_PHASES = {
+  HUNTER: 'HUNTER_RESULT',
+  DICTATOR: 'DICTATOR_RESULT',
+} as const satisfies Partial<Record<Phase, Phase>>;
+type ShotPhase = keyof typeof SHOT_PHASES;
+
+function isShotPhase(phase: Phase): phase is ShotPhase {
+  return phase in SHOT_PHASES;
+}
 
 const PHASE_BUTTON: Partial<
   Record<Phase, { label: string; Icon: typeof Moon }>
 > = {
-  DAY: { label: '밤으로', Icon: Moon },
+  DAY: { label: '투표 마감', Icon: Gavel },
+  VOTE_RESULT: { label: '밤으로', Icon: Moon },
   NIGHT: { label: '아침으로', Icon: Sunrise },
   NIGHT_RESULT: { label: '사냥꾼으로', Icon: Crosshair },
-  HUNTER: { label: '독재자로', Icon: Crown },
-  DICTATOR: { label: '낮으로', Icon: Sun },
+  HUNTER: { label: '사격 포기', Icon: SkipForward },
+  HUNTER_RESULT: { label: '독재자로', Icon: Crown },
+  DICTATOR: { label: '사격 포기', Icon: SkipForward },
+  DICTATOR_RESULT: { label: '낮으로', Icon: Sun },
 };
 
 /** 서버 연동 전까지 내 투표 가중치는 1표로 가정한다. */
@@ -73,6 +103,10 @@ export default function GameScreen() {
     null,
   );
   const [myVote, setMyVote] = useState<VoteChoice | null>(null);
+  const [voteResult, setVoteResult] = useState<PublicVoteResult | null>(null);
+  const [shotResults, setShotResults] = useState<
+    Partial<Record<ShotPhase, PublicShotResult>>
+  >({});
 
   const voteTally = useMemo(
     () => applyMyVote(MOCK_VOTE_TALLY, myVote),
@@ -138,24 +172,51 @@ export default function GameScreen() {
     game.registry.set(REGISTRY_KEYS.myVote, myVote);
   }, [game, voteTally, selectedTargetId, myVote]);
 
-  // TODO: 서버 연동 후 플레이어·사망자는 서버 상태를 따른다. 지금은 밤 결과에만 mock 사망자를 반영한다.
+  // TODO: 서버 연동 후 플레이어·사망자는 서버 상태를 따른다. 지금은 밤·투표·사격 결과에만 mock 사망자를 반영한다.
   useEffect(() => {
     if (!game) return;
 
     const nightResult = phase === 'NIGHT_RESULT';
-    // 사냥꾼·독재자 페이즈는 밤 결과 뒤에 온다.
-    const afterNight =
-      nightResult || phase === 'HUNTER' || phase === 'DICTATOR';
+    const voteResultPhase = phase === 'VOTE_RESULT';
+    // 사냥꾼·독재자 페이즈와 그 사격 결과는 밤 결과 뒤에 온다.
+    const nightOrder: Phase[] = [
+      'NIGHT_RESULT',
+      'HUNTER',
+      'HUNTER_RESULT',
+      'DICTATOR',
+      'DICTATOR_RESULT',
+    ];
+    const order = nightOrder.indexOf(phase);
+    const executed =
+      voteResultPhase && voteResult?.killed ? [voteResult.killed] : [];
+    // 쏜 대상(과 역효과로 죽은 독재자)은 사격 결과부터 사망 상태로 둔다.
+    const shotDeaths = (Object.keys(SHOT_PHASES) as ShotPhase[]).flatMap(
+      (shotPhase) =>
+        order >= nightOrder.indexOf(SHOT_PHASES[shotPhase])
+          ? (shotResults[shotPhase]?.deaths ?? [])
+          : [],
+    );
+    const resultOf = (Object.keys(SHOT_PHASES) as ShotPhase[]).find(
+      (shotPhase) => SHOT_PHASES[shotPhase] === phase,
+    );
+    const shotResult = resultOf ? (shotResults[resultOf] ?? null) : null;
     game.registry.set(
       REGISTRY_KEYS.players,
-      afterNight ? applyDeaths(MOCK_PLAYERS, MOCK_NIGHT_DEATHS) : MOCK_PLAYERS,
+      order >= 0
+        ? applyDeaths(MOCK_PLAYERS, [...MOCK_NIGHT_DEATHS, ...shotDeaths])
+        : applyDeaths(MOCK_PLAYERS, executed),
     );
     game.registry.set(
       REGISTRY_KEYS.lastNightResult,
       nightResult ? MOCK_NIGHT_RESULT : null,
     );
+    game.registry.set(
+      REGISTRY_KEYS.lastVoteResult,
+      voteResultPhase ? voteResult : null,
+    );
+    game.registry.set(REGISTRY_KEYS.lastShotResult, shotResult);
     game.registry.set(REGISTRY_KEYS.phase, phase);
-  }, [game, phase]);
+  }, [game, phase, voteResult, shotResults]);
 
   // TODO: 서버 연동 후 phaseEndsAt을 serverNow와의 차이만큼 보정해 넣는다. 지금은 페이즈가 바뀔 때 mock 시간으로 시작한다.
   useEffect(() => {
@@ -188,7 +249,14 @@ export default function GameScreen() {
   };
 
   // TODO: 서버 연동 후 페이즈는 서버 상태를 따른다. 지금은 화면 확인용 mock 전환.
-  const nextPhase = () => {
+  // targetId는 사격자가 쏜 대상이며, 버튼으로 넘기면 사격 포기로 본다.
+  const nextPhase = (targetId: PlayerId | null = null) => {
+    // 낮이 끝나면 내 투표로, 사격 페이즈가 끝나면 사격 대상으로 mock 결과를 만든다.
+    if (phase === 'DAY') setVoteResult(mockVoteResult(myVote, voteTally));
+    if (isShotPhase(phase) && shooterId) {
+      const result = mockShotResult(phase, shooterId, targetId);
+      setShotResults((prev) => ({ ...prev, [phase]: result }));
+    }
     setPhase((prev) => NEXT_PHASE[prev] ?? 'DAY');
     setSelectedTargetId(null);
   };
@@ -197,7 +265,7 @@ export default function GameScreen() {
   // { targetId }와 함께 보내고, 페이즈 전환은 서버 상태를 따른다. 지금은 사격하면 바로 다음 페이즈로 넘어간다.
   const shoot = () => {
     if (!selectedTargetId) return;
-    nextPhase();
+    nextPhase(selectedTargetId);
   };
 
   return (
@@ -212,7 +280,7 @@ export default function GameScreen() {
           variant="secondary"
           size="sm"
           className="absolute top-4 left-4 sm:top-6 sm:left-6"
-          onClick={nextPhase}
+          onClick={() => nextPhase()}
         >
           <phaseButton.Icon className="size-4" aria-hidden />
           {phaseButton.label}

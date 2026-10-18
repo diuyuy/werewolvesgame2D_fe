@@ -57,6 +57,12 @@ export const SHOOTING_WEAPONS: Partial<Record<Phase, Weapon>> = {
   DICTATOR: 'dictatorPistol',
 };
 
+/** 사격 결과 페이즈에 사격자가 계속 드는 무기. 연출이 끝나면 총을 내려놓는다. */
+export const SHOT_RESULT_WEAPONS: Partial<Record<Phase, Weapon>> = {
+  HUNTER_RESULT: 'hunterGun',
+  DICTATOR_RESULT: 'dictatorPistol',
+};
+
 /**
  * 무기 이미지(오른쪽을 겨눔)의 손 중심을 원점으로 잡아 캐릭터 손 위치에 붙인다.
  * 손 크기가 무기마다 비슷해 보이도록 배율을 맞춘다.
@@ -156,7 +162,7 @@ export const ANNOUNCEMENT = {
   hideMs: 200,
 };
 /**
- * NIGHT_RESULT 사망 연출. 사망자에게 카메라를 당겨 원인별 효과를 보여 주고,
+ * NIGHT_RESULT·VOTE_RESULT 사망 연출. 사망자에게 카메라를 당겨 원인별 효과를 보여 주고,
  * 캐릭터가 쓰러지면 카메라를 되돌린 뒤 진영 알림창을 띄운다.
  * 치료 연출도 같은 카메라 움직임을 쓴다.
  */
@@ -171,6 +177,61 @@ export const DEATH_SCENE = {
   tipMs: 200,
   settleMs: 260,
   tipAngle: 24,
+};
+/**
+ * 사격 결과 연출. 카메라를 당기지 않고 제자리에서 사격 → 피격 → 쓰러짐을 보여 준 뒤,
+ * 사격자가 총을 내려놓고 (이미 죽은 사냥꾼이면) 쓰러진다.
+ * 독재자가 시민을 쐈으면 총을 내려놓는 대신 손에서 총이 터지고 쓰러진다.
+ */
+export const SHOT_SCENE = {
+  /** 대상을 겨눈 채 쏘기 전까지 머무는 시간. */
+  aimHoldMs: 700,
+  /** 반동으로 총구가 들리는 각도(라디안)와 뒤로 밀리는 거리(월드 px). */
+  recoilAngle: 0.35,
+  recoilKickback: 6,
+  recoilMs: 90,
+  recoilReturnMs: 280,
+  /** 총이 사라지는 시간. */
+  disarmMs: 200,
+  /** 쓰러진 뒤 다음 동작까지 머무는 시간. */
+  holdMs: 400,
+};
+/** 총상: 몸에 번쩍이는 피격 자국이 터지고 핏방울이 튀며 화면이 흔들린다. */
+export const GUNSHOT = {
+  /** 별 모양 피격 자국의 꼭짓점 수와 바깥·안쪽 반지름. */
+  burst: { points: 8, outer: 30, inner: 13, outline: 3 },
+  burstMs: 110,
+  burstHoldMs: 120,
+  burstFadeMs: 220,
+  /** 핏방울. */
+  particles: {
+    count: 14,
+    speed: { min: 120, max: 260 },
+    scale: { start: 0.22, end: 0.08 },
+    alpha: { start: 1, end: 1 },
+    lifespan: { min: 350, max: 600 },
+    gravityY: 700,
+  },
+  shakeMs: 260,
+  shakeIntensity: 0.008,
+};
+/** 독재자 역효과: 시민을 쏘면 손에 든 권총이 터지며 화약 연기가 피어오른다. */
+export const BACKFIRE = {
+  burst: { points: 10, outer: 36, inner: 17, outline: 3 },
+  burstMs: 120,
+  burstHoldMs: 160,
+  burstFadeMs: 260,
+  /** 화약 연기. 위로 떠오르며 퍼지다 흐려진다. */
+  particles: {
+    count: 12,
+    speed: { min: 30, max: 100 },
+    scale: { start: 0.3, end: 0.65 },
+    alpha: { start: 0.9, end: 0 },
+    lifespan: { min: 500, max: 800 },
+    gravityY: -140,
+  },
+  shakeMs: 320,
+  shakeIntensity: 0.012,
 };
 /** 늑대 발톱: 캐릭터를 대각선으로 가르는 자국. 하얀 늑대는 흰 자국을 남긴다. */
 export const CLAW = {
@@ -219,6 +280,30 @@ export const HEAL = {
   speedX: { min: -16, max: 16 },
   /** 캐릭터 몸통 기준 빛 조각이 생기는 영역. */
   zone: { width: 80, height: 90 },
+};
+/**
+ * 낮 투표 처형: 사방에서 X 표시 투표용지가 날아와 몸에 모이고, 붉은 X 낙인이 내리찍힌다.
+ * 크기는 월드 px.
+ */
+export const VERDICT = {
+  ballotCount: 7,
+  /** 투표용지가 날아오기 시작하는 거리. */
+  ballotDistance: 230,
+  ballot: { width: 26, height: 32, radius: 4, outline: 2.5, markWidth: 3.5 },
+  /** 투표용지 텍스처 배율. 확대해도 흐려지지 않도록 크게 그리고 줄여서 쓴다. */
+  textureScale: 4,
+  /** 투표용지가 모이는 몸통 영역. */
+  pile: { width: 44, height: 56 },
+  flyMs: 380,
+  staggerMs: 70,
+  stamp: { size: 76, width: 14, outline: 4 },
+  /** 낙인이 내려찍히기 전 시작 배율. */
+  stampFromScale: 2.6,
+  stampMs: 200,
+  shakeMs: 220,
+  shakeIntensity: 0.007,
+  holdMs: 450,
+  fadeMs: 300,
 };
 /** 마법사 번개:하늘에서 머리 위로 내리치는 지그재그 번개가 몇 번 깜빡인다. */
 export const LIGHTNING = {

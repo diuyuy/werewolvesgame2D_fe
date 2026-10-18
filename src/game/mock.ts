@@ -4,6 +4,10 @@ import type {
   PublicDeath,
   PublicNightResult,
   PublicPlayer,
+  PublicShotResult,
+  PublicVoteResult,
+  Team,
+  VoteChoice,
   VoteTally,
 } from '@/types/types';
 
@@ -62,6 +66,9 @@ export const MOCK_PHASE_SECONDS: Partial<Record<Phase, number>> = {
   DAY: 120,
   NIGHT: 60,
   NIGHT_RESULT: 15,
+  HUNTER_RESULT: 15,
+  DICTATOR_RESULT: 15,
+  VOTE_RESULT: 15,
   HUNTER: 30,
   DICTATOR: 30,
 };
@@ -88,6 +95,66 @@ export const MOCK_NIGHT_RESULT: PublicNightResult = {
   protectedId: 'player-1',
   healedIds: ['player-7'],
 };
+
+/**
+ * 투표 결과 연출 확인용: 내가 투표한 플레이어가 처형된다.
+ * 건너뛰기했거나 투표하지 않았으면 아무도 처형되지 않는다.
+ */
+export function mockVoteResult(
+  vote: VoteChoice | null,
+  tally: VoteTally,
+): PublicVoteResult {
+  return {
+    killed:
+      vote && vote !== 'SKIP'
+        ? { playerId: vote, cause: 'DAY_VOTE', team: 'WEREWOLF' }
+        : null,
+    tally,
+    votes: null,
+    fog: false,
+  };
+}
+
+/** 사격 결과 확인용 진영. 지난밤 사망자 진영과 맞추고, 나머지는 시민이다. */
+const MOCK_TEAMS: Partial<Record<PlayerId, Team>> = {
+  'player-3': 'WEREWOLF',
+  'player-9': 'WEREWOLF',
+  'player-11': 'WEREWOLF',
+  'player-12': 'INDEPENDENT',
+};
+
+function mockTeam(playerId: PlayerId): Team {
+  return MOCK_TEAMS[playerId] ?? 'CITIZEN';
+}
+
+/**
+ * 사격 결과 연출 확인용: 쏜 대상이 사망한다. 사격 포기면 사망자가 없다.
+ * 독재자가 시민을 쐈으면 독재자도 역효과로 사망한다.
+ */
+export function mockShotResult(
+  phase: 'HUNTER' | 'DICTATOR',
+  shooterId: PlayerId,
+  targetId: PlayerId | null,
+): PublicShotResult {
+  if (!targetId) return { shooterId, targetId, deaths: [] };
+
+  const team = mockTeam(targetId);
+  const deaths: PublicDeath[] = [
+    {
+      playerId: targetId,
+      cause: phase === 'HUNTER' ? 'HUNTER_SHOT' : 'DICTATOR_SHOT',
+      team,
+    },
+  ];
+  if (phase === 'DICTATOR' && team === 'CITIZEN') {
+    deaths.push({
+      playerId: shooterId,
+      cause: 'DICTATOR_BACKFIRE',
+      team: mockTeam(shooterId),
+    });
+  }
+  return { shooterId, targetId, deaths };
+}
 
 /** 지난밤 사망자를 반영한 플레이어 목록. */
 export function applyDeaths(

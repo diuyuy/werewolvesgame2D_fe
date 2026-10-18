@@ -12,6 +12,7 @@ import {
   NAME_PLATE_GAP,
   SEAT_CLOAKS,
   SELECTION_RING,
+  SHOT_SCENE,
   STUMP_BOUNDS,
   STUMP_HIT_AREA,
   STUMP_SCALE,
@@ -181,6 +182,28 @@ export class SeatView {
     };
   }
 
+  /** 든 무기가 바라보는 방향과 회전. 무기를 들지 않았으면 null. */
+  get aim(): { facingLeft: boolean; rotation: number } | null {
+    if (!this.gun) return null;
+    return { facingLeft: this.gun.scaleX < 0, rotation: this.gun.rotation };
+  }
+
+  /** 다시 만든 좌석이 앞 좌석이 겨누던 방향에서 이어 가도록 무기 방향과 회전을 그대로 옮긴다. */
+  setAim({ facingLeft, rotation }: { facingLeft: boolean; rotation: number }) {
+    if (!this.gun) return;
+    this.face(facingLeft);
+    this.gun.rotation = rotation;
+  }
+
+  /** 든 무기의 손 위치(월드 좌표). 무기를 들지 않았으면 null. */
+  get handPoint(): { x: number; y: number } | null {
+    if (!this.gun) return null;
+    return {
+      x: this.character.x + this.sprite.x + this.gun.x,
+      y: this.character.y + this.sprite.y + this.gun.y,
+    };
+  }
+
   /** 바라보는 쪽으로 기울어지다 쓰러진 모습으로 바뀌고, 바닥에 닿으며 출렁인다. 끝나면 resolve된다. */
   collapse(): Promise<void> {
     const { scene } = this.character;
@@ -288,6 +311,59 @@ export class SeatView {
       rotation,
       duration: AIM.turnMs,
       ease: 'Sine.easeOut',
+    });
+  }
+
+  /** 반동으로 총구가 살짝 들리며 뒤로 밀렸다가 겨누던 자세로 돌아온다. 끝나면 resolve된다. */
+  fire(): Promise<void> {
+    const { gun } = this;
+    if (!gun) return Promise.resolve();
+
+    const { scene } = this.character;
+    // 뒤집힌 컨테이너는 회전 방향도 거울처럼 바뀐다.
+    const direction = Math.sign(gun.scaleX);
+    const { rotation, x } = gun;
+
+    scene.tweens.killTweensOf(gun);
+    return new Promise((resolve) => {
+      scene.tweens.chain({
+        targets: gun,
+        tweens: [
+          {
+            rotation: rotation - SHOT_SCENE.recoilAngle * direction,
+            x: x - SHOT_SCENE.recoilKickback * direction,
+            duration: SHOT_SCENE.recoilMs,
+            ease: 'Quad.easeOut',
+          },
+          {
+            rotation,
+            x,
+            duration: SHOT_SCENE.recoilReturnMs,
+            ease: 'Sine.easeInOut',
+          },
+        ],
+        onComplete: () => resolve(),
+      });
+    });
+  }
+
+  /** 든 무기가 서서히 사라진 뒤 내려놓는다. 끝나면 resolve된다. */
+  disarm(): Promise<void> {
+    const { gun } = this;
+    if (!gun) return Promise.resolve();
+
+    const { scene } = this.character;
+    scene.tweens.killTweensOf(gun);
+    return new Promise((resolve) => {
+      scene.tweens.add({
+        targets: gun,
+        alpha: 0,
+        duration: SHOT_SCENE.disarmMs,
+        onComplete: () => {
+          this.setArmed(null);
+          resolve();
+        },
+      });
     });
   }
 

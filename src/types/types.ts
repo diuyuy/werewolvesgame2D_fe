@@ -182,6 +182,18 @@ export interface PublicVoteResult {
   fog: boolean;
 }
 
+/**
+ * 사격 결과. HUNTER_RESULT / DICTATOR_RESULT 페이즈에 공개한다.
+ * 서버 명세에 아직 없는 필드로, 형태는 `[확인 필요]`.
+ */
+export interface PublicShotResult {
+  shooterId: PlayerId;
+  /** 사격 포기면 null. */
+  targetId: PlayerId | null;
+  /** 이번 사격으로 사망한 플레이어. 사격 포기면 빈 배열. */
+  deaths: PublicDeath[];
+}
+
 export interface PublicGameOver {
   winner: Winner;
   winnerIds: PlayerId[];
@@ -218,6 +230,8 @@ export interface PublicGameState {
   grayWolfActive: boolean;
   lastNightResult: PublicNightResult | null;
   lastVoteResult: PublicVoteResult | null;
+  /** HUNTER_RESULT / DICTATOR_RESULT 페이즈에만 값 존재. `[확인 필요]` */
+  lastShotResult: PublicShotResult | null;
   /** HUNTER / DICTATOR 페이즈 사격자. 공개 범위는 원본 명세상 확인 필요. */
   shooterId: PlayerId | null;
   gameOver: PublicGameOver | null;

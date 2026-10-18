@@ -12,6 +12,8 @@ import {
   DEATH_SCENE,
   PHASE_CLOCK,
   SHOOTING_WEAPONS,
+  SHOT_RESULT_WEAPONS,
+  SHOT_SCENE,
   type Weapon,
 } from './config';
 import {
@@ -49,8 +51,13 @@ export class VillageScene extends Phaser.Scene {
    * 연출 차례가 올 때까지 서 있는 모습으로 그린다.
    */
   private unrevealedDeathIds = new Set<PlayerId>();
-  /** 이번 NIGHT_RESULT 페이즈의 연출을 이미 시작했는지. 페이즈가 바뀌면 초기화한다. */
-  private nightResultPlayed = false;
+  /** 이번 결과 페이즈(밤·투표·사격 결과)의 연출을 이미 시작했는지. 페이즈가 바뀌면 초기화한다. */
+  private resultPlayed = false;
+  /**
+   * 이번 사격 결과 페이즈에서 사격자가 총을 내려놓았는지. 그 전까지는 쏜 대상을 겨눈 모습으로 그린다.
+   * 페이즈가 바뀌면 초기화한다.
+   */
+  private shotDisarmed = false;
   private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     .matches;
 
@@ -150,6 +157,7 @@ export class VillageScene extends Phaser.Scene {
       this.buildSeats();
     } else if (key === REGISTRY_KEYS.phase) {
       this.applyTimeOfDay(true);
+      this.shotDisarmed = false;
       // 사격 페이즈가 시작되거나 끝나 사격자 모습이 바뀔 때만 좌석을 다시 만든다.
       // 진행 중인 사망 연출이 끊기지 않도록 그 밖에는 기존 좌석을 갱신한다.
       const shooter = this.activeShooter();
@@ -161,10 +169,16 @@ export class VillageScene extends Phaser.Scene {
       } else {
         this.updateSeats();
       }
-      this.nightResultPlayed = false;
+      this.resultPlayed = false;
       void this.playNightResult();
+      void this.playVoteResult();
+      void this.playShotResult();
     } else if (key === REGISTRY_KEYS.lastNightResult) {
       void this.playNightResult();
+    } else if (key === REGISTRY_KEYS.lastVoteResult) {
+      void this.playVoteResult();
+    } else if (key === REGISTRY_KEYS.lastShotResult) {
+      void this.playShotResult();
     } else if (key === REGISTRY_KEYS.phaseEndsAt) {
       this.phaseClock.setEndsAt(readVillageState(this.registry).phaseEndsAt);
     } else {
@@ -187,11 +201,11 @@ export class VillageScene extends Phaser.Scene {
    */
   private async playNightResult() {
     const { phase, lastNightResult } = readVillageState(this.registry);
-    if (phase !== 'NIGHT_RESULT' || !lastNightResult || this.nightResultPlayed)
+    if (phase !== 'NIGHT_RESULT' || !lastNightResult || this.resultPlayed)
       return;
 
     const { lastNightDeaths, protectedId, healedIds } = lastNightResult;
-    this.nightResultPlayed = true;
+    this.resultPlayed = true;
     lastNightDeaths.forEach(({ playerId }) =>
       this.unrevealedDeathIds.add(playerId),
     );
@@ -214,6 +228,127 @@ export class VillageScene extends Phaser.Scene {
     } finally {
       this.phaseClock.setSuppressed(false);
     }
+  }
+
+  /**
+   * VOTE_RESULT 페이즈에 처형자의 사망 연출 후 진영을 알리고, 처형자가 없으면 그 사실을 알린다.
+   * 페이즈와 투표 결과 중 어느 쪽이 먼저 들어와도 둘 다 갖춰지면 한 번만 시작한다.
+   */
+  private async playVoteResult() {
+    const { phase, lastVoteResult } = readVillageState(this.registry);
+    if (phase !== 'VOTE_RESULT' || !lastVoteResult || this.resultPlayed) return;
+
+    const { killed } = lastVoteResult;
+    this.resultPlayed = true;
+    if (killed) {
+      this.unrevealedDeathIds.add(killed.playerId);
+      this.buildSeats();
+    }
+
+    // 연출(알림 포함)이 끝날 때까지 타이머를 숨긴다.
+    this.phaseClock.setSuppressed(true);
+    try {
+      if (killed) {
+        await this.playDeath(killed);
+      } else {
+        await this.announce({ title: '아무도 처형되지 않았습니다.' });
+      }
+    } finally {
+      this.phaseClock.setSuppressed(false);
+    }
+  }
+
+  /**
+   * HUNTER_RESULT / DICTATOR_RESULT 페이즈에 사격 → 피격 → 사격자 사망을 보여 준 뒤 사격당한 대상의 진영을 알린다.
+   * 페이즈와 사격 결과 중 어느 쪽이 먼저 들어와도 둘 다 갖춰지면 한 번만 시작한다.
+   */
+  private async playShotResult() {
+    const { phase, lastShotResult, players } = readVillageState(this.registry);
+    const weapon = phase ? SHOT_RESULT_WEAPONS[phase] : undefined;
+    if (!weapon || !lastShotResult || this.resultPlayed) return;
+
+    const { shooterId, targetId, deaths } = lastShotResult;
+    // 이미 죽은 사냥꾼, 역효과로 죽는 독재자도 쓰러질 차례까지 서 있는 모습으로 그린다.
+    const revealIds = [shooterId, ...deaths.map(({ playerId }) => playerId)];
+    this.resultPlayed = true;
+    revealIds.forEach((id) => this.unrevealedDeathIds.add(id));
+    this.buildSeats();
+
+    // 연출(진영 알림 포함)이 끝날 때까지 타이머를 숨긴다.
+    this.phaseClock.setSuppressed(true);
+    try {
+      if (!this.reducedMotion) await this.playShot(shooterId, targetId, deaths);
+
+      this.shotDisarmed = true;
+      revealIds.forEach((id) => this.unrevealedDeathIds.delete(id));
+      this.buildSeats();
+
+      // 블라인드 모드면 진영을 알 수 없으므로 알리지 않는다.
+      // 역효과로 죽은 독재자는 사격으로 이미 정체가 드러났으므로 알리지 않는다.
+      for (const { playerId, team } of deaths) {
+        const player = players.find(({ id }) => id === playerId);
+        if (player && team && playerId !== shooterId) {
+          await this.announce(teamRevealContent(player, team));
+        }
+      }
+    } finally {
+      this.phaseClock.setSuppressed(false);
+    }
+  }
+
+  /**
+   * 카메라를 당기지 않고 제자리에서 사격 반동과 대상의 피격 효과(화면 흔들림 포함)를 함께 보여 준다.
+   * 대상이 쓰러지면 사격자가 총을 내려놓고, 이미 죽은 사격자(사냥꾼)면 이어서 쓰러진다.
+   * 독재자가 시민을 쐈으면(역효과) 총을 내려놓는 대신 손에서 총이 터지고 쓰러진다.
+   */
+  private async playShot(
+    shooterId: PlayerId,
+    targetId: PlayerId | null,
+    deaths: PublicDeath[],
+  ) {
+    const shooterAlive = readVillageState(this.registry).players.find(
+      ({ id }) => id === shooterId,
+    )?.alive;
+    const backfire = deaths.find(({ playerId }) => playerId === shooterId);
+    const hits = deaths.filter(({ playerId }) => playerId !== shooterId);
+
+    // 누구를 겨눴는지 보이도록 잠시 겨눈 채 머문다.
+    // 그동안 좌석이 다시 만들어질 수 있으므로 좌석은 그 뒤에 찾는다.
+    await this.wait(SHOT_SCENE.aimHoldMs);
+    const shooter = this.seats.get(shooterId);
+
+    if (targetId) {
+      await Promise.all([
+        shooter?.fire(),
+        ...hits.map(async ({ playerId, cause }) => {
+          const seat = this.seats.get(playerId);
+          if (!seat) return;
+          await playDeathEffect(this.effectLayer, cause, seat.characterBounds);
+          await seat.collapse();
+        }),
+      ]);
+    }
+
+    if (!shooter) return;
+    await this.wait(SHOT_SCENE.holdMs);
+    if (backfire) {
+      const hand = shooter.handPoint;
+      const area = hand
+        ? { left: hand.x, right: hand.x, top: hand.y, bottom: hand.y }
+        : shooter.characterBounds;
+      // 터지는 순간 총이 사라져 불꽃에 가려지게 한다.
+      shooter.setArmed(null);
+      this.shotDisarmed = true;
+      await playDeathEffect(this.effectLayer, backfire.cause, area);
+      await shooter.collapse();
+    } else {
+      await shooter.disarm();
+      this.shotDisarmed = true;
+      if (!shooterAlive) {
+        await shooter.collapse();
+      }
+    }
+    await this.wait(SHOT_SCENE.holdMs);
   }
 
   /** 치료된 플레이어에게 카메라를 당겨 초록빛 치료 효과를 보여 주고 카메라를 되돌린다. 알림창은 띄우지 않는다. */
@@ -292,16 +427,39 @@ export class VillageScene extends Phaser.Scene {
     });
   }
 
-  /** 사격 페이즈(사냥꾼·독재자)의 사격자와 그가 드는 무기. 다른 페이즈면 null. */
+  /**
+   * 사격 페이즈(사냥꾼·독재자)의 사격자, 또는 사격 결과 연출 중 아직 총을 든 사격자와 그가 드는 무기.
+   * 그 밖에는 null.
+   */
   private activeShooter(): Shooter | null {
-    const { phase, shooterId } = readVillageState(this.registry);
-    const weapon = phase ? SHOOTING_WEAPONS[phase] : undefined;
-    return weapon && shooterId ? { id: shooterId, weapon } : null;
+    const { phase, shooterId, lastShotResult } = readVillageState(
+      this.registry,
+    );
+    if (!phase) return null;
+
+    // 사격 페이즈에서 결과 페이즈로 넘어가는 순간에도 총을 든 모습이 끊기지 않도록
+    // 결과 페이즈의 사격자는 연출 시작을 기다리지 않고 상태에서 바로 정한다.
+    const weapon = SHOOTING_WEAPONS[phase];
+    if (weapon && shooterId) return { id: shooterId, weapon };
+
+    const resultWeapon = SHOT_RESULT_WEAPONS[phase];
+    if (resultWeapon && lastShotResult && !this.shotDisarmed) {
+      return { id: lastShotResult.shooterId, weapon: resultWeapon };
+    }
+    return null;
   }
 
   private buildSeats() {
     const { players } = readVillageState(this.registry);
     const shooter = this.activeShooter();
+    // 같은 사격자가 같은 무기를 계속 들면, 새 좌석이 총구를 처음(수평)부터 다시 돌리지 않고
+    // 겨누던 방향에서 이어 가도록 지금 총의 방향을 기억해 둔다.
+    const keepAim =
+      shooter &&
+      shooter.id === this.armedShooter?.id &&
+      shooter.weapon === this.armedShooter.weapon
+        ? this.seats.get(shooter.id)?.aim
+        : null;
     this.armedShooter = shooter;
 
     this.seatLayer.removeAll(true);
@@ -322,6 +480,7 @@ export class VillageScene extends Phaser.Scene {
           };
       const seat = new SeatView(this, shown, players.length, onStumpClick);
       seat.setArmed(shooting ? shooter.weapon : null);
+      if (shooting && keepAim) seat.setAim(keepAim);
       this.seatLayer.add([seat.character, seat.stump]);
       this.seats.set(player.id, seat);
     });
@@ -332,7 +491,7 @@ export class VillageScene extends Phaser.Scene {
     this.updateSeats();
   }
 
-  /** 낮 투표가 없는 밤과 사격 페이즈에는 득표 수를 숨긴다. */
+  /** 낮 투표가 없는 밤과 사격·사격 결과 페이즈에는 득표 수를 숨긴다. */
   private updateSeats() {
     const { phase, voteTally, selectedTargetId, myVote } = readVillageState(
       this.registry,
@@ -341,7 +500,9 @@ export class VillageScene extends Phaser.Scene {
     this.seats.forEach((seat, playerId) => {
       seat.render({
         votes: voteTally ? (voteTally.byTarget[playerId] ?? 0) : null,
-        showCount: phase !== 'NIGHT' && !(phase && SHOOTING_WEAPONS[phase]),
+        showCount:
+          phase !== 'NIGHT' &&
+          !(phase && (SHOOTING_WEAPONS[phase] || SHOT_RESULT_WEAPONS[phase])),
         selected: playerId === selectedTargetId,
         voted: playerId === myVote,
       });
@@ -350,18 +511,24 @@ export class VillageScene extends Phaser.Scene {
     this.updateAim();
   }
 
-  /** 사격 페이즈에 고른 대상을 사격자가 무기로 겨누고, 대상 위에 조준선을 띄운다. */
+  /**
+   * 사격 페이즈에 고른 대상을 사격자가 무기로 겨누고, 대상 위에 조준선을 띄운다.
+   * 사격 결과 연출 중에는 실제로 쏜 대상을 겨누고 조준선은 띄우지 않는다.
+   */
   private updateAim() {
-    const { selectedTargetId } = readVillageState(this.registry);
+    const { phase, selectedTargetId, lastShotResult } = readVillageState(
+      this.registry,
+    );
+    const inResult = !!(phase && SHOT_RESULT_WEAPONS[phase]);
+    const targetId = inResult
+      ? (lastShotResult?.targetId ?? null)
+      : selectedTargetId;
     const shooterId = this.activeShooter()?.id;
     const shooter = shooterId ? this.seats.get(shooterId) : undefined;
-    const target =
-      shooter && selectedTargetId
-        ? this.seats.get(selectedTargetId)
-        : undefined;
+    const target = shooter && targetId ? this.seats.get(targetId) : undefined;
     const point = target ? center(target.characterBounds) : null;
 
     shooter?.aimAt(point);
-    this.aimReticle.aimAt(point);
+    this.aimReticle.aimAt(inResult ? null : point);
   }
 }

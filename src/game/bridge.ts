@@ -3,6 +3,8 @@ import type {
   PlayerId,
   PublicNightResult,
   PublicPlayer,
+  PublicShotResult,
+  PublicVoteResult,
   Timestamp,
   VoteChoice,
   VoteTally,
@@ -19,6 +21,13 @@ export interface VillageRegistry {
   phase: Phase | null;
   /** 지난밤 결과. NIGHT_RESULT 페이즈가 되면 치료 연출, 사망 연출 후 진영 알림 순으로 보여 준다. */
   lastNightResult: PublicNightResult | null;
+  /** 낮 투표 결과. VOTE_RESULT 페이즈가 되면 처형 연출 후 진영 알림을, 처형자가 없으면 그 사실을 알린다. */
+  lastVoteResult: PublicVoteResult | null;
+  /**
+   * 사격 결과. HUNTER_RESULT / DICTATOR_RESULT 페이즈가 되면 사격 → 피격 →
+   * 사격자 사망(사냥꾼, 독재자 역효과) 후 진영 알림 순으로 보여 준다.
+   */
+  lastShotResult: PublicShotResult | null;
   /** HUNTER / DICTATOR 페이즈 사격자. 서 있는 모습(사냥꾼은 사망했어도)으로 무기를 들고, 고른 대상을 겨눈다. */
   shooterId: PlayerId | null;
   /**
@@ -36,6 +45,8 @@ export const REGISTRY_KEYS = {
   myVote: 'myVote',
   phase: 'phase',
   lastNightResult: 'lastNightResult',
+  lastVoteResult: 'lastVoteResult',
+  lastShotResult: 'lastShotResult',
   shooterId: 'shooterId',
   phaseEndsAt: 'phaseEndsAt',
 } as const satisfies { [K in keyof VillageRegistry]: K };

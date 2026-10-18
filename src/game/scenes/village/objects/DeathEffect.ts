@@ -1,17 +1,25 @@
 import { cssColor } from '@/game/theme';
 import type { DeathCause } from '@/types/types';
 import Phaser from 'phaser';
-import { BUBBLES, CLAW, LIGHTNING } from '../config';
+import {
+  BACKFIRE,
+  BUBBLES,
+  CLAW,
+  GUNSHOT,
+  LIGHTNING,
+  VERDICT,
+} from '../config';
 import { center, type Rect } from '../layout';
 
 const BUBBLE_TEXTURE = 'fx_bubble';
+const BALLOT_TEXTURE = 'fx_ballot';
 
 type Point = { x: number; y: number };
 
 /**
  * 사망 원인별 효과를 재생하고, 효과가 끝나면 resolve된다.
- * target은 캐릭터가 차지하는 월드 영역이며, 효과 오브젝트는 layer에 넣었다가 끝나면 지운다.
- * 밤에 일어나지 않는 원인(투표·사격)은 효과 없이 바로 끝난다.
+ * target은 캐릭터가 차지하는 월드 영역(역효과는 총을 든 손 위치)이며, 효과 오브젝트는 layer에 넣었다가 끝나면 지운다.
+ * 효과가 없는 원인은 바로 끝난다.
  */
 export function playDeathEffect(
   layer: Phaser.GameObjects.Container,
@@ -28,6 +36,13 @@ export function playDeathEffect(
     case 'WIZARD_GUESS':
     case 'WIZARD_BACKFIRE':
       return playLightning(layer, target);
+    case 'DAY_VOTE':
+      return playVerdict(layer, target);
+    case 'HUNTER_SHOT':
+    case 'DICTATOR_SHOT':
+      return playGunshot(layer, target);
+    case 'DICTATOR_BACKFIRE':
+      return playBackfire(layer, target);
     default:
       return Promise.resolve();
   }
@@ -226,7 +241,234 @@ function drawBolt(graphics: Phaser.GameObjects.Graphics, end: Point) {
   graphics.strokePoints(points);
 }
 
-function fadeOut(targets: Phaser.GameObjects.Graphics[], duration: number) {
+/** 몸통에 별 모양 피격 자국이 번쩍 터지고, 핏방울이 사방으로 튀며 화면이 흔들린다. */
+function playGunshot(layer: Phaser.GameObjects.Container, target: Rect) {
+  return playImpact(layer, center(target), GUNSHOT, {
+    outer: cssColor('--blood'),
+    inner: cssColor('--lantern'),
+    particles: [cssColor('--blood')],
+  });
+}
+
+/** 손에 든 권총이 불꽃을 튀기며 터지고, 화약 연기가 피어오르며 화면이 크게 흔들린다. */
+function playBackfire(layer: Phaser.GameObjects.Container, target: Rect) {
+  return playImpact(layer, center(target), BACKFIRE, {
+    outer: cssColor('--lantern'),
+    inner: cssColor('--starlight'),
+    particles: [cssColor('--ink-soft'), cssColor('--parchment-deep')],
+  });
+}
+
+/** 별 모양 자국과 함께 튀어 나가는 파티클. 총상·역효과가 모양과 색만 바꿔 쓴다. */
+interface Impact {
+  /** 별 모양 자국의 꼭짓점 수와 바깥·안쪽 반지름. */
+  burst: { points: number; outer: number; inner: number; outline: number };
+  burstMs: number;
+  burstHoldMs: number;
+  burstFadeMs: number;
+  particles: {
+    count: number;
+    speed: { min: number; max: number };
+    scale: { start: number; end: number };
+    alpha: { start: number; end: number };
+    lifespan: { min: number; max: number };
+    gravityY: number;
+  };
+  shakeMs: number;
+  shakeIntensity: number;
+}
+
+/** 별 모양 자국이 커지며 번쩍이고, 파티클이 사방으로 튀며 화면이 흔들린다. */
+async function playImpact(
+  layer: Phaser.GameObjects.Container,
+  origin: Point,
+  impact: Impact,
+  colors: { outer: number; inner: number; particles: number[] },
+) {
+  const { scene } = layer;
+  // 파티클은 독 거품과 같은 잉크 외곽선 원에 색을 입혀 쓴다.
+  ensureBubbleTexture(scene);
+
+  const burst = new Phaser.GameObjects.Graphics(scene)
+    .setPosition(origin.x, origin.y)
+    .setAngle(Phaser.Math.Between(0, 360))
+    .setScale(0.3);
+  drawBurst(burst, impact.burst, colors);
+
+  const { particles } = impact;
+  const emitter = new Phaser.GameObjects.Particles.ParticleEmitter(
+    scene,
+    origin.x,
+    origin.y,
+    BUBBLE_TEXTURE,
+    {
+      emitting: false,
+      speed: particles.speed,
+      angle: { min: 0, max: 360 },
+      gravityY: particles.gravityY,
+      lifespan: particles.lifespan,
+      scale: particles.scale,
+      alpha: particles.alpha,
+      tint: colors.particles,
+    },
+  );
+  // 파티클이 자국 뒤로 튀어 나가도록 먼저 넣는다.
+  layer.add([emitter, burst]);
+
+  emitter.explode(particles.count);
+  scene.cameras.main.shake(impact.shakeMs, impact.shakeIntensity);
+  await new Promise<void>((resolve) => {
+    scene.tweens.add({
+      targets: burst,
+      scale: 1,
+      duration: impact.burstMs,
+      ease: 'Back.easeOut',
+      onComplete: () => resolve(),
+    });
+  });
+
+  await wait(scene, impact.burstHoldMs);
+  await fadeOut([burst], impact.burstFadeMs);
+  // 이미 튄 파티클이 모두 사라진 뒤에 지운다.
+  await wait(scene, particles.lifespan.max);
+  emitter.destroy();
+}
+
+/** 잉크 외곽선을 두른 별 모양. 가운데에 절반 크기의 별을 한 번 더 그린다. 원점은 별의 가운데. */
+function drawBurst(
+  graphics: Phaser.GameObjects.Graphics,
+  { points, outer, inner, outline }: Impact['burst'],
+  colors: { outer: number; inner: number },
+) {
+  const star = (scale: number) =>
+    Array.from({ length: points * 2 }, (_, i) => {
+      const radius = (i % 2 === 0 ? outer : inner) * scale;
+      const angle = (i / (points * 2)) * Math.PI * 2;
+      return new Phaser.Math.Vector2(
+        Math.cos(angle) * radius,
+        Math.sin(angle) * radius,
+      );
+    });
+
+  graphics.fillStyle(colors.outer);
+  graphics.lineStyle(outline, cssColor('--ink'));
+  graphics.fillPoints(star(1), true);
+  graphics.strokePoints(star(1), true, true);
+  graphics.fillStyle(colors.inner);
+  graphics.fillPoints(star(0.5), true);
+}
+
+/** 사방에서 투표용지가 날아와 몸에 모인 뒤, 붉은 X 낙인이 위에서 내리찍힌다. */
+async function playVerdict(layer: Phaser.GameObjects.Container, target: Rect) {
+  const { scene } = layer;
+  const origin = center(target);
+  ensureBallotTexture(scene);
+
+  const { ballotCount, ballotDistance, pile } = VERDICT;
+  const ballots = Array.from({ length: ballotCount }, (_, i) => {
+    // 위쪽부터 시계 방향으로 고르게 퍼뜨려 놓는다.
+    const angle = (i / ballotCount) * Math.PI * 2 - Math.PI / 2;
+    const ballot = new Phaser.GameObjects.Image(
+      scene,
+      origin.x + Math.cos(angle) * ballotDistance,
+      origin.y + Math.sin(angle) * ballotDistance,
+      BALLOT_TEXTURE,
+    )
+      .setScale(1 / VERDICT.textureScale)
+      .setAngle(Phaser.Math.Between(-40, 40))
+      .setAlpha(0);
+    layer.add(ballot);
+    return ballot;
+  });
+
+  await Promise.all(
+    ballots.map(
+      (ballot, i) =>
+        new Promise<void>((resolve) => {
+          scene.tweens.add({
+            targets: ballot,
+            x: origin.x + Phaser.Math.FloatBetween(-0.5, 0.5) * pile.width,
+            y: origin.y + Phaser.Math.FloatBetween(-0.5, 0.5) * pile.height,
+            angle: Phaser.Math.Between(-20, 20),
+            alpha: 1,
+            duration: VERDICT.flyMs,
+            delay: i * VERDICT.staggerMs,
+            ease: 'Quad.easeIn',
+            onComplete: () => resolve(),
+          });
+        }),
+    ),
+  );
+
+  const stamp = new Phaser.GameObjects.Graphics(scene)
+    .setPosition(origin.x, origin.y)
+    .setScale(VERDICT.stampFromScale)
+    .setAlpha(0);
+  drawStamp(stamp);
+  layer.add(stamp);
+
+  await new Promise<void>((resolve) => {
+    scene.tweens.add({
+      targets: stamp,
+      scale: 1,
+      alpha: 1,
+      duration: VERDICT.stampMs,
+      ease: 'Quad.easeIn',
+      onComplete: () => resolve(),
+    });
+  });
+  scene.cameras.main.shake(VERDICT.shakeMs, VERDICT.shakeIntensity);
+
+  await wait(scene, VERDICT.holdMs);
+  await fadeOut([...ballots, stamp], VERDICT.fadeMs);
+}
+
+/** 잉크 외곽선을 두른 굵은 붉은 X. 원점은 X의 가운데. */
+function drawStamp(graphics: Phaser.GameObjects.Graphics) {
+  const { size, width, outline } = VERDICT.stamp;
+  const half = size / 2;
+  const strokeX = () => {
+    graphics.lineBetween(-half, -half, half, half);
+    graphics.lineBetween(half, -half, -half, half);
+  };
+
+  graphics.lineStyle(width + outline * 2, cssColor('--ink'));
+  strokeX();
+  graphics.lineStyle(width, cssColor('--blood'));
+  strokeX();
+}
+
+/** 잉크 외곽선을 두른 양피지 쪽지에 붉은 X 표시. */
+function ensureBallotTexture(scene: Phaser.Scene) {
+  if (scene.textures.exists(BALLOT_TEXTURE)) return;
+
+  const scale = VERDICT.textureScale;
+  const { width, height, radius, outline, markWidth } = VERDICT.ballot;
+  const pad = outline * scale;
+  const w = width * scale;
+  const h = height * scale;
+  const mark = (Math.min(width, height) / 4) * scale;
+  const graphics = new Phaser.GameObjects.Graphics(scene);
+
+  graphics.fillStyle(cssColor('--parchment'));
+  graphics.lineStyle(outline * scale, cssColor('--ink'));
+  graphics.fillRoundedRect(pad, pad, w, h, radius * scale);
+  graphics.strokeRoundedRect(pad, pad, w, h, radius * scale);
+
+  const cx = pad + w / 2;
+  const cy = pad + h / 2;
+  graphics.lineStyle(markWidth * scale, cssColor('--blood'));
+  graphics.lineBetween(cx - mark, cy - mark, cx + mark, cy + mark);
+  graphics.lineBetween(cx + mark, cy - mark, cx - mark, cy + mark);
+
+  graphics.generateTexture(BALLOT_TEXTURE, w + pad * 2, h + pad * 2);
+  graphics.destroy();
+}
+
+function fadeOut(
+  targets: (Phaser.GameObjects.Graphics | Phaser.GameObjects.Image)[],
+  duration: number,
+) {
   const { scene } = targets[0];
   return new Promise<void>((resolve) => {
     scene.tweens.add({
