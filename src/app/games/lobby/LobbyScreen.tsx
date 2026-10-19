@@ -1,10 +1,9 @@
 import { LobbyActions } from './components/LobbyActions';
-import { LobbyDevPanel } from './components/LobbyDevPanel';
 import { LobbyPlayerList } from './components/LobbyPlayerList';
 import { LobbyRoleLineup } from './components/LobbyRoleLineup';
 import { LobbyRolePool } from './components/LobbyRolePool';
 import { LobbySettings } from './components/LobbySettings';
-import type { RoomController } from './hooks/useMockRoom';
+import type { RoomController } from './hooks/useRoom';
 import { useSettingsForm } from './hooks/useSettingsForm';
 
 interface LobbyScreenProps {
@@ -16,13 +15,11 @@ export function LobbyScreen({ lobby }: LobbyScreenProps) {
     room,
     roomCode,
     myId,
-    ready,
     isHost,
     issues,
     waitingCount,
     canStart,
     actions,
-    dev,
   } = lobby;
   const settingsForm = useSettingsForm({
     settings: room.settings,
@@ -33,7 +30,7 @@ export function LobbyScreen({ lobby }: LobbyScreenProps) {
   return (
     // 세로 화면은 열을 위아래로 쌓고(태블릿은 2열), 가로 화면·데스크톱은
     // 플레이어 | 모든 역할 | 역할 | 설정 네 열을 화면 높이에 맞춰 나란히 놓는다.
-    // 시작·준비 버튼은 세로 화면에선 아래에 붙어 있고, 가로 화면에선 설정 열 아래에 놓인다.
+    // 시작 안내와 버튼은 세로 화면에선 아래에 붙어 있고, 가로 화면에선 설정 열 아래에 놓인다.
     <main className="mx-auto grid w-full max-w-7xl gap-3 px-4 py-4 sm:grid-cols-2 panels:h-dvh panels:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.2fr)] panels:grid-rows-[minmax(0,1fr)_auto] short:gap-2 short:px-2 short:py-2">
       <LobbyPlayerList
         className="panels:row-span-2"
@@ -67,17 +64,13 @@ export function LobbyScreen({ lobby }: LobbyScreenProps) {
       <LobbyActions
         className="sticky bottom-3 z-10 sm:col-span-2 panels:static panels:col-span-1"
         isHost={isHost}
-        ready={ready}
         // 시작은 저장된 설정으로 하므로, 저장하지 않은 변경이 있으면 먼저 저장하게 한다.
         canStart={canStart && !settingsForm.isDirty}
         unsaved={settingsForm.isDirty}
         waitingCount={waitingCount}
         issueCount={issues.length}
-        onReadyChange={actions.setReady}
         onStart={actions.start}
       />
-
-      {import.meta.env.DEV && <LobbyDevPanel isHost={isHost} dev={dev} />}
     </main>
   );
 }

@@ -1,6 +1,11 @@
-import { RoomApiError, type RoomSession } from '@/apis/room.api';
-// TODO: 서버 연동 시 '@/apis/room.api'로 교체
-import { createRoom, joinRoom, listRooms } from '@/apis/room.mock';
+import {
+  RoomApiError,
+  createRoom,
+  joinRoom,
+  listRooms,
+  type RoomSession,
+} from '@/apis/room.api';
+import { useSessionStore } from '@/stores/session.store';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 
@@ -20,10 +25,13 @@ function useEnterRoom() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  // TODO: 세션을 sessionStorage에 저장하고 로비 라우트(/rooms/:roomCode)로 이동
+  const setSession = useSessionStore((state) => state.setSession);
+
+  // 세션은 sessionStorage에 남아 새로고침해도 같은 방에 다시 접속한다.
   return (session: RoomSession) => {
     void queryClient.invalidateQueries({ queryKey: roomKeys.list });
-    navigate('/games', { state: session });
+    setSession(session);
+    navigate('/games');
   };
 }
 

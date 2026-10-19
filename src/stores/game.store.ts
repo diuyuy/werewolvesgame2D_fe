@@ -1,0 +1,95 @@
+import type {
+  DayVoteProgressPayload,
+  MayorVoteProgressPayload,
+  TimerShortenedPayload,
+} from '@/types/socket';
+import type {
+  PlayerId,
+  PrivatePlayerState,
+  PublicGameState,
+  Timestamp,
+} from '@/types/types';
+import { create } from 'zustand';
+
+interface GameStore {
+  /** 게임 시작 전이면 null. 현재 페이즈는 game.phase만 따른다. */
+  game: PublicGameState | null;
+  me: PrivatePlayerState | null;
+  /** 시장 선거 득표 현황. PublicGameState에는 투표 완료자만 있어서 따로 둔다. */
+  mayorVotes: Record<PlayerId, PlayerId>;
+  /** 서버 시각 - 클라이언트 시각. 서버 시각을 받을 때마다 다시 잰다. */
+  clockOffset: number;
+  hydrate: (
+    game: PublicGameState | null,
+    me: PrivatePlayerState | null,
+  ) => void;
+  setGame: (game: PublicGameState) => void;
+  setMe: (me: PrivatePlayerState) => void;
+  setDayVoteProgress: (progress: DayVoteProgressPayload) => void;
+  setMayorVoteProgress: (progress: MayorVoteProgressPayload) => void;
+  shortenTimer: (payload: TimerShortenedPayload) => void;
+  reset: () => void;
+}
+
+const offsetFrom = (serverNow: Timestamp) => serverNow - Date.now();
+
+const initialState = {
+  game: null,
+  me: null,
+  mayorVotes: {},
+  clockOffset: 0,
+} satisfies Partial<GameStore>;
+
+export const useGameStore = create<GameStore>()((set) => ({
+  ...initialState,
+
+  hydrate: (game, me) =>
+    set({
+      ...initialState,
+      game,
+      me,
+      clockOffset: game ? offsetFrom(game.serverNow) : 0,
+    }),
+
+  // 페이즈가 바뀌면 이전 페이즈의 시장 득표 현황은 의미가 없으므로 지운다.
+  setGame: (game) =>
+    set((state) => ({
+      game,
+      clockOffset: offsetFrom(game.serverNow),
+      mayorVotes: state.game?.phase === game.phase ? state.mayorVotes : {},
+    })),
+
+  setMe: (me) => set({ me }),
+
+  setDayVoteProgress: (dayVote) =>
+    set((state) => (state.game ? { game: { ...state.game, dayVote } } : {})),
+
+  setMayorVoteProgress: ({ votedIds, votes }) =>
+    set((state) =>
+      state.game
+        ? {
+            game: { ...state.game, mayorElectionVotedIds: votedIds },
+            mayorVotes: votes,
+          }
+        : {},
+    ),
+
+  // 이미 다음 페이즈로 넘어갔다면 늦게 도착한 단축 알림은 무시한다.
+  shortenTimer: ({ phase, phaseEndsAt, serverNow }) =>
+    set((state) =>
+      state.game?.phase === phase
+        ? {
+            game: { ...state.game, phaseEndsAt },
+            clockOffset: offsetFrom(serverNow),
+          }
+        : {},
+    ),
+
+  reset: () => set(initialState),
+}));
+
+/** 현재 페이즈 마감 시각을 클라이언트 시계 기준으로 돌려준다. 타이머 없는 페이즈는 null. */
+export const selectPhaseEndsAt = (state: GameStore): Timestamp | null =>
+  state.game?.phaseEndsAt == null
+    ? null
+    : state.game.phaseEndsAt - state.clockOffset;

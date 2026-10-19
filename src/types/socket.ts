@@ -7,7 +7,6 @@ import type {
   PlayerId,
   PrivatePlayerState,
   PublicDayVote,
-  PublicGameOver,
   PublicGameState,
   RoomId,
   Timestamp,
@@ -257,17 +256,19 @@ export interface ServerErrorPayload extends SocketError {
 }
 
 export interface ServerToClientEvents {
-  /** 전환된 페이즈 이름만 전달한다. */
-  'game:phase-changed': (phase: Phase) => void;
   'room:state': (state: RoomState) => void;
   'room:closed': (p: RoomClosedPayload) => void;
   'room:kicked': (p: RoomKickedPayload) => void;
+  /**
+   * 공개 상태 전체 갱신 (방 전체 브로드캐스트). 페이즈 진입 및 동기화 시 전송.
+   * 페이즈 진입 시에는 game:private가 먼저 온다.
+   */
   'game:state': (state: PublicGameState) => void;
+  /** 개인 상태 갱신 (해당 소켓에만). 페이즈 진입·동기화 시, 또는 개인 상태가 바뀔 때 전송. */
   'game:private': (state: PrivatePlayerState) => void;
   'day:voteProgress': (p: DayVoteProgressPayload) => void;
   'mayor:voteProgress': (p: MayorVoteProgressPayload) => void;
   'game:timerShortened': (p: TimerShortenedPayload) => void;
-  'game:over': (p: PublicGameOver) => void;
   'chat:message': (p: ChatReceivedPayload) => void;
   'server:error': (p: ServerErrorPayload) => void;
 }
