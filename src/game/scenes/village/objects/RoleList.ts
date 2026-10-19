@@ -21,7 +21,7 @@ export interface Entry {
   description: string;
   /** 진영 항목·내 직업은 진영색, 직업 항목은 null(잉크색). */
   color: string | null;
-  /** 진영 항목의 인원 수. 직업 항목이거나 알 수 없으면 null. */
+  /** 진영 목록 항목의 인원 수. 직업 항목이거나 알 수 없으면 null. */
   count: number | null;
 }
 
@@ -55,7 +55,8 @@ export function teamEntries({
       title: ROLE_LABELS[role],
       description: ROLE_DESCRIPTIONS[role],
       color: INDEPENDENT_ROLE_COLORS[role],
-      count: null,
+      // 독립 직업은 게임당 1명만 배정된다.
+      count: 1,
     })),
   ];
 }
