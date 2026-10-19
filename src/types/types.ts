@@ -24,7 +24,10 @@ export type Phase =
   | 'GAME_OVER';
 
 /** 타이머가 있는 페이즈 (방장이 시간 설정 가능). */
-export type TimedPhase = Exclude<Phase, 'LOBBY' | 'GAME_OVER'>;
+export type TimedPhase = Extract<
+  Phase,
+  'MAYOR_ELECTION' | 'WOLF_VOTE' | 'NIGHT_ABILITY' | 'DAY'
+>;
 export type Team = 'CITIZEN' | 'WEREWOLF' | 'INDEPENDENT';
 /** 시민 전용. */
 export type CitizenRole = 'DOCTOR' | 'GUARD' | 'HUNTER' | 'DICTATOR' | 'WITCH';
@@ -152,23 +155,17 @@ export type InvestigationResult = {
   role: RoleId | null;
 };
 
-export type PrivateNotice =
+/** 밤 능력 제출 ack로 반환하는 즉시 결과. 별도 개인 알림 이벤트는 없다. */
+export type NightActionResult =
   | { type: 'INVESTIGATION'; result: InvestigationResult }
-  | { type: 'SEDATED'; day: number }
-  /** day는 효과가 적용되는 낮. */
-  | { type: 'GAMBLER_RESULT'; day: number; result: RouletteResult }
-  | { type: 'INFECTED'; day: number }
-  | {
-      type: 'WIZARD_GUESS_RESULT';
-      day: number;
-      targetId: PlayerId;
-      success: boolean;
-    };
+  /** day는 효과가 적용되는 낮. 추첨 직후 ack로 반환. */
+  | { type: 'GAMBLER_RESULT'; day: number; result: RouletteResult };
 
 export type Winner =
   | { team: 'CITIZEN' }
   | { team: 'WEREWOLF' }
-  | { team: 'INDEPENDENT'; playerId: PlayerId };
+  | { team: 'INDEPENDENT'; playerId: PlayerId }
+  | { team: 'DRAW' };
 
 // 공개 상태: 방 전체에 전송
 export interface PublicPlayer {
@@ -179,7 +176,7 @@ export interface PublicPlayer {
   alive: boolean;
   isMayor: boolean;
   isHost: boolean;
-  /** 일반 모드: 사망자만 공개. 블라인드 모드: 항상 null. */
+  /** 일반 모드: 사망자는 Team, 생존자는 null. 블라인드 모드: 항상 null. */
   revealedTeam: Team | null;
 }
 
@@ -313,6 +310,6 @@ export interface PrivatePlayerState {
   /** (도박사 결과 또는 기본 1) × 시장 가중치. */
   voteWeight: number;
   isShooter: boolean;
+  /** 경비병/묘지기 조사 결과 누적. */
   investigations: InvestigationResult[];
-  notices: PrivateNotice[];
 }

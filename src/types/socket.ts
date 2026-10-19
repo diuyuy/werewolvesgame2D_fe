@@ -2,9 +2,9 @@ import type {
   ChatMessage,
   GameSettings,
   NightAction,
+  NightActionResult,
   Phase,
   PlayerId,
-  PrivateNotice,
   PrivatePlayerState,
   PublicDayVote,
   PublicGameOver,
@@ -50,6 +50,14 @@ export type ErrorCode =
   | 'CHAT_TOO_LONG'
   | 'INTERNAL';
 
+/** 서버가 socket.data에 보관하는 연결 컨텍스트. */
+export interface SocketData {
+  playerId: PlayerId;
+  nickname: string;
+  /** 현재 들어가 있는 방. 없으면 null. */
+  roomId: RoomId | null;
+}
+
 export interface SocketError {
   code: ErrorCode;
   message: string;
@@ -57,7 +65,12 @@ export interface SocketError {
 
 export type Ack<T = void> =
   | (T extends void ? { ok: true } : { ok: true; data: T })
-  | { ok: false; error: SocketError };
+  | {
+      ok: false;
+      error: SocketError;
+      /** 설정 검증 실패 상세 사유. */
+      issues?: SettingsIssue[];
+    };
 
 export type AckCallback<T = void> = (res: Ack<T>) => void;
 
@@ -116,15 +129,20 @@ export interface RoomJoinPayload {
   password?: string;
 }
 
+export interface RoomKickPayload {
+  targetId: PlayerId;
+}
+
 export interface RoomSetReadyPayload {
   ready: boolean;
 }
 
 export interface RoomUpdateSettingsPayload {
-  /** 부분 수정이 아닌 전체 교체. */
+  /** 전체 교체. 서버가 검증 후 반영하고 전원에게 room:state 브로드캐스트. */
   settings: GameSettings;
 }
 
+/** 설정 변경 성공 시 issues는 빈 배열. 실패 시 Ack.issues에 상세 사유를 제공. */
 export interface RoomUpdateSettingsAckData {
   issues: SettingsIssue[];
 }
@@ -134,9 +152,12 @@ export interface MayorVotePayload {
 }
 
 export interface NightSubmitActionPayload {
-  /** null이면 능력 미사용 선택. 확정 전까지 변경 가능. */
+  /** null이면 능력 미사용 선택. 첫 성공 제출로 확정되며 변경 불가. */
   action: NightAction | null;
 }
+
+/** 조사·룰렛의 즉시 결과. 다른 능력이나 미사용 선택은 data 없이 성공 응답. */
+export type NightSubmitActionAckData = NightActionResult;
 
 export interface NightWolfVotePayload {
   targetId: PlayerId;
@@ -148,7 +169,7 @@ export interface DayVotePayload {
 }
 
 export interface ShootPayload {
-  /** null이면 사격 포기. */
+  /** 사냥꾼·독재자 모두 null 제출 불가. 시간 초과 미제출은 사격 없이 종료. 독재자는 자기 사격 불가. */
   targetId: PlayerId | null;
 }
 
@@ -162,16 +183,24 @@ export interface ChatSendPayload {
 
 export interface ClientToServerEvents {
   'room:leave': (ack: AckCallback) => void;
+  /** 방장이 방을 닫는다. */
+  'room:close': (ack: AckCallback) => void;
+  /** 방장이 지정한 플레이어를 강퇴한다. */
+  'room:kick': (p: RoomKickPayload, ack: AckCallback) => void;
   'room:updateSettings': (
     p: RoomUpdateSettingsPayload,
     ack: AckCallback<RoomUpdateSettingsAckData>,
   ) => void;
-  'room:start': (ack: AckCallback) => void;
   'room:returnToLobby': (ack: AckCallback) => void;
+  'game:start': (ack: AckCallback) => void;
+  /** 재접속/새로고침 시 전체 상태 재요청. */
   'game:sync': (ack: AckCallback<GameSyncPayload>) => void;
   'mayor:vote': (p: MayorVotePayload, ack: AckCallback) => void;
   /** NIGHT_ABILITY에서만 허용. */
-  'night:submitAction': (p: NightSubmitActionPayload, ack: AckCallback) => void;
+  'night:submitAction': (
+    p: NightSubmitActionPayload,
+    ack: AckCallback<NightSubmitActionAckData | undefined>,
+  ) => void;
   /** WOLF_VOTE에서만 허용. */
   'night:wolfVote': (p: NightWolfVotePayload, ack: AckCallback) => void;
   'day:vote': (p: DayVotePayload, ack: AckCallback) => void;
@@ -211,6 +240,14 @@ export interface TimerShortenedPayload {
   serverNow: Timestamp;
 }
 
+/** 기존 입장자에게 전달하는 새 플레이어 정보. 전체 방 상태는 포함하지 않는다. */
+export type RoomJoinedPayload = LobbyPlayer;
+
+/** 강퇴 대상과 기존 입장자가 해당 플레이어를 식별하기 위한 정보. */
+export interface RoomKickedPayload {
+  playerId: PlayerId;
+}
+
 export interface RoomClosedPayload {
   reason: 'EMPTY' | 'HOST_CLOSED' | 'SERVER';
 }
@@ -220,13 +257,13 @@ export interface ServerErrorPayload extends SocketError {
 }
 
 export interface ServerToClientEvents {
+  /** 전환된 페이즈 이름만 전달한다. */
+  'game:phase-changed': (phase: Phase) => void;
   'room:state': (state: RoomState) => void;
   'room:closed': (p: RoomClosedPayload) => void;
-  'game:started': (sync: GameSyncPayload) => void;
-  'game:sync': (sync: GameSyncPayload) => void;
+  'room:kicked': (p: RoomKickedPayload) => void;
   'game:state': (state: PublicGameState) => void;
   'game:private': (state: PrivatePlayerState) => void;
-  'game:notice': (notice: PrivateNotice) => void;
   'day:voteProgress': (p: DayVoteProgressPayload) => void;
   'mayor:voteProgress': (p: MayorVoteProgressPayload) => void;
   'game:timerShortened': (p: TimerShortenedPayload) => void;
