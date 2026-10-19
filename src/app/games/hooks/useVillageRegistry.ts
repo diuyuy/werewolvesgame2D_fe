@@ -31,6 +31,9 @@ const SYNC_ORDER = syncOrder([
   'sedatedIds',
   'knownWolfIds',
   'engineerDetections',
+  'investigations',
+  'gameRoles',
+  'teamCounts',
 ]);
 
 /**

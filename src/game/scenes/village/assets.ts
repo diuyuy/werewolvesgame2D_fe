@@ -1,3 +1,4 @@
+import type { RoleId, Team } from '@/types/types';
 import type Phaser from 'phaser';
 import type { Weapon } from './config';
 
@@ -49,17 +50,64 @@ export const WEAPON_TEXTURES: Record<Weapon, { hand: string; detail: string }> =
     },
   };
 
-/** 알림창에 쓰는 아이콘 텍스처 키. SVG라 원하는 크기로 래스터화해 불러온다. */
+/** 알림창·직업 표시에 쓰는 아이콘 텍스처 키. SVG라 원하는 크기로 래스터화해 불러온다. */
 export const ICON_TEXTURES = {
   citizen: 'icon_citizen',
   werewolf: 'icon_werewolf',
   wizard: 'icon_wizard',
+  doctor: 'icon_doctor',
+  guard: 'icon_guard',
+  hunter: 'icon_hunter',
+  dictator: 'icon_dictator',
+  witch: 'icon_witch',
+  anesthetist: 'icon_anesthetist',
+  graveKeeper: 'icon_grave_keeper',
+  agitator: 'icon_agitator',
+  informant: 'icon_informant',
+  engineer: 'icon_engineer',
+  gambler: 'icon_gambler',
 } as const;
 
 const ICON_URLS: Record<keyof typeof ICON_TEXTURES, string> = {
   citizen: '/images/icons/citizen.svg',
   werewolf: '/images/icons/werewolf.svg',
   wizard: '/images/icons/wizard.svg',
+  doctor: '/images/icons/doctor.svg',
+  guard: '/images/icons/guard.svg',
+  hunter: '/images/icons/hunter.svg',
+  dictator: '/images/icons/dictator.svg',
+  witch: '/images/icons/witch.svg',
+  anesthetist: '/images/icons/anesthetist.svg',
+  graveKeeper: '/images/icons/grave-keeper.svg',
+  agitator: '/images/icons/agitator.svg',
+  informant: '/images/icons/informant.svg',
+  engineer: '/images/icons/engineer.svg',
+  gambler: '/images/icons/gambler.svg',
+};
+
+/** 직업별 아이콘. 전용 아이콘이 없는 검은 늑대·하얀 늑대는 늑대인간 아이콘을 쓴다. */
+export const ROLE_ICONS: Record<RoleId, string> = {
+  DOCTOR: ICON_TEXTURES.doctor,
+  GUARD: ICON_TEXTURES.guard,
+  HUNTER: ICON_TEXTURES.hunter,
+  DICTATOR: ICON_TEXTURES.dictator,
+  WITCH: ICON_TEXTURES.witch,
+  BLACK_WOLF: ICON_TEXTURES.werewolf,
+  ANESTHETIST: ICON_TEXTURES.anesthetist,
+  GRAVEKEEPER: ICON_TEXTURES.graveKeeper,
+  AGITATOR: ICON_TEXTURES.agitator,
+  INFORMANT: ICON_TEXTURES.informant,
+  ENGINEER: ICON_TEXTURES.engineer,
+  GAMBLER: ICON_TEXTURES.gambler,
+  WHITE_WOLF: ICON_TEXTURES.werewolf,
+  WIZARD: ICON_TEXTURES.wizard,
+};
+
+/** 직업이 없는 플레이어(일반 시민·늑대인간)의 진영 아이콘. */
+export const TEAM_ICONS: Record<Team, string> = {
+  CITIZEN: ICON_TEXTURES.citizen,
+  WEREWOLF: ICON_TEXTURES.werewolf,
+  INDEPENDENT: ICON_TEXTURES.wizard,
 };
 
 /** 아이콘 래스터화 크기 (원본 px). 고해상도 화면에서도 흐려지지 않도록 표시 크기보다 크게 잡는다. */

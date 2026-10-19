@@ -10,6 +10,7 @@ import { PHASE_CLOCK } from '../config';
  * 원점은 판(그림자 제외)의 가운데.
  */
 export class PhaseClock extends Phaser.GameObjects.Container {
+  readonly plateWidth: number;
   /** 그림자를 포함한 판 높이. */
   readonly plateHeight: number;
   private icon: Phaser.GameObjects.Graphics;
@@ -42,6 +43,7 @@ export class PhaseClock extends Phaser.GameObjects.Container {
     const textWidth = this.label.width;
     const width = paddingX * 2 + iconRadius * 2 + iconGap + textWidth;
     const height = Math.max(this.label.height, iconRadius * 2) + paddingY * 2;
+    this.plateWidth = width;
     this.plateHeight = height + shadow;
 
     const left = -width / 2 + paddingX;

@@ -3,11 +3,26 @@ import type { PlayerId } from '@/types/types';
 import type Phaser from 'phaser';
 import { useEffect, useState } from 'react';
 
-/** 그루터기를 눌러 고른 대상. 같은 그루터기를 다시 누르면 선택을 해제한다. */
-export function useStumpSelection(game: Phaser.Game | null) {
+/**
+ * 그루터기를 눌러 고른 대상. 같은 그루터기를 다시 누르면 선택을 해제한다.
+ * 고를 수 있는 대상(targetIds)이 정해져 있는데 고른 대상이 빠지면(대상 사망·제출 완료 등) 선택을 해제한다.
+ */
+export function useStumpSelection(
+  game: Phaser.Game | null,
+  targetIds: PlayerId[] | null,
+) {
   const [selectedTargetId, setSelectedTargetId] = useState<PlayerId | null>(
     null,
   );
+
+  // 흐린 좌석에 선택 불빛이 남거나 제출 버튼이 켜지지 않도록 렌더 중에 바로 해제한다.
+  if (
+    selectedTargetId !== null &&
+    targetIds &&
+    !targetIds.includes(selectedTargetId)
+  ) {
+    setSelectedTargetId(null);
+  }
 
   useEffect(() => {
     if (!game) return;

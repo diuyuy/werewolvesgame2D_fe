@@ -11,6 +11,7 @@ import { preloadVillageAssets, TEXTURES } from './assets';
 import {
   DEATH_SCENE,
   PHASE_CLOCK,
+  ROLE_LIST,
   SHOOTING_WEAPONS,
   SHOT_RESULT_WEAPONS,
   SHOT_SCENE,
@@ -27,6 +28,7 @@ import { playDeathEffect } from './objects/DeathEffect';
 import { playHealEffect } from './objects/HealEffect';
 import { NightOverlay } from './objects/NightOverlay';
 import { PhaseClock } from './objects/PhaseClock';
+import { RoleList } from './objects/RoleList';
 import { SeatView } from './objects/SeatView';
 import { readVillageState } from './state';
 
@@ -46,6 +48,7 @@ export class VillageScene extends Phaser.Scene {
   private announcement!: AnnouncementDialog;
   private aimReticle!: AimReticle;
   private phaseClock!: PhaseClock;
+  private roleList!: RoleList;
   private seats = new Map<PlayerId, SeatView>();
   /** 지금 좌석에 무기를 든 모습으로 그려진 사격자. */
   private armedShooter: Shooter | null = null;
@@ -123,8 +126,9 @@ export class VillageScene extends Phaser.Scene {
   private createHud() {
     const worldObjects = [...this.children.list];
     this.phaseClock = new PhaseClock(this);
+    this.roleList = new RoleList(this, readVillageState(this.registry));
 
-    this.cameras.main.ignore(this.phaseClock);
+    this.cameras.main.ignore([this.phaseClock, this.roleList]);
     this.cameras
       .add(0, 0, this.scale.width, this.scale.height)
       .setZoom(RENDER_SCALE)
@@ -135,21 +139,47 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /**
-   * 화면 비율이 월드와 달라 위아래가 잘려도(ENVELOP) 타이머가 보이도록,
-   * 실제로 보이는 영역의 위 끝 기준으로 놓는다.
+   * 화면 비율이 월드와 달라 가장자리가 잘려도(ENVELOP) 타이머가 보이도록,
+   * 실제로 보이는 영역의 오른쪽 위 끝 기준으로 놓는다.
+   * 가운데 위는 맨 위 좌석의 이름표와 겹치므로 오른쪽 모서리에 둔다.
+   * 직업 목록도 같은 이유로 보이는 영역의 왼쪽 끝, 세로 가운데에 놓는다.
    */
   private layoutHud() {
     const { displaySize, parentSize } = this.scale;
     const croppedHeight = Math.max(0, displaySize.height - parentSize.height);
+    const croppedWidth = Math.max(0, displaySize.width - parentSize.width);
     const visibleTop =
       displaySize.height > 0
         ? (croppedHeight / 2 / displaySize.height) * WORLD_HEIGHT
         : 0;
+    const visibleLeft =
+      displaySize.width > 0
+        ? (croppedWidth / 2 / displaySize.width) * WORLD_WIDTH
+        : 0;
+    const visibleRight =
+      displaySize.width > 0
+        ? WORLD_WIDTH - (croppedWidth / 2 / displaySize.width) * WORLD_WIDTH
+        : WORLD_WIDTH;
 
     this.phaseClock.setPosition(
-      WORLD_WIDTH / 2,
+      visibleRight - PHASE_CLOCK.right - this.phaseClock.plateWidth / 2,
       visibleTop + PHASE_CLOCK.top + this.phaseClock.plateHeight / 2,
     );
+    this.roleList.setPosition(
+      visibleLeft + ROLE_LIST.left + ROLE_LIST.size / 2,
+      (WORLD_HEIGHT - this.roleList.listHeight) / 2,
+    );
+  }
+
+  /**
+   * 직업 구성이 바뀌면 목록을 새로 만든다. 월드 카메라가 무시하도록 만든 직후에 지정한다.
+   * (HUD 카메라는 월드 오브젝트만 무시하므로 새 목록은 그대로 보인다.)
+   */
+  private rebuildRoleList() {
+    this.roleList.destroy();
+    this.roleList = new RoleList(this, readVillageState(this.registry));
+    this.cameras.main.ignore(this.roleList);
+    this.layoutHud();
   }
 
   /** 화면 가운데에 알림창을 띄운다. 닫히면 resolve된다. */
@@ -205,6 +235,11 @@ export class VillageScene extends Phaser.Scene {
       void this.playShotResult();
     } else if (key === REGISTRY_KEYS.engineerDetections) {
       this.updateDevices(true);
+    } else if (
+      key === REGISTRY_KEYS.gameRoles ||
+      key === REGISTRY_KEYS.teamCounts
+    ) {
+      this.rebuildRoleList();
     } else if (key === REGISTRY_KEYS.phaseEndsAt) {
       this.phaseClock.setEndsAt(readVillageState(this.registry).phaseEndsAt);
     } else {
@@ -604,16 +639,26 @@ export class VillageScene extends Phaser.Scene {
     this.updateSeats();
   }
 
-  /** 낮 투표가 없는 밤과 사격·사격 결과 페이즈에는 득표 수를 숨긴다. */
+  /**
+   * 낮 투표가 없는 밤과 사격·사격 결과 페이즈에는 득표 수를 숨긴다.
+   * 고를 대상이 있을 때만 고를 수 없는 좌석을 흐리게 한다. 아무도 고를 수 없으면(능력 없음·제출 완료 등) 흐리게 하지 않는다.
+   */
   private updateSeats() {
     const {
       phase,
       voteTally,
       selectedTargetId,
+      targetIds,
       myVote,
       sedatedIds,
       knownWolfIds,
+      investigations,
     } = readVillageState(this.registry);
+    const choosing = !!targetIds && targetIds.length > 0;
+    // 같은 대상을 여러 번 조사했으면 뒤에 쌓인(마지막) 결과가 남는다.
+    const investigated = new Map(
+      investigations.map((result) => [result.targetId, result]),
+    );
 
     this.seats.forEach((seat, playerId) => {
       seat.render({
@@ -623,9 +668,11 @@ export class VillageScene extends Phaser.Scene {
           phase !== 'NIGHT_ABILITY' &&
           !(phase && (SHOOTING_WEAPONS[phase] || SHOT_RESULT_WEAPONS[phase])),
         selected: playerId === selectedTargetId,
+        dimmed: choosing && !targetIds.includes(playerId),
         voted: playerId === myVote,
         sedated: sedatedIds.includes(playerId),
         wolf: knownWolfIds.includes(playerId),
+        investigation: investigated.get(playerId) ?? null,
       });
     });
 

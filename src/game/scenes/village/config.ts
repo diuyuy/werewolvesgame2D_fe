@@ -1,5 +1,5 @@
 import type { CloakColor } from '@/components/PlayerAvatar';
-import type { Phase } from '@/types/types';
+import type { Phase, RoleId, Team } from '@/types/types';
 import Phaser from 'phaser';
 import type { Rect } from './layout';
 
@@ -48,6 +48,8 @@ export const STUMP_BOUNDS: Rect = {
 export const STUMP_HIT_AREA = new Phaser.Geom.Rectangle(23, 30, 167, 114);
 /** 선택된 그루터기 바닥에 깔리는 불빛 타원 (월드 px). */
 export const SELECTION_RING = { width: 120, height: 36 };
+/** 대상을 고르는 중에 고를 수 없는 좌석(캐릭터·그루터기·이름표)의 투명도. */
+export const SEAT_DIM = { alpha: 0.4 };
 /** 사격 페이즈에 사격자가 드는 무기. */
 export type Weapon = 'hunterGun' | 'dictatorPistol';
 
@@ -112,6 +114,68 @@ export const SEDATED_BADGE = {
   floatAmplitude: 3,
   floatPeriodMs: 2400,
 };
+/** 진영색 CSS 변수. */
+export const TEAM_COLORS: Record<Team, string> = {
+  CITIZEN: '--moss-deep',
+  WEREWOLF: '--blood',
+  INDEPENDENT: '--arcane',
+};
+/** 직업 목록에서 독립 진영 아이콘 대신 보여 주는 독립 직업의 배경색 CSS 변수. */
+export const INDEPENDENT_ROLE_COLORS = {
+  WHITE_WOLF: '--cloak-blue',
+  WIZARD: '--arcane',
+} as const satisfies Partial<Record<RoleId, string>>;
+/**
+ * 경비병·묘지기가 조사한 대상 머리 위에 뜨는 직업 표시. 진영색 원 안의 직업 아이콘과 직업 이름.
+ * bottom은 캐릭터 발 기준 표시(그림자 포함) 아래 끝이며, 크기는 월드 px.
+ * 마취 아이콘과 함께 뜨면 마취 아이콘을 stackGap만큼 띄워 그 위에 올린다.
+ */
+export const ROLE_BADGE = {
+  bottom: CHARACTER_BOUNDS.top - 4,
+  height: 34,
+  iconSize: 22,
+  gap: 6,
+  paddingRight: 12,
+  fontSize: 20,
+  outline: 3,
+  shadow: 3,
+  stackGap: 2,
+};
+/**
+ * 왼쪽에 2열 격자로 놓이는 진영·직업 아이콘 목록과, 아이콘을 누르면 오른쪽에 뜨는 설명 팝오버 (월드 px).
+ * 열마다 위에서 아래로 최대 rows개씩 채운다.
+ */
+export const ROLE_LIST = {
+  left: 16,
+  size: 52,
+  iconSize: 32,
+  gap: 8,
+  rows: 8,
+  /** 진영 아이콘 오른쪽 위 인원 수 뱃지. notch는 아이콘과 뱃지 사이를 파낸 테두리 두께. */
+  countBadge: { radius: 12, notch: 3, fontSize: 18 },
+  /** 격자 위의 "역할 열람" 버튼. */
+  toggle: {
+    height: 40,
+    gap: 10,
+    paddingX: 16,
+    fontSize: 22,
+    chevronSize: 14,
+    chevronGap: 8,
+  },
+  outline: 3,
+  shadow: 3,
+  popover: {
+    width: 320,
+    padding: 16,
+    radius: 14,
+    /** 아이콘과 팝오버 사이 간격. */
+    offset: 14,
+    titleFontSize: 26,
+    bodyFontSize: 20,
+    /** 제목과 본문 사이 간격. */
+    gap: 8,
+  },
+};
 /** 엔지니어 장비를 붙이는 곳. stump는 그루터기 아래쪽 옆면, avatar는 캐릭터 발치 옆. */
 export type DeviceMount = 'stump' | 'avatar';
 
@@ -161,11 +225,12 @@ export const NAME_PLATE_SHADOW = 3;
 /** 시장 이름표에서 이름 오른쪽에 붙는 별. radius는 꼭짓점까지, gap은 이름과의 간격. */
 export const MAYOR_STAR = { radius: 11, innerRatio: 0.45, gap: 5, outline: 2 };
 /**
- * 화면 위쪽 가운데의 페이즈 남은 시간. 시계 아이콘과 m:ss를 보여 준다.
- * 크기는 월드 px이며, top은 화면에 보이는 영역의 위 끝 기준이다.
+ * 화면 오른쪽 위의 페이즈 남은 시간. 시계 아이콘과 m:ss를 보여 준다.
+ * 크기는 월드 px이며, top·right는 화면에 보이는 영역의 위·오른쪽 끝 기준이다.
  */
 export const PHASE_CLOCK = {
   top: 16,
+  right: 16,
   paddingX: 18,
   paddingY: 6,
   radius: 14,

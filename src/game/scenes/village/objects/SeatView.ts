@@ -1,6 +1,10 @@
 import { RENDER_SCALE } from '@/game/bridge';
 import { cssColor, cssVar } from '@/game/theme';
-import type { PlayerId, PublicPlayer } from '@/types/types';
+import type {
+  InvestigationResult,
+  PlayerId,
+  PublicPlayer,
+} from '@/types/types';
 import Phaser from 'phaser';
 import { TEXTURES } from '../assets';
 import {
@@ -10,7 +14,9 @@ import {
   ENGINEER_DEVICE,
   IDLE_BOB,
   NAME_PLATE_GAP,
+  ROLE_BADGE,
   SEAT_CLOAKS,
+  SEAT_DIM,
   SEDATED_BADGE,
   SELECTION_RING,
   STUMP_BOUNDS,
@@ -30,6 +36,7 @@ import { playTweenChain } from '../tween';
 import { EngineerDevice } from './EngineerDevice';
 import { HeldWeapon } from './HeldWeapon';
 import { NamePlate } from './NamePlate';
+import { RoleBadge } from './RoleBadge';
 
 /** 좌석이 상태에 따라 보여 줄 값. */
 export interface SeatViewState {
@@ -38,12 +45,16 @@ export interface SeatViewState {
   showCount: boolean;
   /** 투표 대상으로 고른 좌석이면 바닥에 불빛 타원을 띄운다. */
   selected: boolean;
+  /** 대상을 고르는 중에 고를 수 없는 좌석이면 캐릭터·그루터기·이름표를 흐리게 그린다. */
+  dimmed: boolean;
   /** 내가 투표한 대상이면 이름표를 가로등 색으로 칠한다. */
   voted: boolean;
   /** 이번 밤 마취됐으면 머리 위에 마취 아이콘을 띄운다. */
   sedated: boolean;
   /** 내가 아는 늑대 진영이면 이름을 붉은 글자로 쓴다. */
   wolf: boolean;
+  /** 경비병·묘지기 조사로 알게 된 진영·직업. 머리 위에 직업 아이콘과 직업 이름을 띄운다. */
+  investigation: Pick<InvestigationResult, 'team' | 'role'> | null;
 }
 
 function formatVotes(votes: number): string {
@@ -77,6 +88,8 @@ export class SeatView {
   private namePlate: NamePlate;
   /** 마취 아이콘. 들썩이지 않도록 캐릭터 그림이 아닌 캐릭터 컨테이너에 둔다. */
   private sedatedBadge: Phaser.GameObjects.Image;
+  /** 조사로 알게 된 직업 표시. 마취 아이콘처럼 캐릭터 컨테이너에 둔다. */
+  private roleBadge: RoleBadge | null = null;
   /** 엔지니어 장비와 그 위치. 그루터기 그림 바로 위(득표 수·이름표 아래)에 그린다. */
   private device: EngineerDevice | null = null;
   private deviceAnchor: { x: number; y: number };
@@ -184,14 +197,54 @@ export class SeatView {
     this.deviceAnchor = deviceAnchor(player.seatIndex, facingLeft);
   }
 
-  /** 득표 수, 선택 불빛, 이름표 색, 마취 아이콘을 갱신한다. */
-  render({ votes, showCount, selected, voted, sedated, wolf }: SeatViewState) {
+  /** 득표 수, 선택 불빛, 흐림, 이름표 색, 마취 아이콘, 직업 표시를 갱신한다. */
+  render({
+    votes,
+    showCount,
+    selected,
+    dimmed,
+    voted,
+    sedated,
+    wolf,
+    investigation,
+  }: SeatViewState) {
     this.count
       .setText(votes === null ? '-' : formatVotes(votes))
       .setVisible(showCount);
     this.ring.setVisible(selected);
+    // 마취 아이콘·직업 표시는 고를 수 없어도 읽을 수 있도록 흐리게 하지 않는다.
+    const alpha = dimmed ? SEAT_DIM.alpha : 1;
+    this.sprite.setAlpha(alpha);
+    this.stumpImage.setAlpha(alpha);
+    this.namePlate.setAlpha(alpha);
     this.namePlate.setHighlighted(voted).setWolf(wolf);
-    this.sedatedBadge.setVisible(sedated);
+    this.setRoleBadge(investigation);
+    this.sedatedBadge.setVisible(sedated).setY(this.sedatedBadgeY);
+  }
+
+  /** 직업 표시를 달거나(조사 결과) 뗀다(null). 진영·직업이 그대로면 다시 그리지 않는다. */
+  private setRoleBadge(investigation: SeatViewState['investigation']) {
+    const current = this.roleBadge;
+    if (!investigation) {
+      current?.destroy();
+      this.roleBadge = null;
+      return;
+    }
+
+    const { team, role } = investigation;
+    if (current && current.team === team && current.role === role) return;
+
+    current?.destroy();
+    this.roleBadge = new RoleBadge(this.character.scene, team, role).setY(
+      ROLE_BADGE.bottom,
+    );
+    this.character.add(this.roleBadge);
+  }
+
+  /** 마취 아이콘 아래 끝 위치. 직업 표시가 있으면 겹치지 않도록 그 위로 올린다. */
+  private get sedatedBadgeY(): number {
+    if (!this.roleBadge) return SEDATED_BADGE.offset.y;
+    return ROLE_BADGE.bottom - this.roleBadge.badgeHeight - ROLE_BADGE.stackGap;
   }
 
   /**
@@ -323,11 +376,12 @@ export class SeatView {
   bob(time: number) {
     if (this.dead) return;
     if (this.sedatedBadge.visible) {
-      const { offset, floatAmplitude, floatPeriodMs } = SEDATED_BADGE;
+      const { floatAmplitude, floatPeriodMs } = SEDATED_BADGE;
       const t = (time / floatPeriodMs) * Math.PI * 2;
       this.sprite.y = 0;
       this.sedatedBadge.y =
-        offset.y - floatAmplitude * (0.5 - 0.5 * Math.cos(t + this.bobPhase));
+        this.sedatedBadgeY -
+        floatAmplitude * (0.5 - 0.5 * Math.cos(t + this.bobPhase));
       return;
     }
     const t = (time / IDLE_BOB.periodMs) * Math.PI * 2;

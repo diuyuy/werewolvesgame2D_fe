@@ -1,5 +1,7 @@
 import type {
   EngineerDetection,
+  InvestigationResult,
+  NightAction,
   Phase,
   PlayerId,
   PrivateAbilityView,
@@ -13,6 +15,7 @@ import type {
   VoteChoice,
   VoteTally,
 } from '@/types/types';
+import { ROLE_GROUPS } from '@/lib/roles';
 
 /** 서버 연동 전까지 사용하는 14인 마을 mock 데이터. 시장은 시장 선거 뒤 applyMayor로 정한다. */
 const NICKNAMES = [
@@ -218,11 +221,71 @@ const MOCK_TEAMS: Partial<Record<PlayerId, Team>> = {
   'player-3': 'WEREWOLF',
   'player-9': 'WEREWOLF',
   'player-11': 'WEREWOLF',
+  'player-8': 'INDEPENDENT',
   'player-12': 'INDEPENDENT',
 };
 
 function mockTeam(playerId: PlayerId): Team {
   return MOCK_TEAMS[playerId] ?? 'CITIZEN';
+}
+
+/**
+ * 조사 결과 확인용 직업. 진영(MOCK_TEAMS)·사격자와 맞추고, 나머지는 직업이 없다.
+ * 공용 직업(묘지기)이 늑대 진영에 배정된 경우와 독립 진영 두 역할을 모두 확인할 수 있게 고른다.
+ */
+const MOCK_ROLES: Partial<Record<PlayerId, RoleId>> = {
+  'player-1': 'DOCTOR',
+  'player-3': 'BLACK_WOLF',
+  'player-4': 'HUNTER',
+  'player-5': 'WITCH',
+  'player-6': 'DICTATOR',
+  'player-7': 'ENGINEER',
+  'player-8': 'WHITE_WOLF',
+  'player-11': 'GRAVEKEEPER',
+  'player-12': 'WIZARD',
+  'player-13': 'GAMBLER',
+};
+
+/** 직업 목록 확인용: 모든 직업이 포함된 게임. */
+// TODO: 서버 연동 후 방장 설정(GameSettings.roles)에서 true인 직업을 따른다.
+export const MOCK_GAME_ROLES: RoleId[] = ROLE_GROUPS.flatMap(({ roles }) => [
+  ...roles,
+]);
+
+/** 진영 인원 수 확인용: mock 플레이어의 진영(MOCK_TEAMS)을 센다. */
+// TODO: 서버 연동 후 GameSettings.teamCounts와 독립 직업 수에서 구한다.
+export const MOCK_TEAM_COUNTS: Record<Team, number> = {
+  CITIZEN: 0,
+  WEREWOLF: 0,
+  INDEPENDENT: 0,
+};
+MOCK_PLAYERS.forEach(({ id }) => {
+  MOCK_TEAM_COUNTS[mockTeam(id)] += 1;
+});
+
+/**
+ * 경비병·묘지기 조사 결과 확인용: 조사 대상의 mock 진영·직업. 조사가 아니면 null.
+ * mock은 날짜를 세지 않으므로 1일차로 둔다.
+ */
+export function mockInvestigation(
+  action: NightAction,
+): InvestigationResult | null {
+  if (
+    !action ||
+    (action.type !== 'GUARD_INVESTIGATE' &&
+      action.type !== 'GRAVEKEEPER_INVESTIGATE')
+  ) {
+    return null;
+  }
+
+  const { targetId } = action;
+  return {
+    day: 1,
+    source: action.type === 'GUARD_INVESTIGATE' ? 'GUARD' : 'GRAVEKEEPER',
+    targetId,
+    team: mockTeam(targetId),
+    role: MOCK_ROLES[targetId] ?? null,
+  };
 }
 
 /**

@@ -1,11 +1,14 @@
 import type {
   EngineerDetection,
+  InvestigationResult,
   Phase,
   PlayerId,
   PublicNightResult,
   PublicPlayer,
   PublicShotResult,
   PublicVoteResult,
+  RoleId,
+  Team,
   Timestamp,
   VoteChoice,
   VoteTally,
@@ -53,6 +56,15 @@ export interface VillageRegistry {
    * 능력 사용 페이즈에 내 능력의 대상(묘지기는 사망자)만 고를 수 있게 한다.
    */
   targetIds: PlayerId[] | null;
+  /**
+   * 내가 경비병·묘지기로 조사한 결과 누적. 페이즈와 관계없이 대상 머리 위에 진영색 직업 아이콘과 직업 이름을 띄운다.
+   * 같은 대상을 여러 번 조사했으면 마지막 결과를 보여 준다.
+   */
+  investigations: InvestigationResult[];
+  /** 이번 게임에 포함된 직업. 왼쪽 목록에 진영과 함께 직업 아이콘으로 보여 준다. */
+  gameRoles: RoleId[];
+  /** 진영별 인원 수. 직업 목록의 진영 아이콘 모서리에 뱃지로 보여 준다. null이면 뱃지를 숨긴다. */
+  teamCounts: Record<Team, number> | null;
 }
 
 /** 씬 상태는 game.registry로 주입한다. React(추후 소켓)가 값을 바꾸면 씬이 다시 그린다. */
@@ -71,6 +83,9 @@ export const REGISTRY_KEYS = {
   engineerDetections: 'engineerDetections',
   knownWolfIds: 'knownWolfIds',
   targetIds: 'targetIds',
+  investigations: 'investigations',
+  gameRoles: 'gameRoles',
+  teamCounts: 'teamCounts',
 } as const satisfies { [K in keyof VillageRegistry]: K };
 
 /** 씬 → React 방향 이벤트는 game.events로 보낸다. */

@@ -4,15 +4,19 @@ import {
   MOCK_NIGHT_RESULT,
   MOCK_PHASE_SECONDS,
   MOCK_SEDATED_IDS,
+  MOCK_GAME_ROLES,
   MOCK_SHOOTER_IDS,
+  MOCK_TEAM_COUNTS,
   MOCK_VOTE_TALLY,
   mockAbilityView,
+  mockInvestigation,
   mockMayorId,
   mockShotResult,
   mockVoteResult,
 } from '@/game/mock';
 import type {
   EngineerDetection,
+  InvestigationResult,
   NightAction,
   Phase,
   PlayerId,
@@ -35,6 +39,7 @@ import { isShotPhase, NEXT_PHASE, shotPhaseOfResult } from '../phases';
 /** registry에는 바뀐 값만 넣으므로 빈 배열도 참조가 유지되도록 상수로 둔다. */
 const NO_PLAYER_IDS: PlayerId[] = [];
 const NO_DETECTIONS: EngineerDetection[] = [];
+const NO_INVESTIGATIONS: InvestigationResult[] = [];
 
 interface MockGameState {
   phase: Phase;
@@ -48,6 +53,8 @@ interface MockGameState {
   // TODO: 서버 연동 후 내 능력·마취·밤 입력은 me.ability, me.sedated, me.night를 따른다. 지금은 개발용 패널에서 고른 직업 시점으로 본다.
   devAbility: DevAbilityState;
   nightInput: NightInput;
+  // TODO: 서버 연동 후 조사 결과는 me.investigations를 따른다. 지금은 조사를 제출하면 mock 결과를 바로 쌓는다.
+  investigations: InvestigationResult[];
 }
 
 /** 페이즈를 바꾸는 액션은 리듀서가 순수하도록 현재 시각(now)을 함께 넘긴다. */
@@ -87,6 +94,7 @@ function initialState(now: Timestamp): MockGameState {
     shotResults: {},
     devAbility: { role: 'DOCTOR', sedated: false, availableTonight: true },
     nightInput: NO_NIGHT_INPUT,
+    investigations: NO_INVESTIGATIONS,
   };
 }
 
@@ -100,11 +108,17 @@ function reducer(state: MockGameState, action: MockGameAction): MockGameState {
     }
 
     // TODO: 서버 연동 후 'night:submitAction'을 { action }과 함께 보낸다. 건너뛰기는 null을 보낸다.
-    case 'submitNightAction':
+    // 경비병·묘지기 조사 결과는 ack로 바로 돌아오므로 제출과 함께 쌓는다.
+    case 'submitNightAction': {
+      const investigation = mockInvestigation(action.action);
       return {
         ...state,
         nightInput: { ready: true, submittedAction: action.action },
+        investigations: investigation
+          ? [...state.investigations, investigation]
+          : state.investigations,
       };
+    }
 
     // TODO: 서버 연동 후 페이즈는 서버 상태를 따른다. 지금은 화면 확인용 mock 전환.
     // targetId는 사격자가 쏜 대상이며, 버튼으로 넘기면 사격 포기로 본다.
@@ -141,12 +155,14 @@ function reducer(state: MockGameState, action: MockGameAction): MockGameState {
         nightInput: NO_NIGHT_INPUT,
       };
 
+    // 직업을 바꾸면 다른 플레이어 시점이 되므로 이전 직업의 조사 결과도 지운다.
     case 'changeDevRole':
       return enterPhase(
         {
           ...state,
           devAbility: { ...state.devAbility, role: action.role },
           nightInput: NO_NIGHT_INPUT,
+          investigations: NO_INVESTIGATIONS,
         },
         'NIGHT_ABILITY',
         action.now,
@@ -220,6 +236,9 @@ export function useMockGame() {
     // TODO: 서버 연동 후 엔지니어 감지 결과는 game.engineerDetections를 따른다.
     engineerDetections:
       phase === 'DAY' ? MOCK_ENGINEER_DETECTIONS : NO_DETECTIONS,
+    investigations: state.investigations,
+    gameRoles: MOCK_GAME_ROLES,
+    teamCounts: MOCK_TEAM_COUNTS,
     actions,
   };
 }

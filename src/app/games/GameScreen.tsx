@@ -31,8 +31,6 @@ export default function GameScreen() {
     actions,
     ...scene
   } = useMockGame();
-  const { selectedTargetId, clearSelection } = useStumpSelection(game);
-
   // 능력 사용 페이즈에는 내 능력의 대상만 고를 수 있고, 쓸 수 없거나 이미 제출했으면 아무도 고를 수 없다.
   const targetIds = useMemo(() => {
     if (phase !== 'NIGHT_ABILITY') return null;
@@ -45,6 +43,10 @@ export default function GameScreen() {
       ability.blockedTargetIds,
     );
   }, [phase, ability, devAbility.sedated, nightInput.ready, players]);
+  const { selectedTargetId, clearSelection } = useStumpSelection(
+    game,
+    targetIds,
+  );
 
   useVillageRegistry(game, {
     ...scene,
