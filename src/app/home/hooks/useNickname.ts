@@ -1,24 +1,6 @@
 import { useRef, useState } from 'react';
 import { nicknameSchema } from '../schemas';
 
-const STORAGE_KEY = 'werewolves:nickname';
-
-function loadNickname() {
-  try {
-    return localStorage.getItem(STORAGE_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-function saveNickname(nickname: string) {
-  try {
-    localStorage.setItem(STORAGE_KEY, nickname);
-  } catch {
-    // 저장에 실패해도 이번 입장에는 지장이 없다.
-  }
-}
-
 /** 방 생성·입장 폼이 닉네임을 검증하고 오류를 되돌려 주는 통로 */
 export interface NicknameControl {
   /** 유효하면 다듬은 닉네임을, 아니면 오류를 표시하고 null을 돌려준다. */
@@ -27,7 +9,7 @@ export interface NicknameControl {
 }
 
 export function useNickname() {
-  const [value, setValue] = useState(loadNickname);
+  const [value, setValue] = useState('');
   const [error, setError] = useState<string>();
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -47,7 +29,6 @@ export function useNickname() {
       reject(result.error.issues[0].message);
       return null;
     }
-    saveNickname(result.data);
     return result.data;
   };
 

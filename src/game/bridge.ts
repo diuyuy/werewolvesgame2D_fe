@@ -67,6 +67,12 @@ export interface VillageRegistry {
   teamCounts: Record<Team, number> | null;
   /** 내가 방장인지. 방장이면 타이머 왼쪽에 로비로 돌아가는 버튼을 보여 준다. */
   isHost: boolean;
+  /** 내 PlayerId. ROLE_REVEAL 알림창에 내 망토색 캐릭터를 그린다. */
+  myId: PlayerId | null;
+  /** 내 진영. ROLE_REVEAL 페이즈가 되면 내 직업(myRole)과 함께 알림창으로 알린다. */
+  myTeam: Team | null;
+  /** 내 직업. 일반 시민·늑대인간이면 null이며 진영만 알린다. */
+  myRole: RoleId | null;
 }
 
 /** 씬 상태는 game.registry로 주입한다. React(추후 소켓)가 값을 바꾸면 씬이 다시 그린다. */
@@ -89,6 +95,9 @@ export const REGISTRY_KEYS = {
   gameRoles: 'gameRoles',
   teamCounts: 'teamCounts',
   isHost: 'isHost',
+  myId: 'myId',
+  myTeam: 'myTeam',
+  myRole: 'myRole',
 } as const satisfies { [K in keyof VillageRegistry]: K };
 
 /** 씬 → React 방향 이벤트는 game.events로 보낸다. */

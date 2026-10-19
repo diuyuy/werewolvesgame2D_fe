@@ -15,12 +15,18 @@ function syncOrder<const K extends readonly (keyof VillageRegistry)[]>(
  *   연출 도중 좌석을 다시 만들지 않고 연출이 바뀐 결과를 바로 읽게 한다.
  * - shooterId는 phase 뒤에 넣는다. 사격 → 사격 결과로 넘어갈 때 결과 페이즈의 사격자로
  *   좌석이 먼저 갱신되어야 총이 겨누던 방향을 이어 간다.
+ * - 내 정보(myId·myTeam·myRole)와 knownWolfIds는 phase보다 먼저 넣는다. ROLE_REVEAL이 되면
+ *   바로 내 직업을 알리므로, 알림이 갖춰진 정보로 한 번에 뜨게 한다.
  */
 const SYNC_ORDER = syncOrder([
   'voteTally',
   'selectedTargetId',
   'myVote',
   'targetIds',
+  'myId',
+  'myTeam',
+  'myRole',
+  'knownWolfIds',
   'players',
   'lastNightResult',
   'lastVoteResult',
@@ -29,7 +35,6 @@ const SYNC_ORDER = syncOrder([
   'phaseEndsAt',
   'shooterId',
   'sedatedIds',
-  'knownWolfIds',
   'engineerDetections',
   'investigations',
   'gameRoles',

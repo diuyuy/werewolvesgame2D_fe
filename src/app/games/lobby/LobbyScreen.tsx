@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { CloseRoomDialog } from './components/CloseRoomDialog';
 import { LobbyActions } from './components/LobbyActions';
 import { LobbyPlayerList } from './components/LobbyPlayerList';
 import { LobbyRoleLineup } from './components/LobbyRoleLineup';
@@ -26,6 +28,7 @@ export function LobbyScreen({ lobby }: LobbyScreenProps) {
     playerCount: room.players.length,
     onSave: actions.updateSettings,
   });
+  const [confirmingClose, setConfirmingClose] = useState(false);
 
   return (
     // 세로 화면은 열을 위아래로 쌓고(태블릿은 2열), 가로 화면·데스크톱은
@@ -58,7 +61,8 @@ export function LobbyScreen({ lobby }: LobbyScreenProps) {
         isPrivate={room.isPrivate}
         roomCode={roomCode}
         editable={isHost}
-        onLeave={actions.leave}
+        // 방장이 나가면 방이 닫히므로 한 번 더 묻는다.
+        onLeave={isHost ? () => setConfirmingClose(true) : actions.leave}
       />
 
       <LobbyActions
@@ -71,6 +75,16 @@ export function LobbyScreen({ lobby }: LobbyScreenProps) {
         issueCount={issues.length}
         onStart={actions.start}
       />
+
+      {confirmingClose && (
+        <CloseRoomDialog
+          onCancel={() => setConfirmingClose(false)}
+          onConfirm={() => {
+            setConfirmingClose(false);
+            actions.close();
+          }}
+        />
+      )}
     </main>
   );
 }

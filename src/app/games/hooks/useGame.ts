@@ -1,0 +1,184 @@
+import { gameEmit } from '@/socket/emitters';
+import { toastAckError } from '@/socket/errors';
+import { ROLE_GROUPS } from '@/lib/roles';
+import { selectPhaseEndsAt, useGameStore } from '@/stores/game.store';
+import { useRoomStore } from '@/stores/room.store';
+import type {
+  GameSettings,
+  NightAction,
+  PlayerId,
+  PrivateNightView,
+  PublicPlayer,
+  RoleId,
+  Team,
+  VoteChoice,
+  VoteTally,
+} from '@/types/types';
+import { useMemo } from 'react';
+
+export type NightInput = Pick<PrivateNightView, 'ready' | 'submittedAction'>;
+
+/** registry에는 바뀐 값만 넣으므로 빈 값도 참조가 유지되도록 상수로 둔다. */
+const NO_NIGHT_INPUT: NightInput = { ready: false, submittedAction: null };
+const NO_PLAYER_IDS: PlayerId[] = [];
+
+export interface GameActions {
+  /** 시장 선거·늑대 투표·낮 투표 중 현재 페이즈에 맞는 투표를 보낸다. */
+  vote: (vote: VoteChoice) => void;
+  submitNightAction: (action: NightAction) => void;
+  /** 사냥꾼·독재자 페이즈에 맞는 사격을 보낸다. */
+  shoot: (targetId: PlayerId) => void;
+}
+
+// 성공 결과는 이어지는 game:state / game:private로 반영되므로 실패만 알린다.
+const actions: GameActions = {
+  vote: (vote) => {
+    const phase = useGameStore.getState().game?.phase;
+    if (phase === 'DAY') {
+      void gameEmit.dayVote(vote).then(toastAckError);
+      return;
+    }
+    // 시장 선거·늑대 투표는 건너뛸 수 없다.
+    if (vote === 'SKIP') return;
+    if (phase === 'MAYOR_ELECTION') {
+      void gameEmit.mayorVote(vote).then(toastAckError);
+    } else if (phase === 'WOLF_VOTE') {
+      void gameEmit.wolfVote(vote).then(toastAckError);
+    }
+  },
+
+  // 경비병·묘지기 조사 결과는 ack로만 바로 오므로 받자마자 쌓는다.
+  submitNightAction: (action) =>
+    void gameEmit.submitNightAction(action).then((res) => {
+      if (!res.ok) {
+        toastAckError(res);
+        return;
+      }
+      if ('data' in res && res.data?.type === 'INVESTIGATION') {
+        useGameStore.getState().addInvestigation(res.data.result);
+      }
+    }),
+
+  shoot: (targetId) => {
+    const phase = useGameStore.getState().game?.phase;
+    if (phase === 'HUNTER') {
+      void gameEmit.hunterShoot(targetId).then(toastAckError);
+    } else if (phase === 'DICTATOR') {
+      void gameEmit.dictatorShoot(targetId).then(toastAckError);
+    }
+  },
+};
+
+/** 방장 설정에서 켠 직업. */
+function enabledRoles({ roles }: GameSettings): RoleId[] {
+  return ROLE_GROUPS.flatMap(({ key, roles: groupRoles }) =>
+    groupRoles.filter(
+      (role) => (roles[key] as Partial<Record<RoleId, boolean>>)[role],
+    ),
+  );
+}
+
+/** 독립 진영 인원 수는 켠 독립 직업 수와 같다. */
+function teamCountsOf({
+  teamCounts,
+  roles,
+}: GameSettings): Record<Team, number> {
+  return {
+    CITIZEN: teamCounts.citizen,
+    WEREWOLF: teamCounts.werewolf,
+    INDEPENDENT: Object.values(roles.independent).filter(Boolean).length,
+  };
+}
+
+/** 시장 선거·늑대 투표는 개별 투표(투표자 → 대상)만 오므로 대상별로 센다. */
+function tallyVotes(
+  votes: Record<PlayerId, PlayerId>,
+  players: PublicPlayer[],
+): VoteTally {
+  const byTarget: Record<PlayerId, number> = {};
+  for (const targetId of Object.values(votes)) {
+    byTarget[targetId] = (byTarget[targetId] ?? 0) + 1;
+  }
+  return {
+    byTarget,
+    skip: 0,
+    aliveCount: players.filter(({ alive }) => alive).length,
+  };
+}
+
+/**
+ * game:state / game:private와 방 설정으로 게임 화면 상태를 만든다.
+ * 게임 상태를 받기 전(게임 시작 직후, 재연결 동기화 전)에는 null.
+ */
+export function useGame() {
+  const game = useGameStore((state) => state.game);
+  const me = useGameStore((state) => state.me);
+  const mayorVotes = useGameStore((state) => state.mayorVotes);
+  const phaseEndsAt = useGameStore(selectPhaseEndsAt);
+  const settings = useRoomStore((state) => state.room?.settings ?? null);
+
+  const gameRoles = useMemo(
+    () => (settings ? enabledRoles(settings) : []),
+    [settings],
+  );
+  const teamCounts = useMemo(
+    () => (settings ? teamCountsOf(settings) : null),
+    [settings],
+  );
+
+  const phase = game?.phase;
+  const players = game?.players;
+  const dayTally = game?.dayVote?.tally ?? null;
+  const resultTally = game?.lastVoteResult?.tally ?? null;
+  // 늑대 진영이 아니면 null이라 집계도 null이 된다.
+  const wolfVotes = me?.night?.wolfVotes ?? null;
+  const voteTally = useMemo(() => {
+    if (!players) return null;
+    if (phase === 'MAYOR_ELECTION') {
+      return tallyVotes(mayorVotes, players);
+    }
+    if (phase === 'WOLF_VOTE') {
+      return wolfVotes ? tallyVotes(wolfVotes, players) : null;
+    }
+    if (phase === 'DAY') return dayTally;
+    if (phase === 'VOTE_RESULT') return resultTally;
+    return null;
+  }, [phase, players, mayorVotes, wolfVotes, dayTally, resultTally]);
+
+  if (!game || !me) return null;
+
+  const isMayorPhase =
+    game.phase === 'MAYOR_ELECTION' || game.phase === 'MAYOR_RESULT';
+
+  return {
+    phase: game.phase,
+    phaseEndsAt,
+    players: game.players,
+    voteTally,
+    myVote: isMayorPhase ? me.myMayorVote : me.myDayVote,
+    myWolfVote: me.night?.wolfVotes?.[me.playerId] ?? null,
+    nightInput: me.night ?? NO_NIGHT_INPUT,
+    ability: me.ability,
+    sedated: me.sedated,
+    /** 늑대 진영(하얀 늑대 포함)이면서 마취되지 않았을 때만 늑대 투표를 할 수 있다. */
+    canWolfVote: me.knownWolfIds !== null && !me.sedated,
+    isShooter: me.isShooter,
+    lastNightResult: game.lastNightResult,
+    lastVoteResult: game.lastVoteResult,
+    lastShotResult: game.lastShotResult,
+    shooterId: game.shooterId,
+    sedatedIds: game.sedatedIds,
+    knownWolfIds: me.knownWolfIds ?? NO_PLAYER_IDS,
+    engineerDetections: game.engineerDetections,
+    investigations: me.investigations,
+    gameOver: game.gameOver,
+    myId: me.playerId,
+    myTeam: me.team,
+    myRole: me.role,
+    gameRoles,
+    teamCounts,
+    actions,
+  };
+}
+
+export type GameController = NonNullable<ReturnType<typeof useGame>>;

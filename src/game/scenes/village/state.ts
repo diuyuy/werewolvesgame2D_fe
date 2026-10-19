@@ -24,5 +24,8 @@ export function readVillageState(
     gameRoles: registry.get(REGISTRY_KEYS.gameRoles) ?? [],
     teamCounts: registry.get(REGISTRY_KEYS.teamCounts) ?? null,
     isHost: registry.get(REGISTRY_KEYS.isHost) ?? false,
+    myId: registry.get(REGISTRY_KEYS.myId) ?? null,
+    myTeam: registry.get(REGISTRY_KEYS.myTeam) ?? null,
+    myRole: registry.get(REGISTRY_KEYS.myRole) ?? null,
   };
 }

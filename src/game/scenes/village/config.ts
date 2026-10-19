@@ -1,5 +1,14 @@
 import type { CloakColor } from '@/components/PlayerAvatar';
-import type { Phase, RoleId, Team } from '@/types/types';
+import type {
+  DeathCause,
+  Phase,
+  PublicDeath,
+  PublicNightResult,
+  PublicShotResult,
+  PublicVoteResult,
+  RoleId,
+  Team,
+} from '@/types/types';
 import Phaser from 'phaser';
 import type { Rect } from './layout';
 
@@ -243,6 +252,34 @@ export const PHASE_CLOCK = {
   sampleText: '00:00',
   /** 이 값(초) 이하로 남으면 위험 색으로 바뀐다. */
   urgentAt: 10,
+  /** 시계 왼쪽에 적는 페이즈 이름의 글자 크기와 시계 아이콘과의 간격. */
+  phaseFontSize: 24,
+  phaseGap: 14,
+};
+/** 타이머 판에 적는 페이즈 이름. */
+export const PHASE_NAMES: Record<Phase, string> = {
+  LOBBY: '대기',
+  ROLE_REVEAL: '직업 확인',
+  MAYOR_ELECTION: '시장 선거',
+  MAYOR_RESULT: '시장 발표',
+  WOLF_VOTE: '늑대 투표',
+  NIGHT_ABILITY: '능력 사용',
+  NIGHT_RESULT: '밤 결과',
+  HUNTER: '사냥꾼',
+  HUNTER_RESULT: '사냥꾼 결과',
+  DICTATOR: '독재자',
+  DICTATOR_RESULT: '독재자 결과',
+  DAY: '낮',
+  VOTE_RESULT: '투표 결과',
+  GAME_OVER: '게임 종료',
+};
+/** 페이즈가 시작될 때 알림창으로 띄우는 문구. */
+export const PHASE_START_TITLES: Partial<Record<Phase, string>> = {
+  MAYOR_ELECTION: '시장 선거',
+  DAY: '낮 투표 시작',
+  WOLF_VOTE: '늑대인간 투표',
+  NIGHT_ABILITY: '능력 사용',
+  DICTATOR: '독재자 사격',
 };
 /**
  * 방장에게만 타이머 왼쪽에 보이는 "로비로" 버튼. 판 모양·글자 크기는 타이머(PHASE_CLOCK)를 따른다.
@@ -441,3 +478,139 @@ export const LIGHTNING = {
   shakeIntensity: 0.008,
   flashMs: 160,
 };
+
+/** 별 모양 자국 + 파티클 효과(총상·역효과)가 끝날 때까지 걸리는 시간. */
+function impactMs({
+  burstMs,
+  burstHoldMs,
+  burstFadeMs,
+  particles,
+}: typeof GUNSHOT | typeof BACKFIRE) {
+  return burstMs + burstHoldMs + burstFadeMs + particles.lifespan.max;
+}
+
+/** 사망 원인별 효과(playDeathEffect)가 끝날 때까지 걸리는 시간. 효과가 없는 원인은 0. */
+export function deathEffectMs(cause: DeathCause) {
+  switch (cause) {
+    case 'WOLF_ATTACK':
+    case 'WHITE_WOLF_ATTACK':
+      return (
+        CLAW.slashMs +
+        CLAW.staggerMs * (CLAW.count - 1) +
+        CLAW.holdMs +
+        CLAW.fadeMs
+      );
+    case 'DEATH_POTION':
+      return BUBBLES.durationMs + BUBBLES.lifespan.max;
+    case 'DAY_VOTE':
+      return (
+        VERDICT.staggerMs * (VERDICT.ballotCount - 1) +
+        VERDICT.flyMs +
+        VERDICT.stampMs +
+        VERDICT.holdMs +
+        VERDICT.fadeMs
+      );
+    case 'HUNTER_SHOT':
+    case 'DICTATOR_SHOT':
+      return impactMs(GUNSHOT);
+    case 'DICTATOR_BACKFIRE':
+      return impactMs(BACKFIRE);
+    case 'WIZARD_GUESS':
+    case 'WIZARD_BACKFIRE':
+      return LIGHTNING.flickers * (LIGHTNING.flickerMs + LIGHTNING.gapMs);
+    default:
+      return 0;
+  }
+}
+
+/** 알림창이 떠서 자동으로 닫힐 때까지 걸리는 시간. 닫히는 연출까지 포함한다. */
+export const ANNOUNCEMENT_TOTAL_MS =
+  ANNOUNCEMENT.autoCloseMs + ANNOUNCEMENT.hideMs;
+
+/** 카메라를 당겨 보여 주는 연출의 확대·머무름·복귀 시간. */
+const FOCUS_FRAME_MS =
+  DEATH_SCENE.focusMs + DEATH_SCENE.holdMs + DEATH_SCENE.returnMs;
+
+/** 치료 1명의 연출 시간(playHeal). */
+export const HEAL_SCENE_MS =
+  FOCUS_FRAME_MS + HEAL.durationMs + HEAL.lifespan.max;
+
+/**
+ * 사망 1명의 연출 시간(playDeath). 사냥꾼은 쓰러지는 대신 총을 들고 진영 알림도 없다.
+ * 블라인드 모드(team이 null)면 진영 알림이 없다.
+ * reducedMotion이면 카메라·효과를 건너뛰므로 이보다 짧다.
+ */
+export function deathSceneMs({ cause, team, isHunter }: PublicDeath) {
+  const pose = isHunter
+    ? SHOT_SCENE.weaponFadeMs
+    : DEATH_SCENE.tipMs + DEATH_SCENE.settleMs;
+  const announce = !isHunter && team ? ANNOUNCEMENT_TOTAL_MS : 0;
+  return FOCUS_FRAME_MS + deathEffectMs(cause) + pose + announce;
+}
+
+/**
+ * NIGHT_RESULT 연출 전체 시간. 치료(고유 인원)와 사망을 모두 차례로 보여 준다.
+ * 사용자가 알림창을 눌러 일찍 닫으면 이보다 짧아질 수 있으므로 상한으로 쓴다.
+ */
+export function nightResultSceneMs({
+  lastNightDeaths,
+  protectedId,
+  healedIds,
+}: PublicNightResult) {
+  const savedCount = new Set(
+    protectedId ? [protectedId, ...healedIds] : healedIds,
+  ).size;
+  // 사망자가 없으면 그 사실을 알리는 알림창이 뜬다.
+  const deathsMs =
+    lastNightDeaths.length === 0
+      ? ANNOUNCEMENT_TOTAL_MS
+      : lastNightDeaths.reduce((sum, death) => sum + deathSceneMs(death), 0);
+  return savedCount * HEAL_SCENE_MS + deathsMs;
+}
+
+/**
+ * VOTE_RESULT 연출 전체 시간. 처형자가 있으면 사망 연출, 없으면 "아무도 처형되지 않았습니다" 알림창이 뜬다.
+ * 사용자가 알림창을 눌러 일찍 닫으면 이보다 짧아질 수 있으므로 상한으로 쓴다.
+ */
+export function voteResultSceneMs({ killed }: PublicVoteResult) {
+  return killed ? deathSceneMs(killed) : ANNOUNCEMENT_TOTAL_MS;
+}
+
+/**
+ * HUNTER_RESULT / DICTATOR_RESULT 연출 전체 시간(playShotResult).
+ * 겨눔 → 발사와 피격(동시) → 머무름 → 사격자 정리 → 머무름 → 사망자 진영 알림 순서다.
+ * 사격자 정리는 역효과면 총이 터지고 쓰러지며, 아니면 총을 내려놓고 사냥꾼만 쓰러진다(독재자는 살아 있다).
+ * 진영 알림은 블라인드 모드(team이 null)와 사격자 본인(역효과)에게는 없다.
+ * reducedMotion이면 사격 연출을 건너뛰므로 이보다 짧다.
+ */
+export function shotResultSceneMs(
+  { shooterId, targetId, deaths }: PublicShotResult,
+  phase: Phase,
+) {
+  const backfire = deaths.find(({ playerId }) => playerId === shooterId);
+  const hits = deaths.filter(({ playerId }) => playerId !== shooterId);
+  const collapseMs = DEATH_SCENE.tipMs + DEATH_SCENE.settleMs;
+
+  // 발사 반동과 피격자의 효과·쓰러짐은 동시에 진행되므로 가장 긴 쪽만 센다.
+  const fireMs = targetId
+    ? Math.max(
+        SHOT_SCENE.recoilMs + SHOT_SCENE.recoilReturnMs,
+        ...hits.map(({ cause }) => deathEffectMs(cause) + collapseMs),
+      )
+    : 0;
+  const shooterMs = backfire
+    ? deathEffectMs(backfire.cause) + collapseMs
+    : SHOT_SCENE.weaponFadeMs +
+      (SHOT_RESULT_WEAPONS[phase] === 'hunterGun' ? collapseMs : 0);
+  const announceMs =
+    hits.filter(({ team }) => team).length * ANNOUNCEMENT_TOTAL_MS;
+
+  return (
+    SHOT_SCENE.aimHoldMs +
+    fireMs +
+    SHOT_SCENE.holdMs +
+    shooterMs +
+    SHOT_SCENE.holdMs +
+    announceMs
+  );
+}

@@ -13,6 +13,7 @@ export interface RoomActions {
   start: () => void;
   returnToLobby: () => void;
   leave: () => void;
+  close: () => void;
 }
 
 export interface RoomController {
@@ -37,6 +38,9 @@ const actions: RoomActions = {
   // 세션이 없으면 방 화면이 홈으로 돌려보내고, 언마운트되며 연결도 끊긴다.
   leave: () =>
     void roomEmit.leave().then(() => useSessionStore.getState().clearSession()),
+  // 방장이 나가면 방을 닫는다. 나가기와 같은 이유로 결과와 상관없이 세션을 지운다.
+  close: () =>
+    void roomEmit.close().then(() => useSessionStore.getState().clearSession()),
 };
 
 /** room:state와 세션으로 로비 화면 상태를 만든다. 첫 방 상태를 받기 전에는 null. */

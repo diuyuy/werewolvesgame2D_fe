@@ -1,12 +1,12 @@
 import { RENDER_SCALE } from '@/game/bridge';
 import { cssColor, cssVar } from '@/game/theme';
 import { formatSeconds } from '@/lib/time';
-import type { Timestamp } from '@/types/types';
+import type { Phase, Timestamp } from '@/types/types';
 import Phaser from 'phaser';
-import { PHASE_CLOCK } from '../config';
+import { PHASE_CLOCK, PHASE_NAMES } from '../config';
 
 /**
- * 시계 아이콘 + 남은 시간이 적힌 양피지 판. 생성 시 씬에 추가되며 끝나는 시각이 없으면 숨긴다.
+ * 페이즈 이름 + 시계 아이콘 + 남은 시간이 적힌 양피지 판. 생성 시 씬에 추가되며 끝나는 시각이 없으면 숨긴다.
  * 원점은 판(그림자 제외)의 가운데.
  */
 export class PhaseClock extends Phaser.GameObjects.Container {
@@ -15,6 +15,7 @@ export class PhaseClock extends Phaser.GameObjects.Container {
   readonly plateHeight: number;
   private icon: Phaser.GameObjects.Graphics;
   private label: Phaser.GameObjects.Text;
+  private phaseLabel: Phaser.GameObjects.Text;
   private endsAt: Timestamp | null = null;
   /** 지금 그려진 남은 초. 같은 초 동안은 다시 그리지 않는다. */
   private shownSeconds: number | null = null;
@@ -39,21 +40,56 @@ export class PhaseClock extends Phaser.GameObjects.Container {
       },
     ).setOrigin(0.5);
 
-    const { paddingX, paddingY, iconRadius, iconGap, shadow } = PHASE_CLOCK;
+    this.phaseLabel = new Phaser.GameObjects.Text(scene, 0, 0, '', {
+      fontFamily: cssVar('--typeface-display'),
+      fontSize: `${PHASE_CLOCK.phaseFontSize}px`,
+      color: cssVar('--ink-soft'),
+      resolution: RENDER_SCALE,
+    }).setOrigin(0.5);
+    // 페이즈마다 이름 길이가 달라도 판 크기가 흔들리지 않도록 가장 긴 이름만큼 자리를 잡는다.
+    const phaseWidth = Math.max(
+      ...Object.values(PHASE_NAMES).map(
+        (name) => this.phaseLabel.setText(name).width,
+      ),
+    );
+    this.phaseLabel.setText('');
+
+    const { paddingX, paddingY, iconRadius, iconGap, phaseGap, shadow } =
+      PHASE_CLOCK;
     const textWidth = this.label.width;
-    const width = paddingX * 2 + iconRadius * 2 + iconGap + textWidth;
+    const width =
+      paddingX * 2 +
+      phaseWidth +
+      phaseGap +
+      iconRadius * 2 +
+      iconGap +
+      textWidth;
     const height = Math.max(this.label.height, iconRadius * 2) + paddingY * 2;
     this.plateWidth = width;
     this.plateHeight = height + shadow;
 
     const left = -width / 2 + paddingX;
-    this.icon = new Phaser.GameObjects.Graphics(scene).setX(left + iconRadius);
-    this.label.setX(left + iconRadius * 2 + iconGap + textWidth / 2);
+    this.phaseLabel.setX(left + phaseWidth / 2);
+    const iconLeft = left + phaseWidth + phaseGap;
+    this.icon = new Phaser.GameObjects.Graphics(scene).setX(
+      iconLeft + iconRadius,
+    );
+    this.label.setX(iconLeft + iconRadius * 2 + iconGap + textWidth / 2);
 
-    this.add([createPlate(scene, width, height), this.icon, this.label]);
+    this.add([
+      createPlate(scene, width, height),
+      this.phaseLabel,
+      this.icon,
+      this.label,
+    ]);
     this.drawIcon();
     this.setVisible(false);
     scene.add.existing(this);
+  }
+
+  /** 시계 왼쪽에 현재 페이즈 이름을 적는다. */
+  setPhase(phase: Phase | null) {
+    this.phaseLabel.setText(phase ? PHASE_NAMES[phase] : '');
   }
 
   /** 페이즈가 끝나는 시각. null이면 숨긴다. */

@@ -12,19 +12,21 @@ import {
   DEATH_SCENE,
   LOBBY_BUTTON,
   PHASE_CLOCK,
+  PHASE_START_TITLES,
   ROLE_LIST,
   SHOOTING_WEAPONS,
   SHOT_RESULT_WEAPONS,
   SHOT_SCENE,
   type Weapon,
 } from './config';
+import { center, type Rect } from './layout';
+import { AimReticle } from './objects/AimReticle';
 import {
   AnnouncementDialog,
+  roleRevealContent,
   teamRevealContent,
   type AnnouncementContent,
 } from './objects/AnnouncementDialog';
-import { center, type Rect } from './layout';
-import { AimReticle } from './objects/AimReticle';
 import { playDeathEffect } from './objects/DeathEffect';
 import { playHealEffect } from './objects/HealEffect';
 import { LobbyButton } from './objects/LobbyButton';
@@ -74,6 +76,10 @@ export class VillageScene extends Phaser.Scene {
    * 페이즈가 바뀌면 초기화한다.
    */
   private shotDisarmed = false;
+  /** 이번 ROLE_REVEAL 페이즈에 내 직업을 이미 알렸는지. 페이즈가 바뀌면 초기화한다. */
+  private roleRevealPlayed = false;
+  /** 내 직업 알림창이 열려 있는지. ROLE_REVEAL이 끝나면 누르지 않았어도 닫는다. */
+  private roleRevealOpen = false;
   private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     .matches;
 
@@ -107,8 +113,11 @@ export class VillageScene extends Phaser.Scene {
     // 재접속 등으로 DAY 도중에 씬을 만들면 장비를 연출 없이 바로 보여 준다.
     this.updateDevices(false);
     this.applyTimeOfDay(false);
+    this.phaseClock.setPhase(readVillageState(this.registry).phase);
     this.phaseClock.setEndsAt(readVillageState(this.registry).phaseEndsAt);
     this.lobbyButton.setVisible(readVillageState(this.registry).isHost);
+    // 게임 시작 직후 씬이 만들어지는 동안 이미 ROLE_REVEAL이 되었을 수 있다.
+    this.playRoleReveal();
 
     // 처음 set되는 키는 setdata, 이후 값 변경은 changedata로 들어온다.
     this.registry.events.on('setdata', this.handleRegistryChange, this);
@@ -222,11 +231,15 @@ export class VillageScene extends Phaser.Scene {
       if (key === REGISTRY_KEYS.players) {
         this.updateDevices(false);
         void this.playMayorResult();
+        this.playRoleReveal();
       }
     } else if (key === REGISTRY_KEYS.phase) {
       const hadUnrevealedDeaths = this.unrevealedDeathIds.size > 0;
+      this.roleRevealPlayed = false;
+      if (this.roleRevealOpen) this.announcement.close();
       this.cancelSequence();
       this.applyTimeOfDay(true);
+      this.phaseClock.setPhase(readVillageState(this.registry).phase);
       this.shotDisarmed = false;
       // 사격자 모습이 바뀌거나 연출하지 못한 사망자를 쓰러진 모습으로 바꿔야 할 때만 좌석을 다시 만든다.
       // 진행 중인 쓰러짐 애니메이션이 끊기지 않도록 그 밖에는 기존 좌석을 갱신한다.
@@ -241,10 +254,18 @@ export class VillageScene extends Phaser.Scene {
         this.updateSeats();
       }
       this.updateDevices(true);
+      this.playRoleReveal();
+      this.playPhaseStart();
       void this.playMayorResult();
       void this.playNightResult();
       void this.playVoteResult();
       void this.playShotResult();
+    } else if (
+      key === REGISTRY_KEYS.myId ||
+      key === REGISTRY_KEYS.myTeam ||
+      key === REGISTRY_KEYS.myRole
+    ) {
+      this.playRoleReveal();
     } else if (key === REGISTRY_KEYS.lastNightResult) {
       void this.playNightResult();
     } else if (key === REGISTRY_KEYS.lastVoteResult) {
@@ -277,6 +298,39 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /**
+   * ROLE_REVEAL 페이즈에 내 진영과 직업을 알린다. 누를 때까지 열어 두고, 페이즈가 끝나면 닫는다.
+   * 페이즈와 내 정보 중 어느 쪽이 먼저 들어와도 둘 다 갖춰지면 한 번만 띄운다.
+   * 타이머는 숨기지 않아 남은 시간을 볼 수 있게 한다.
+   */
+  private playRoleReveal() {
+    const { phase, players, myId, myTeam, myRole, knownWolfIds } =
+      readVillageState(this.registry);
+    if (phase !== 'ROLE_REVEAL' || !myTeam || this.roleRevealPlayed) return;
+
+    this.roleRevealPlayed = true;
+    this.roleRevealOpen = true;
+    void this.announce(
+      roleRevealContent({
+        player: players.find(({ id }) => id === myId),
+        team: myTeam,
+        role: myRole,
+        hasWolfAllies: knownWolfIds.some((id) => id !== myId),
+      }),
+    ).then(() => {
+      this.roleRevealOpen = false;
+    });
+  }
+
+  /** 시장 선거·낮 투표·밤·독재자 사격 페이즈에 들어서면 페이즈가 시작되었음을 알린다. */
+  private playPhaseStart() {
+    const { phase } = readVillageState(this.registry);
+    const title = phase ? PHASE_START_TITLES[phase] : undefined;
+    if (!title) return;
+
+    void this.announce({ title });
+  }
+
+  /**
    * MAYOR_RESULT 페이즈에 선출된 시장을 알린다.
    * 페이즈와 시장이 정해진 플레이어 목록 중 어느 쪽이 먼저 들어와도 둘 다 갖춰지면 한 번만 시작한다.
    */
@@ -294,6 +348,7 @@ export class VillageScene extends Phaser.Scene {
 
   /**
    * NIGHT_RESULT 페이즈에 지난밤 치료된 플레이어, 사망자를 차례로 한 명씩 보여 준다.
+   * 사망자가 없으면 그 사실을 알린다.
    * 페이즈와 밤 결과 중 어느 쪽이 먼저 들어와도 둘 다 갖춰지면 한 번만 시작한다.
    */
   private async playNightResult() {
@@ -323,6 +378,11 @@ export class VillageScene extends Phaser.Scene {
       }
       for (const death of deaths) {
         await this.playDeath(death);
+      }
+      if (deaths.length === 0) {
+        await this.step(
+          this.announce({ title: '밤에 아무도 사망하지 않았습니다.' }),
+        );
       }
     });
   }
@@ -660,7 +720,7 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /**
-   * 낮 투표가 없는 밤과 사격·사격 결과 페이즈에는 득표 수를 숨긴다.
+   * 직업 공개·시장 발표·밤 능력·밤 결과·사격·사격 결과 페이즈에는 득표 수를 숨기고, 늑대 투표는 늑대 진영에게만 보여 준다.
    * 고를 대상이 있을 때만 고를 수 없는 좌석을 흐리게 한다. 아무도 고를 수 없으면(능력 없음·제출 완료 등) 흐리게 하지 않는다.
    */
   private updateSeats() {
@@ -684,8 +744,11 @@ export class VillageScene extends Phaser.Scene {
       seat.render({
         votes: voteTally ? (voteTally.byTarget[playerId] ?? 0) : null,
         showCount:
-          phase !== 'WOLF_VOTE' &&
+          (phase !== 'WOLF_VOTE' || knownWolfIds.length > 0) &&
           phase !== 'NIGHT_ABILITY' &&
+          phase !== 'NIGHT_RESULT' &&
+          phase !== 'ROLE_REVEAL' &&
+          phase !== 'MAYOR_RESULT' &&
           !(phase && (SHOOTING_WEAPONS[phase] || SHOT_RESULT_WEAPONS[phase])),
         selected: playerId === selectedTargetId,
         dimmed: choosing && !targetIds.includes(playerId),

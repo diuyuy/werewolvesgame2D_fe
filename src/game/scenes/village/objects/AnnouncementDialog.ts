@@ -1,14 +1,16 @@
 import type { CloakColor } from '@/components/PlayerAvatar';
 import { RENDER_SCALE, WORLD_HEIGHT, WORLD_WIDTH } from '@/game/bridge';
 import { cssColor, cssVar } from '@/game/theme';
-import type { PublicPlayer, Team } from '@/types/types';
+import { ROLE_DESCRIPTIONS, ROLE_LABELS, TEAM_DESCRIPTIONS } from '@/lib/roles';
+import type { PublicPlayer, RoleId, Team } from '@/types/types';
 import Phaser from 'phaser';
-import { ICON_TEXTURES, TEXTURES } from '../assets';
+import { ICON_TEXTURES, ROLE_ICONS, TEXTURES } from '../assets';
 import {
   ANNOUNCEMENT,
   CHARACTER_BOUNDS,
   CHARACTER_SCALE,
   SEAT_CLOAKS,
+  TEAM_COLORS,
 } from '../config';
 
 /** 알림창에 표시할 내용. title 외에는 필요한 것만 채운다. */
@@ -55,6 +57,41 @@ export function teamRevealContent(
       dead: true,
     },
     label: TEAM_LABELS[team],
+  };
+}
+
+/**
+ * ROLE_REVEAL 페이즈에 내 진영과 직업을 알리는 내용. 누를 때까지 열어 둔다.
+ * 직업이 없는 일반 시민·늑대인간은 진영만 알린다. 늑대 진영이면 동료를 알아보는 방법도 덧붙인다.
+ */
+export function roleRevealContent({
+  player,
+  team,
+  role,
+  hasWolfAllies,
+}: {
+  player: PublicPlayer | undefined;
+  team: Team;
+  role: RoleId | null;
+  hasWolfAllies: boolean;
+}): AnnouncementContent {
+  const description = role ? ROLE_DESCRIPTIONS[role] : TEAM_DESCRIPTIONS[team];
+  return {
+    title: role ? `당신은 ${TEAM_LABELS[team].text} 진영의` : '당신의 진영은',
+    message: hasWolfAllies
+      ? `${description}\n이름이 붉은 플레이어가 늑대인간 진영입니다.`
+      : description,
+    character: player && {
+      cloak: SEAT_CLOAKS[player.seatIndex % SEAT_CLOAKS.length],
+    },
+    label: role
+      ? {
+          text: ROLE_LABELS[role],
+          color: TEAM_COLORS[team],
+          icon: ROLE_ICONS[role],
+        }
+      : TEAM_LABELS[team],
+    autoCloseMs: null,
   };
 }
 

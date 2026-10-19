@@ -4,7 +4,7 @@ import { useSessionStore } from '@/stores/session.store';
 import { Navigate } from 'react-router';
 import { GameOverScreen } from './GameOverScreen';
 import GameScreen from './GameScreen';
-import { useMockGame } from './hooks/useMockGame';
+import { useGame } from './hooks/useGame';
 import { useRoomSocket } from './hooks/useRoomSocket';
 import { LobbyScreen } from './lobby/LobbyScreen';
 import { useRoom, type RoomController } from './lobby/hooks/useRoom';
@@ -64,8 +64,10 @@ interface InGameProps {
  * 'room:returnToLobby' 뒤 room:state의 status가 LOBBY로 돌아오면 로비를 보여 준다.
  */
 function InGame({ lobby }: InGameProps) {
-  // TODO: useGameStore(game:state / game:private)를 따르는 훅으로 바꾼다.
-  const game = useMockGame();
+  const game = useGame();
+
+  // 게임이 막 시작됐거나 재연결 동기화 전이면 게임 상태가 올 때까지 기다린다.
+  if (!game) return <RoomConnecting />;
 
   if (game.gameOver) {
     return (
@@ -73,7 +75,7 @@ function InGame({ lobby }: InGameProps) {
         gameOver={game.gameOver}
         players={game.players}
         myId={game.myId}
-        onLeave={lobby.actions.leave}
+        isHost={lobby.isHost}
         onReturnToLobby={lobby.actions.returnToLobby}
       />
     );

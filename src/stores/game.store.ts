@@ -4,6 +4,7 @@ import type {
   TimerShortenedPayload,
 } from '@/types/socket';
 import type {
+  InvestigationResult,
   PlayerId,
   PrivatePlayerState,
   PublicGameState,
@@ -28,6 +29,8 @@ interface GameStore {
   setDayVoteProgress: (progress: DayVoteProgressPayload) => void;
   setMayorVoteProgress: (progress: MayorVoteProgressPayload) => void;
   shortenTimer: (payload: TimerShortenedPayload) => void;
+  /** 조사 결과는 능력 제출 ack로 바로 오므로 다음 game:private 전에 미리 쌓아 둔다. */
+  addInvestigation: (result: InvestigationResult) => void;
   reset: () => void;
 }
 
@@ -84,6 +87,25 @@ export const useGameStore = create<GameStore>()((set) => ({
           }
         : {},
     ),
+
+  // 같은 결과가 game:private로 이미 왔으면 다시 넣지 않는다.
+  addInvestigation: (result) =>
+    set((state) => {
+      if (!state.me) return {};
+      const exists = state.me.investigations.some(
+        ({ day, source, targetId }) =>
+          day === result.day &&
+          source === result.source &&
+          targetId === result.targetId,
+      );
+      if (exists) return {};
+      return {
+        me: {
+          ...state.me,
+          investigations: [...state.me.investigations, result],
+        },
+      };
+    }),
 
   reset: () => set(initialState),
 }));

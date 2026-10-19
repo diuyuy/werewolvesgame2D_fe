@@ -10,7 +10,7 @@ import type {
   RoleId,
   Team,
 } from '@/types/types';
-import { Crown, DoorOpen, Undo2 } from 'lucide-react';
+import { Crown, Undo2 } from 'lucide-react';
 import { useMemo } from 'react';
 
 type Reveal = PublicGameOver['reveals'][number];
@@ -19,7 +19,8 @@ interface GameOverScreenProps {
   gameOver: PublicGameOver;
   players: PublicPlayer[];
   myId: PlayerId;
-  onLeave: () => void;
+  /** 방장만 로비로 돌아가기 버튼을 보고, 나머지는 대기 안내를 본다. */
+  isHost: boolean;
   onReturnToLobby: () => void;
 }
 
@@ -49,7 +50,7 @@ export function GameOverScreen({
   gameOver,
   players,
   myId,
-  onLeave,
+  isHost,
   onReturnToLobby,
 }: GameOverScreenProps) {
   const { winner, winnerIds, reveals } = gameOver;
@@ -83,7 +84,7 @@ export function GameOverScreen({
 
   return (
     // 마을 배경을 어둡게 깔고 그 위에 결과판을 놓는다.
-    <main className="grid h-dvh w-full place-items-center bg-ink bg-[linear-gradient(rgb(27_29_46/0.55),rgb(27_29_46/0.55)),url(/images/background.webp)] bg-cover bg-center p-4 short:p-2">
+    <main className="flex h-dvh w-full items-center justify-center bg-ink bg-[linear-gradient(rgb(27_29_46/0.55),rgb(27_29_46/0.55)),url(/images/background.webp)] bg-cover bg-center p-4 short:p-2">
       <section
         aria-labelledby="game-over-title"
         aria-describedby="game-over-summary"
@@ -121,15 +122,20 @@ export function GameOverScreen({
           ))}
         </ul>
 
-        <footer className="flex items-center justify-between gap-3">
-          <Button variant="danger" onClick={onLeave}>
-            <DoorOpen className="size-5" aria-hidden />
-            나가기
-          </Button>
-          <Button variant="success" onClick={onReturnToLobby}>
-            <Undo2 className="size-5" aria-hidden />
-            로비로 돌아가기
-          </Button>
+        <footer className="flex items-center justify-center">
+          {isHost ? (
+            <Button variant="success" onClick={onReturnToLobby}>
+              <Undo2 className="size-5" aria-hidden />
+              로비로 돌아가기
+            </Button>
+          ) : (
+            <p
+              aria-live="polite"
+              className="py-2 text-center font-display text-body text-text-muted short:py-1 short:text-caption"
+            >
+              방장이 로비로 돌아가기를 기다리는 중이에요…
+            </p>
+          )}
         </footer>
       </section>
     </main>
