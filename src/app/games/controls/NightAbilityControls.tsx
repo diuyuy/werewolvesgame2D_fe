@@ -12,8 +12,12 @@ import type {
   WizardGuess,
 } from '@/types/types';
 import { SkipForward, WandSparkles } from 'lucide-react';
-import { useState } from 'react';
-import { abilityOptions, findAbilityOption } from '../nightAbility';
+import { useState, type ComponentProps } from 'react';
+import {
+  abilityOptions,
+  findAbilityOption,
+  type AbilityOption,
+} from '../nightAbility';
 import {
   BOTTOM_ACTION_ICON,
   BOTTOM_ACTION_POSITION,
@@ -30,6 +34,17 @@ interface NightAbilityControlsProps {
 }
 
 const GUESS_TEAMS: Team[] = ['CITIZEN', 'WEREWOLF', 'INDEPENDENT'];
+
+/** 마녀·마법사·하얀 늑대의 능력 버튼 색. 회복·보호는 초록, 죽음·공격·제거는 빨강. */
+const ABILITY_VARIANTS: Partial<
+  Record<AbilityOption['type'], ComponentProps<typeof Button>['variant']>
+> = {
+  WITCH_HEAL_POTION: 'success',
+  WITCH_DEATH_POTION: 'danger',
+  WIZARD_PROTECT: 'success',
+  WIZARD_GUESS: 'danger',
+  WHITE_WOLF_KILL: 'danger',
+};
 
 /** 버튼 줄과 같은 자리(하단 가운데, 높이가 낮으면 우측 하단)에 띄우는 안내 문구. */
 function Notice({ children }: { children: string }) {
@@ -106,7 +121,7 @@ export function NightAbilityControls({
           role="dialog"
           aria-modal="true"
           aria-labelledby="wizard-guess-title"
-          className="flex max-h-full w-full max-w-md flex-col overflow-y-auto p-4 sm:p-5"
+          className="flex max-h-full short:max-h-[85%] w-full max-w-md flex-col overflow-y-auto p-4 sm:p-5"
         >
           <CardHeader>
             <CardTitle id="wizard-guess-title">
@@ -196,7 +211,10 @@ export function NightAbilityControls({
         return (
           <Button
             key={option.type}
-            variant={primary ? 'primary' : 'secondary'}
+            variant={
+              ABILITY_VARIANTS[option.type] ??
+              (primary ? 'primary' : 'secondary')
+            }
             size="sm"
             className="min-w-28 roomy:min-h-11 roomy:min-w-40 roomy:px-5 roomy:text-lead"
             disabled={targeted && selectedTargetId === null}

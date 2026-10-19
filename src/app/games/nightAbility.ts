@@ -120,10 +120,10 @@ const NIGHT_ABILITIES: Partial<Record<RoleId, AbilityOption[]>> = {
     },
   ],
   WIZARD: [
-    { type: 'WIZARD_PROTECT', label: '자기 보호', Icon: Shield },
+    { type: 'WIZARD_PROTECT', label: '보호 마법', Icon: Shield },
     {
       type: 'WIZARD_GUESS',
-      label: '추측하기',
+      label: '공격 마법',
       Icon: WandSparkles,
       targets: 'ALIVE',
     },
