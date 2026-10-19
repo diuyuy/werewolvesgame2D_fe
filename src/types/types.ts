@@ -57,17 +57,22 @@ export type DeathCause =
   | 'WIZARD_BACKFIRE'; // 마법사 추측 실패
 
 // 방장 설정
+/** 독립 진영 인원 수는 RoleSettings.independent에서 활성화된 역할 수로 계산. */
 export interface TeamCounts {
   citizen: number;
   werewolf: number;
-  independent: number;
 }
 
-/** 진영 인원 수에서 직업 합계를 뺀 값이 일반 시민/일반 늑대인간 수. */
-export interface RoleCounts {
-  citizen: Partial<Record<CitizenRole | SharedRole, number>>;
-  werewolf: Partial<Record<WerewolfRole | SharedRole, number>>;
-  independent: Partial<Record<IndependentRole, number>>;
+/**
+ * 각 직업 및 독립 진영 역할은 게임당 최대 1명만 배정.
+ * 공용 직업은 미사용 또는 배정할 진영을 선택.
+ * 진영 인원 수에서 배정된 직업 수를 뺀 값이 일반 시민/일반 늑대인간 수.
+ */
+export interface RoleSettings {
+  citizen: Record<CitizenRole, boolean>;
+  werewolf: Record<WerewolfRole, boolean>;
+  shared: Record<SharedRole, 'DISABLED' | 'CITIZEN' | 'WEREWOLF'>;
+  independent: Record<IndependentRole, boolean>;
 }
 
 export interface GameModes {
@@ -79,7 +84,7 @@ export type PhaseDurations = Record<TimedPhase, number>;
 
 export interface GameSettings {
   teamCounts: TeamCounts;
-  roleCounts: RoleCounts;
+  roles: RoleSettings;
   modes: GameModes;
   phaseDurations: PhaseDurations;
 }
@@ -178,10 +183,11 @@ export interface PublicPlayer {
   revealedTeam: Team | null;
 }
 
-/** 공개용 사망 정보 (사망 원인 포함, 직업 제외) */
+/** 공개용 사망 정보 (사망 원인 및 사냥꾼 여부 포함) */
 export interface PublicDeath {
   playerId: PlayerId;
   cause: DeathCause;
+  isHunter: boolean;
   /** 블라인드 모드면 null */
   team: Team | null;
 }
