@@ -4,10 +4,14 @@ import Phaser from 'phaser';
 import { MAYOR_STAR, NAME_PLATE_SHADOW } from '../config';
 import type { Rect } from '../layout';
 
-/** 양피지 패널 + 잉크 외곽선 이름표. 시장이면 이름 오른쪽에 노란 별을 붙인다. */
+/**
+ * 양피지 패널 + 잉크 외곽선 이름표. 시장이면 이름 오른쪽에 노란 별을 붙인다.
+ * 서로 아는 늑대 진영이면 이름을 붉은 글자로 쓴다.
+ */
 export class NamePlate extends Phaser.GameObjects.Container {
   /** 부모 원점 기준으로 이름표(그림자 포함)가 차지하는 영역. */
   readonly bounds: Rect;
+  private label: Phaser.GameObjects.Text;
   private plate: Phaser.GameObjects.Graphics;
   private plateWidth: number;
   private plateHeight: number;
@@ -28,6 +32,7 @@ export class NamePlate extends Phaser.GameObjects.Container {
       // 카메라 zoom만큼 텍스트 캔버스도 크게 그려야 선명하다.
       resolution: RENDER_SCALE,
     }).setOrigin(0.5);
+    this.label = label;
 
     const starWidth = mayor ? MAYOR_STAR.gap + MAYOR_STAR.radius * 2 : 0;
     this.plateWidth = label.width + starWidth + 24;
@@ -74,6 +79,12 @@ export class NamePlate extends Phaser.GameObjects.Container {
     plate.lineStyle(3, cssColor('--ink'));
     plate.fillRoundedRect(-width / 2, -height / 2, width, height, 12);
     plate.strokeRoundedRect(-width / 2, -height / 2, width, height, 12);
+    return this;
+  }
+
+  /** 늑대 진영이면 이름을 붉은 글자로, 아니면 잉크색으로 쓴다. */
+  setWolf(wolf: boolean) {
+    this.label.setColor(cssVar(wolf ? '--blood' : '--ink'));
     return this;
   }
 }

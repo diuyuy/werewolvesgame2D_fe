@@ -42,6 +42,8 @@ export interface SeatViewState {
   voted: boolean;
   /** 이번 밤 마취됐으면 머리 위에 마취 아이콘을 띄운다. */
   sedated: boolean;
+  /** 내가 아는 늑대 진영이면 이름을 붉은 글자로 쓴다. */
+  wolf: boolean;
 }
 
 function formatVotes(votes: number): string {
@@ -125,7 +127,7 @@ export class SeatView {
       .setOrigin(0.5, 0.85)
       .setScale(STUMP_SCALE);
 
-    if (player.alive && onStumpClick) {
+    if (onStumpClick) {
       stumpImage
         .setInteractive({
           hitArea: STUMP_HIT_AREA,
@@ -183,12 +185,12 @@ export class SeatView {
   }
 
   /** 득표 수, 선택 불빛, 이름표 색, 마취 아이콘을 갱신한다. */
-  render({ votes, showCount, selected, voted, sedated }: SeatViewState) {
+  render({ votes, showCount, selected, voted, sedated, wolf }: SeatViewState) {
     this.count
       .setText(votes === null ? '-' : formatVotes(votes))
       .setVisible(showCount);
     this.ring.setVisible(selected);
-    this.namePlate.setHighlighted(voted);
+    this.namePlate.setHighlighted(voted).setWolf(wolf);
     this.sedatedBadge.setVisible(sedated);
   }
 

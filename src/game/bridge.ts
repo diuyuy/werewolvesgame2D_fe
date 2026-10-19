@@ -43,6 +43,16 @@ export interface VillageRegistry {
    * DAY가 시작되면 장비가 떨어지며 달리고, DAY가 끝나면 사라진다.
    */
   engineerDetections: EngineerDetection[];
+  /**
+   * 내가 늑대 진영(하얀 늑대 포함)이면 서로 아는 늑대 진영 플레이어. 페이즈와 관계없이 이름을 붉은 글자로 그린다.
+   * 늑대 진영이 아니면 빈 배열.
+   */
+  knownWolfIds: PlayerId[];
+  /**
+   * 그루터기를 눌러 고를 수 있는 플레이어(사망자 포함). null이면 살아 있는 플레이어를 모두 고를 수 있다.
+   * 능력 사용 페이즈에 내 능력의 대상(묘지기는 사망자)만 고를 수 있게 한다.
+   */
+  targetIds: PlayerId[] | null;
 }
 
 /** 씬 상태는 game.registry로 주입한다. React(추후 소켓)가 값을 바꾸면 씬이 다시 그린다. */
@@ -59,6 +69,8 @@ export const REGISTRY_KEYS = {
   sedatedIds: 'sedatedIds',
   phaseEndsAt: 'phaseEndsAt',
   engineerDetections: 'engineerDetections',
+  knownWolfIds: 'knownWolfIds',
+  targetIds: 'targetIds',
 } as const satisfies { [K in keyof VillageRegistry]: K };
 
 /** 씬 → React 방향 이벤트는 game.events로 보낸다. */

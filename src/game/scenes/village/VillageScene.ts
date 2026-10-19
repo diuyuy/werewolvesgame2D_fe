@@ -165,7 +165,11 @@ export class VillageScene extends Phaser.Scene {
 
   /** 좌석 구성이 바뀔 때만 다시 만들고, 투표·선택 상태는 기존 오브젝트를 갱신한다. */
   private handleRegistryChange(_parent: unknown, key: string) {
-    if (key === REGISTRY_KEYS.players || key === REGISTRY_KEYS.shooterId) {
+    if (
+      key === REGISTRY_KEYS.players ||
+      key === REGISTRY_KEYS.shooterId ||
+      key === REGISTRY_KEYS.targetIds
+    ) {
       this.buildSeats();
       if (key === REGISTRY_KEYS.players) {
         this.updateDevices(false);
@@ -549,7 +553,7 @@ export class VillageScene extends Phaser.Scene {
   }
 
   private buildSeats() {
-    const { players } = readVillageState(this.registry);
+    const { players, targetIds } = readVillageState(this.registry);
     const shooter = this.activeShooter();
     // 같은 사격자가 같은 무기를 계속 들면, 새 좌석이 총구를 처음(수평)부터 다시 돌리지 않고
     // 겨누던 방향에서 이어 가도록 지금 총의 방향을 기억해 둔다.
@@ -575,8 +579,12 @@ export class VillageScene extends Phaser.Scene {
         this.unrevealedDeathIds.has(player.id) || shooting
           ? { ...player, alive: true }
           : player;
+      // 고를 수 있는 대상이 정해져 있으면(능력 사용) 그 대상만, 아니면 살아 있는 플레이어를 누를 수 있다.
       // 사격자는 자기 자신을 쏠 수 없다.
-      const onStumpClick = shooting
+      const targetable = targetIds
+        ? targetIds.includes(player.id)
+        : shown.alive && !shooting;
+      const onStumpClick = !targetable
         ? null
         : (playerId: PlayerId) => {
             this.game.events.emit(GAME_EVENTS.stumpClick, playerId);
@@ -598,8 +606,14 @@ export class VillageScene extends Phaser.Scene {
 
   /** 낮 투표가 없는 밤과 사격·사격 결과 페이즈에는 득표 수를 숨긴다. */
   private updateSeats() {
-    const { phase, voteTally, selectedTargetId, myVote, sedatedIds } =
-      readVillageState(this.registry);
+    const {
+      phase,
+      voteTally,
+      selectedTargetId,
+      myVote,
+      sedatedIds,
+      knownWolfIds,
+    } = readVillageState(this.registry);
 
     this.seats.forEach((seat, playerId) => {
       seat.render({
@@ -611,6 +625,7 @@ export class VillageScene extends Phaser.Scene {
         selected: playerId === selectedTargetId,
         voted: playerId === myVote,
         sedated: sedatedIds.includes(playerId),
+        wolf: knownWolfIds.includes(playerId),
       });
     });
 

@@ -2,11 +2,13 @@ import type {
   EngineerDetection,
   Phase,
   PlayerId,
+  PrivateAbilityView,
   PublicDeath,
   PublicNightResult,
   PublicPlayer,
   PublicShotResult,
   PublicVoteResult,
+  RoleId,
   Team,
   VoteChoice,
   VoteTally,
@@ -112,8 +114,49 @@ function isMockHunter(playerId: PlayerId): boolean {
   return playerId === MOCK_SHOOTER_IDS.HUNTER;
 }
 
+/**
+ * 늑대 이름 표시 확인용: 화면을 보는 플레이어가 늑대 진영일 때 서로 아는 늑대 진영 플레이어.
+ * 사격 결과 mock 진영(MOCK_TEAMS)의 늑대인간과 맞춘다.
+ */
+export const MOCK_KNOWN_WOLF_IDS: PlayerId[] = [
+  'player-3',
+  'player-9',
+  'player-11',
+];
+
 /** 마취 표시 확인용: 밤(WOLF_VOTE / NIGHT_ABILITY) 동안 마취된 플레이어. */
 export const MOCK_SEDATED_IDS: PlayerId[] = ['player-2'];
+
+/** 묘지기 대상 확인용: 능력 사용(NIGHT_ABILITY) 페이즈에만 반영하는 이전 날 사망자. */
+export const MOCK_PREVIOUS_DEATHS: PublicDeath[] = [
+  {
+    playerId: 'player-13',
+    cause: 'DAY_VOTE',
+    isHunter: false,
+    team: 'CITIZEN',
+  },
+];
+
+/** 의사·마취사 연속 대상 제한 확인용: 지난밤에 고른 대상. */
+const MOCK_LAST_ABILITY_TARGET_ID: PlayerId = 'player-5';
+
+/** 밤 능력 화면 확인용 내 능력 상태. 직업이 없으면 null. */
+export function mockAbilityView(
+  role: RoleId | null,
+  availableTonight: boolean,
+): PrivateAbilityView | null {
+  if (!role) return null;
+
+  return {
+    role,
+    availableTonight,
+    remainingUses: null,
+    ...(role === 'WITCH' && { witchPotions: { heal: true, death: true } }),
+    ...((role === 'DOCTOR' || role === 'ANESTHETIST') && {
+      blockedTargetIds: [MOCK_LAST_ABILITY_TARGET_ID],
+    }),
+  };
+}
 
 /**
  * 엔지니어 장비 확인용: DAY에 공개되는 감지 결과.
