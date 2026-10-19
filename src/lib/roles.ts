@@ -30,35 +30,57 @@ export const TEAM_LABELS: Record<Team, string> = {
   INDEPENDENT: '독립',
 };
 
-/** 진영 구분별 직업 목록. 직업 선택 화면에서 같은 순서로 보여 준다. */
+export const CITIZEN_ROLES = [
+  'DOCTOR',
+  'GUARD',
+  'HUNTER',
+  'DICTATOR',
+  'WITCH',
+] as const satisfies readonly CitizenRole[];
+
+export const WEREWOLF_ROLES = [
+  'BLACK_WOLF',
+] as const satisfies readonly WerewolfRole[];
+
+export const SHARED_ROLES = [
+  'ANESTHETIST',
+  'GRAVEKEEPER',
+  'AGITATOR',
+  'INFORMANT',
+  'ENGINEER',
+  'GAMBLER',
+] as const satisfies readonly SharedRole[];
+
+export const INDEPENDENT_ROLES = [
+  'WHITE_WOLF',
+  'WIZARD',
+] as const satisfies readonly IndependentRole[];
+
+/** 진영 구분별 직업 목록. 직업 선택 화면에서 같은 순서로 보여 준다. key는 RoleSettings의 키와 같다. */
 export const ROLE_GROUPS = [
-  {
-    label: '시민 전용',
-    roles: [
-      'DOCTOR',
-      'GUARD',
-      'HUNTER',
-      'DICTATOR',
-      'WITCH',
-    ] satisfies CitizenRole[],
-  },
-  { label: '늑대인간 전용', roles: ['BLACK_WOLF'] satisfies WerewolfRole[] },
-  {
-    label: '공용',
-    roles: [
-      'ANESTHETIST',
-      'GRAVEKEEPER',
-      'AGITATOR',
-      'INFORMANT',
-      'ENGINEER',
-      'GAMBLER',
-    ] satisfies SharedRole[],
-  },
-  {
-    label: '독립',
-    roles: ['WHITE_WOLF', 'WIZARD'] satisfies IndependentRole[],
-  },
+  { key: 'citizen', label: '시민 전용', roles: CITIZEN_ROLES },
+  { key: 'werewolf', label: '늑대인간 전용', roles: WEREWOLF_ROLES },
+  { key: 'shared', label: '공용', roles: SHARED_ROLES },
+  { key: 'independent', label: '독립', roles: INDEPENDENT_ROLES },
 ] as const;
+
+/** React UI에서 쓰는 직업 아이콘. 전용 아이콘이 없는 검은 늑대·하얀 늑대는 늑대인간 아이콘을 쓴다. */
+export const ROLE_ICON_URLS: Record<RoleId, string> = {
+  DOCTOR: '/images/icons/doctor.svg',
+  GUARD: '/images/icons/guard.svg',
+  HUNTER: '/images/icons/hunter.svg',
+  DICTATOR: '/images/icons/dictator.svg',
+  WITCH: '/images/icons/witch.svg',
+  BLACK_WOLF: '/images/icons/werewolf.svg',
+  ANESTHETIST: '/images/icons/anesthetist.svg',
+  GRAVEKEEPER: '/images/icons/grave-keeper.svg',
+  AGITATOR: '/images/icons/agitator.svg',
+  INFORMANT: '/images/icons/informant.svg',
+  ENGINEER: '/images/icons/engineer.svg',
+  GAMBLER: '/images/icons/gambler.svg',
+  WHITE_WOLF: '/images/icons/werewolf.svg',
+  WIZARD: '/images/icons/wizard.svg',
+};
 
 export const ROLE_DESCRIPTIONS: Record<RoleId, string> = {
   DOCTOR:

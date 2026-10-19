@@ -17,7 +17,7 @@ export type CloakColor =
   | 'black';
 
 /** fluid: 부모 너비를 꽉 채운다 (씬 위 배치 등 반응형 크기 조절용) */
-type AvatarSize = 'sm' | 'md' | 'lg' | 'fluid';
+type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'fluid';
 
 interface PlayerAvatarProps {
   cloak: CloakColor;
@@ -29,6 +29,7 @@ interface PlayerAvatarProps {
 }
 
 const sizeClasses: Record<AvatarSize, string> = {
+  xs: 'size-9',
   sm: 'size-12',
   md: 'size-20',
   lg: 'size-28',

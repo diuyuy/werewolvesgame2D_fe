@@ -1,5 +1,5 @@
 import HomePage from '@/app/HomePage';
-import GameScreen from '@/app/games/GameScreen';
+import RoomPage from '@/app/games/RoomPage';
 import { createBrowserRouter } from 'react-router';
 
 export const router = createBrowserRouter([
@@ -9,6 +9,6 @@ export const router = createBrowserRouter([
   },
   {
     path: '/games',
-    element: <GameScreen />,
+    element: <RoomPage />,
   },
 ]);

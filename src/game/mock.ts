@@ -15,6 +15,7 @@ import type {
   VoteChoice,
   VoteTally,
 } from '@/types/types';
+import type { RoomState } from '@/types/socket';
 import { ROLE_GROUPS } from '@/lib/roles';
 
 /** 서버 연동 전까지 사용하는 14인 마을 mock 데이터. 시장은 시장 선거 뒤 applyMayor로 정한다. */
@@ -342,3 +343,64 @@ export function applyMayor(
     isMayor: player.id === mayorId,
   }));
 }
+
+/** 로비 확인용 방 코드. */
+// TODO: 서버 연동 후 입장 세션의 roomCode를 따른다.
+export const MOCK_ROOM_CODE = 'MOON42';
+
+const MOCK_LOBBY_READY_IDS: PlayerId[] = [
+  'player-1',
+  'player-2',
+  'player-3',
+  'player-6',
+];
+
+/**
+ * 로비 확인용 방 상태: 방장(player-0)을 포함한 8명이 모여 있고, 일부는 아직 준비하지 않았다.
+ * 설정은 시민 5 + 늑대인간 2 + 독립(마법사) 1 = 8명으로 유효한 상태에서 시작한다.
+ */
+// TODO: 서버 연동 후 room:state를 따른다.
+export const MOCK_ROOM_STATE: RoomState = {
+  roomId: 'room-1',
+  title: '보름달 뜨는 밤',
+  maxPlayers: 12,
+  isPrivate: false,
+  status: 'LOBBY',
+  hostId: 'player-0',
+  players: MOCK_PLAYERS.slice(0, 8).map(({ id, nickname, isHost }) => ({
+    id,
+    nickname,
+    isHost,
+    ready: MOCK_LOBBY_READY_IDS.includes(id),
+    connected: id !== 'player-5',
+  })),
+  settings: {
+    teamCounts: { citizen: 5, werewolf: 2 },
+    roles: {
+      citizen: {
+        DOCTOR: true,
+        GUARD: true,
+        HUNTER: false,
+        DICTATOR: false,
+        WITCH: false,
+      },
+      werewolf: { BLACK_WOLF: false },
+      shared: {
+        ANESTHETIST: false,
+        GRAVEKEEPER: false,
+        AGITATOR: false,
+        INFORMANT: false,
+        ENGINEER: true,
+        GAMBLER: false,
+      },
+      independent: { WHITE_WOLF: false, WIZARD: true },
+    },
+    modes: { blind: false },
+    phaseDurations: {
+      MAYOR_ELECTION: 60,
+      WOLF_VOTE: 60,
+      NIGHT_ABILITY: 60,
+      DAY: 120,
+    },
+  },
+};

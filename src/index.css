@@ -4,6 +4,12 @@
 @custom-variant roomy (@media (min-width: 40rem) and (min-height: 30rem));
 /* 가로 모드 휴대폰처럼 높이가 낮은 화면 */
 @custom-variant short (@media (height < 30rem));
+/* 패널을 가로로 나란히 놓을 수 있는 화면: 넓은 데스크톱, 또는 가로로 눕힌 휴대폰·태블릿 */
+@custom-variant panels {
+  @media (min-width: 64rem), (orientation: landscape) and (min-width: 40rem) {
+    @slot;
+  }
+}
 
 /*
  * 숲속 공터 마을 디자인 토큰
