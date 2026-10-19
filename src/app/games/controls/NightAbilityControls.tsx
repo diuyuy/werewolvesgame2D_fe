@@ -30,6 +30,8 @@ interface NightAbilityControlsProps {
   night: Pick<PrivateNightView, 'ready' | 'submittedAction'>;
   players: PublicPlayer[];
   selectedTargetId: PlayerId | null;
+  /** 제출한 능력의 응답을 기다리는 중. 버튼 모습은 그대로 두고 누르지 못하게 한다. */
+  pending: boolean;
   onSubmit: (action: NightAction) => void;
 }
 
@@ -77,6 +79,7 @@ export function NightAbilityControls({
   night,
   players,
   selectedTargetId,
+  pending,
   onSubmit,
 }: NightAbilityControlsProps) {
   /** 마법사 추측 대상. 값이 있으면 진영·직업 추측 창을 띄운다. */
@@ -162,6 +165,7 @@ export function NightAbilityControls({
               variant="primary"
               size="sm"
               disabled={!guess}
+              pending={pending}
               onClick={() => {
                 if (!guess) return;
                 onSubmit({
@@ -188,6 +192,7 @@ export function NightAbilityControls({
         variant="light"
         size="sm"
         className="min-w-28 roomy:min-h-11 roomy:min-w-40 roomy:px-5 roomy:text-lead"
+        pending={pending}
         onClick={() => onSubmit(null)}
       >
         <SkipForward className={BOTTOM_ACTION_ICON} aria-hidden />
@@ -218,6 +223,7 @@ export function NightAbilityControls({
             size="sm"
             className="min-w-28 roomy:min-h-11 roomy:min-w-40 roomy:px-5 roomy:text-lead"
             disabled={targeted && selectedTargetId === null}
+            pending={pending}
             onClick={submit}
           >
             <option.Icon className={BOTTOM_ACTION_ICON} aria-hidden />

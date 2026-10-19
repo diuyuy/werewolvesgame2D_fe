@@ -1,6 +1,7 @@
 import type {
   DayVoteProgressPayload,
   MayorVoteProgressPayload,
+  ShooterAimPayload,
   TimerShortenedPayload,
 } from '@/types/socket';
 import type {
@@ -18,6 +19,8 @@ interface GameStore {
   me: PrivatePlayerState | null;
   /** 시장 선거 득표 현황. PublicGameState에는 투표 완료자만 있어서 따로 둔다. */
   mayorVotes: Record<PlayerId, PlayerId>;
+  /** 사격 페이즈에 서버가 알린, 사격자가 겨누는 대상. 새로고침하면 복구하지 않는다. */
+  shooterAimTargetId: PlayerId | null;
   /** 서버 시각 - 클라이언트 시각. 서버 시각을 받을 때마다 다시 잰다. */
   clockOffset: number;
   hydrate: (
@@ -29,6 +32,7 @@ interface GameStore {
   setDayVoteProgress: (progress: DayVoteProgressPayload) => void;
   setMayorVoteProgress: (progress: MayorVoteProgressPayload) => void;
   shortenTimer: (payload: TimerShortenedPayload) => void;
+  setShooterAim: (payload: ShooterAimPayload) => void;
   /** 조사 결과는 능력 제출 ack로 바로 오므로 다음 game:private 전에 미리 쌓아 둔다. */
   addInvestigation: (result: InvestigationResult) => void;
   reset: () => void;
@@ -40,6 +44,7 @@ const initialState = {
   game: null,
   me: null,
   mayorVotes: {},
+  shooterAimTargetId: null,
   clockOffset: 0,
 } satisfies Partial<GameStore>;
 
@@ -54,13 +59,17 @@ export const useGameStore = create<GameStore>()((set) => ({
       clockOffset: game ? offsetFrom(game.serverNow) : 0,
     }),
 
-  // 페이즈가 바뀌면 이전 페이즈의 시장 득표 현황은 의미가 없으므로 지운다.
+  // 페이즈가 바뀌면 이전 페이즈의 시장 득표 현황과 사격 조준 대상은 의미가 없으므로 지운다.
   setGame: (game) =>
-    set((state) => ({
-      game,
-      clockOffset: offsetFrom(game.serverNow),
-      mayorVotes: state.game?.phase === game.phase ? state.mayorVotes : {},
-    })),
+    set((state) => {
+      const samePhase = state.game?.phase === game.phase;
+      return {
+        game,
+        clockOffset: offsetFrom(game.serverNow),
+        mayorVotes: samePhase ? state.mayorVotes : {},
+        shooterAimTargetId: samePhase ? state.shooterAimTargetId : null,
+      };
+    }),
 
   setMe: (me) => set({ me }),
 
@@ -85,6 +94,14 @@ export const useGameStore = create<GameStore>()((set) => ({
             game: { ...state.game, phaseEndsAt },
             clockOffset: offsetFrom(serverNow),
           }
+        : {},
+    ),
+
+  // 이미 다음 페이즈로 넘어갔거나 사격자가 다르면 늦게 도착한 조준 알림은 무시한다.
+  setShooterAim: ({ phase, shooterId, targetId }) =>
+    set((state) =>
+      state.game?.phase === phase && state.game.shooterId === shooterId
+        ? { shooterAimTargetId: targetId }
         : {},
     ),
 

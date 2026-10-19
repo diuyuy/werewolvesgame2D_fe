@@ -1,5 +1,5 @@
 import { GAME_EVENTS } from '@/game/bridge';
-import type { NightAction, VoteChoice } from '@/types/types';
+import type { NightAction, PlayerId, VoteChoice } from '@/types/types';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { highlightedVote } from './derive';
 import { abilityOptions, abilityTargetIds } from './nightAbility';
@@ -11,6 +11,9 @@ import { usePhaserGame } from './hooks/usePhaserGame';
 import { useStumpSelection } from './hooks/useStumpSelection';
 import { useVillageRegistry } from './hooks/useVillageRegistry';
 import { VoteControls } from './controls/VoteControls';
+
+/** 아무도 고를 수 없을 때. registry에는 바뀐 값만 넣으므로 참조가 유지되도록 상수로 둔다. */
+const NO_TARGETS: PlayerId[] = [];
 
 interface GameScreenProps {
   game: GameController;
@@ -38,6 +41,7 @@ export default function GameScreen({
     canWolfVote,
     isShooter,
     shooterId,
+    shooterAimTargetId,
     actions,
     phaseEndsAt,
     lastNightResult,
@@ -54,7 +58,11 @@ export default function GameScreen({
     myRole,
   } = state;
   // 능력 사용 페이즈에는 내 능력의 대상만 고를 수 있고, 쓸 수 없거나 이미 제출했으면 아무도 고를 수 없다.
+  // 사격 페이즈에는 사격자만 고를 수 있다.
   const targetIds = useMemo(() => {
+    if (phase === 'HUNTER' || phase === 'DICTATOR') {
+      return isShooter ? null : NO_TARGETS;
+    }
     if (phase !== 'NIGHT_ABILITY') return null;
     if (!ability?.availableTonight || sedated || nightInput.ready) {
       return [];
@@ -64,11 +72,25 @@ export default function GameScreen({
       players,
       ability.blockedTargetIds,
     );
-  }, [phase, ability, sedated, nightInput.ready, players]);
+  }, [phase, isShooter, ability, sedated, nightInput.ready, players]);
   const { selectedTargetId, clearSelection } = useStumpSelection(
     game,
     targetIds,
   );
+  // 사격자 본인은 누르자마자 겨누도록 직접 고른 대상을, 다른 플레이어는 서버가 알린 대상을 겨눈다.
+  const aimTargetId = isShooter ? selectedTargetId : shooterAimTargetId;
+
+  // 사격자가 고른 대상이 바뀔 때마다 다른 플레이어에게 알린다. 마지막으로 보낸 대상과 같으면 다시 보내지 않는다.
+  const sentAimRef = useRef<PlayerId | null>(null);
+  useEffect(() => {
+    if (!isShooter) {
+      sentAimRef.current = null;
+      return;
+    }
+    if (sentAimRef.current === selectedTargetId) return;
+    sentAimRef.current = selectedTargetId;
+    actions.aim(selectedTargetId);
+  }, [isShooter, selectedTargetId, actions]);
 
   useVillageRegistry(game, {
     phase,
@@ -79,6 +101,7 @@ export default function GameScreen({
     lastVoteResult,
     lastShotResult,
     shooterId,
+    aimTargetId,
     sedatedIds,
     knownWolfIds,
     engineerDetections,
@@ -120,21 +143,23 @@ export default function GameScreen({
   const isVoting = phase === 'DAY' || isMayorElection || isWolfVoting;
   const canSkip = phase === 'DAY';
 
+  // 제출한 요청의 응답을 기다리는 동안 제출 버튼을 막아 두 번 보내지 않게 한다.
+  const [submitting, setSubmitting] = useState(false);
   // 제출하면 고른 대상을 지운다.
-  const submitVote = (vote: VoteChoice) => {
-    actions.vote(vote);
+  const submit = (request: Promise<void>) => {
+    setSubmitting(true);
     clearSelection();
+    void request.finally(() => setSubmitting(false));
   };
 
-  const submitNightAction = (action: NightAction) => {
-    actions.submitNightAction(action);
-    clearSelection();
-  };
+  const submitVote = (vote: VoteChoice) => submit(actions.vote(vote));
+
+  const submitNightAction = (action: NightAction) =>
+    submit(actions.submitNightAction(action));
 
   const shoot = () => {
     if (!selectedTargetId) return;
-    actions.shoot(selectedTargetId);
-    clearSelection();
+    submit(actions.shoot(selectedTargetId));
   };
 
   return (
@@ -151,12 +176,14 @@ export default function GameScreen({
         skipCount={voteTally?.skip ?? 0}
         myVote={myVote}
         selectedTargetId={selectedTargetId}
+        pending={submitting}
         onVote={submitVote}
       />
 
       <ShootControl
         hidden={!isShooter}
         disabled={selectedTargetId === null}
+        pending={submitting}
         onShoot={shoot}
       />
 
@@ -169,6 +196,7 @@ export default function GameScreen({
           night={nightInput}
           players={players}
           selectedTargetId={selectedTargetId}
+          pending={submitting}
           onSubmit={submitNightAction}
         />
       )}

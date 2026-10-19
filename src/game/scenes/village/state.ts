@@ -15,6 +15,7 @@ export function readVillageState(
     lastVoteResult: registry.get(REGISTRY_KEYS.lastVoteResult) ?? null,
     lastShotResult: registry.get(REGISTRY_KEYS.lastShotResult) ?? null,
     shooterId: registry.get(REGISTRY_KEYS.shooterId) ?? null,
+    aimTargetId: registry.get(REGISTRY_KEYS.aimTargetId) ?? null,
     sedatedIds: registry.get(REGISTRY_KEYS.sedatedIds) ?? [],
     phaseEndsAt: registry.get(REGISTRY_KEYS.phaseEndsAt) ?? null,
     engineerDetections: registry.get(REGISTRY_KEYS.engineerDetections) ?? [],

@@ -34,6 +34,7 @@ const SYNC_ORDER = syncOrder([
   'phase',
   'phaseEndsAt',
   'shooterId',
+  'aimTargetId',
   'sedatedIds',
   'engineerDetections',
   'investigations',

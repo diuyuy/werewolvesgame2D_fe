@@ -172,6 +172,11 @@ export interface ShootPayload {
   targetId: PlayerId | null;
 }
 
+export interface AimPayload {
+  /** 사격자가 지금 겨누는 대상. 선택을 해제하면 null. 실제 사격은 hunter:shoot / dictator:shoot로 한다. */
+  targetId: PlayerId | null;
+}
+
 /** DEAD는 원본 명세상 사망자 채팅 확정 시 활성화 (확인 필요). */
 export type ChatChannel = 'DAY' | 'WOLF' | 'DEAD';
 
@@ -205,6 +210,10 @@ export interface ClientToServerEvents {
   'day:vote': (p: DayVotePayload, ack: AckCallback) => void;
   'hunter:shoot': (p: ShootPayload, ack: AckCallback) => void;
   'dictator:shoot': (p: ShootPayload, ack: AckCallback) => void;
+  /** HUNTER에서 사격자만 허용. 서버가 검증 후 방 전체에 shooter:aim을 브로드캐스트한다. */
+  'hunter:aim': (p: AimPayload, ack: AckCallback) => void;
+  /** DICTATOR에서 사격자만 허용. 서버가 검증 후 방 전체에 shooter:aim을 브로드캐스트한다. */
+  'dictator:aim': (p: AimPayload, ack: AckCallback) => void;
   'chat:send': (p: ChatSendPayload, ack: AckCallback) => void;
 }
 
@@ -239,6 +248,14 @@ export interface TimerShortenedPayload {
   serverNow: Timestamp;
 }
 
+/** 사격 페이즈에 사격자가 겨누는 대상. 새로고침 시에는 복구하지 않는다. */
+export interface ShooterAimPayload {
+  /** 늦게 도착한 이벤트를 걸러 내기 위한 페이즈. HUNTER / DICTATOR. */
+  phase: Phase;
+  shooterId: PlayerId;
+  targetId: PlayerId | null;
+}
+
 /** 기존 입장자에게 전달하는 새 플레이어 정보. 전체 방 상태는 포함하지 않는다. */
 export type RoomJoinedPayload = LobbyPlayer;
 
@@ -269,6 +286,8 @@ export interface ServerToClientEvents {
   'day:voteProgress': (p: DayVoteProgressPayload) => void;
   'mayor:voteProgress': (p: MayorVoteProgressPayload) => void;
   'game:timerShortened': (p: TimerShortenedPayload) => void;
+  /** 사격 페이즈에 사격자가 겨누는 대상이 바뀔 때마다 방 전체에 보낸다. 사격자 본인 포함. */
+  'shooter:aim': (p: ShooterAimPayload) => void;
   'chat:message': (p: ChatReceivedPayload) => void;
   'server:error': (p: ServerErrorPayload) => void;
 }

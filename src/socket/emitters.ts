@@ -61,6 +61,10 @@ export const gameEmit = {
     withAck<void>(emit().emitWithAck('hunter:shoot', { targetId })),
   dictatorShoot: (targetId: PlayerId) =>
     withAck<void>(emit().emitWithAck('dictator:shoot', { targetId })),
+  hunterAim: (targetId: PlayerId | null) =>
+    withAck<void>(emit().emitWithAck('hunter:aim', { targetId })),
+  dictatorAim: (targetId: PlayerId | null) =>
+    withAck<void>(emit().emitWithAck('dictator:aim', { targetId })),
 };
 
 export const chatEmit = {

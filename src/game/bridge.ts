@@ -34,6 +34,11 @@ export interface VillageRegistry {
   lastShotResult: PublicShotResult | null;
   /** HUNTER / DICTATOR 페이즈 사격자. 서 있는 모습(사냥꾼은 사망했어도)으로 무기를 들고, 고른 대상을 겨눈다. */
   shooterId: PlayerId | null;
+  /**
+   * HUNTER / DICTATOR 페이즈에 사격자가 겨누는 대상. 사격자 본인은 직접 고른 대상,
+   * 다른 플레이어는 서버가 알린 대상이라 모두 같은 조준 화면을 본다.
+   */
+  aimTargetId: PlayerId | null;
   /** WOLF_VOTE / NIGHT_ABILITY 중 이번 밤 마취된 플레이어. 머리 위에 마취 아이콘을 띄운다. */
   sedatedIds: PlayerId[];
   /**
@@ -86,6 +91,7 @@ export const REGISTRY_KEYS = {
   lastVoteResult: 'lastVoteResult',
   lastShotResult: 'lastShotResult',
   shooterId: 'shooterId',
+  aimTargetId: 'aimTargetId',
   sedatedIds: 'sedatedIds',
   phaseEndsAt: 'phaseEndsAt',
   engineerDetections: 'engineerDetections',

@@ -820,12 +820,12 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /**
-   * 사격 페이즈에 고른 대상을 사격자가 무기로 겨누고, 대상 위에 조준선을 띄운다.
+   * 사격 페이즈에 사격자가 고른 대상을 무기로 겨누고, 대상 위에 조준선을 띄운다. 모든 플레이어가 같은 대상을 본다.
    * 사격 결과 연출 중에는 실제로 쏜 대상을 겨누고 조준선은 띄우지 않는다.
    * 사냥꾼 페이즈를 기다리는 사냥꾼은 아무도 겨누지 않는다.
    */
   private updateAim() {
-    const { phase, selectedTargetId, lastShotResult } = readVillageState(
+    const { phase, aimTargetId, lastShotResult } = readVillageState(
       this.registry,
     );
     const inResult = !!(phase && SHOT_RESULT_WEAPONS[phase]);
@@ -833,7 +833,7 @@ export class VillageScene extends Phaser.Scene {
     const targetId = inResult
       ? (lastShotResult?.targetId ?? null)
       : inShooting
-        ? selectedTargetId
+        ? aimTargetId
         : null;
     const shooterId = this.activeShooter()?.id;
     const shooter = shooterId ? this.seats.get(shooterId) : undefined;

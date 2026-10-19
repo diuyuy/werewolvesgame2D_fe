@@ -10,6 +10,8 @@ interface ButtonProps extends ComponentProps<'button'> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   fullWidth?: boolean;
+  /** 요청 처리 중. 누를 수 없지만 disabled처럼 흐리게 바꾸지 않고 모습을 그대로 둔다. */
+  pending?: boolean;
 }
 
 // 누르면 그림자만큼 내려앉는 스티커 버튼
@@ -35,8 +37,10 @@ export function Button({
   variant = 'secondary',
   size = 'md',
   fullWidth = false,
+  pending = false,
   type = 'button',
   className,
+  onClick,
   ...props
 }: ButtonProps) {
   return (
@@ -49,8 +53,13 @@ export function Button({
         variantClasses[variant],
         sizeClasses[size],
         fullWidth && 'w-full',
+        // 키보드로 눌러도 click이 오므로 onClick도 막는다.
+        pending && 'pointer-events-none',
         className,
       )}
+      aria-disabled={pending || undefined}
+      aria-busy={pending || undefined}
+      onClick={pending ? undefined : onClick}
       {...props}
     />
   );

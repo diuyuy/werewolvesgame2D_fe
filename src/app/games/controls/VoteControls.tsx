@@ -14,6 +14,8 @@ interface VoteControlsProps {
   skipCount: number;
   myVote: VoteChoice | null;
   selectedTargetId: PlayerId | null;
+  /** 제출한 투표의 응답을 기다리는 중. 버튼 모습은 그대로 두고 누르지 못하게 한다. */
+  pending: boolean;
   onVote: (vote: VoteChoice) => void;
 }
 
@@ -24,6 +26,7 @@ export function VoteControls({
   skipCount,
   myVote,
   selectedTargetId,
+  pending,
   onVote,
 }: VoteControlsProps) {
   return (
@@ -34,6 +37,7 @@ export function VoteControls({
         className={cn('relative', BOTTOM_ACTION_BUTTON)}
         hidden={!canSkip}
         aria-pressed={myVote === 'SKIP'}
+        pending={pending}
         onClick={() => onVote('SKIP')}
       >
         <SkipForward className={BOTTOM_ACTION_ICON} aria-hidden />
@@ -50,6 +54,7 @@ export function VoteControls({
         size="sm"
         className={BOTTOM_ACTION_BUTTON}
         disabled={selectedTargetId === null}
+        pending={pending}
         onClick={() => selectedTargetId && onVote(selectedTargetId)}
       >
         <Vote className={BOTTOM_ACTION_ICON} aria-hidden />

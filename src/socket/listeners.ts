@@ -82,6 +82,7 @@ export function registerListeners(socket: AppSocket) {
   socket.on('day:voteProgress', game.setDayVoteProgress);
   socket.on('mayor:voteProgress', game.setMayorVoteProgress);
   socket.on('game:timerShortened', game.shortenTimer);
+  socket.on('shooter:aim', game.setShooterAim);
 
   socket.on('chat:message', chat.append);
 

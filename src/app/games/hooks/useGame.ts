@@ -22,49 +22,63 @@ export type NightInput = Pick<PrivateNightView, 'ready' | 'submittedAction'>;
 const NO_NIGHT_INPUT: NightInput = { ready: false, submittedAction: null };
 const NO_PLAYER_IDS: PlayerId[] = [];
 
+/** 제출 행동은 응답을 받으면(실패 포함) resolve되어, 그동안 버튼을 막을 수 있게 한다. */
 export interface GameActions {
   /** 시장 선거·늑대 투표·낮 투표 중 현재 페이즈에 맞는 투표를 보낸다. */
-  vote: (vote: VoteChoice) => void;
-  submitNightAction: (action: NightAction) => void;
+  vote: (vote: VoteChoice) => Promise<void>;
+  submitNightAction: (action: NightAction) => Promise<void>;
   /** 사냥꾼·독재자 페이즈에 맞는 사격을 보낸다. */
-  shoot: (targetId: PlayerId) => void;
+  shoot: (targetId: PlayerId) => Promise<void>;
+  /** 사냥꾼·독재자 페이즈에 지금 겨누는 대상을 다른 플레이어에게 알린다. 선택을 해제하면 null. */
+  aim: (targetId: PlayerId | null) => void;
 }
 
 // 성공 결과는 이어지는 game:state / game:private로 반영되므로 실패만 알린다.
 const actions: GameActions = {
-  vote: (vote) => {
+  vote: async (vote) => {
     const phase = useGameStore.getState().game?.phase;
     if (phase === 'DAY') {
-      void gameEmit.dayVote(vote).then(toastAckError);
+      await gameEmit.dayVote(vote).then(toastAckError);
       return;
     }
     // 시장 선거·늑대 투표는 건너뛸 수 없다.
     if (vote === 'SKIP') return;
     if (phase === 'MAYOR_ELECTION') {
-      void gameEmit.mayorVote(vote).then(toastAckError);
+      await gameEmit.mayorVote(vote).then(toastAckError);
     } else if (phase === 'WOLF_VOTE') {
-      void gameEmit.wolfVote(vote).then(toastAckError);
+      await gameEmit.wolfVote(vote).then(toastAckError);
     }
   },
 
   // 경비병·묘지기 조사 결과는 ack로만 바로 오므로 받자마자 쌓는다.
-  submitNightAction: (action) =>
-    void gameEmit.submitNightAction(action).then((res) => {
-      if (!res.ok) {
-        toastAckError(res);
-        return;
-      }
-      if ('data' in res && res.data?.type === 'INVESTIGATION') {
-        useGameStore.getState().addInvestigation(res.data.result);
-      }
-    }),
+  submitNightAction: async (action) => {
+    const res = await gameEmit.submitNightAction(action);
+    if (!res.ok) {
+      toastAckError(res);
+      return;
+    }
+    if ('data' in res && res.data?.type === 'INVESTIGATION') {
+      useGameStore.getState().addInvestigation(res.data.result);
+    }
+  },
 
-  shoot: (targetId) => {
+  shoot: async (targetId) => {
     const phase = useGameStore.getState().game?.phase;
     if (phase === 'HUNTER') {
-      void gameEmit.hunterShoot(targetId).then(toastAckError);
+      await gameEmit.hunterShoot(targetId).then(toastAckError);
     } else if (phase === 'DICTATOR') {
-      void gameEmit.dictatorShoot(targetId).then(toastAckError);
+      await gameEmit.dictatorShoot(targetId).then(toastAckError);
+    }
+  },
+
+  // 조준 공유는 연출일 뿐이라 실패해도 알리지 않는다.
+  // (사격 직후 선택을 지우며 보내는 null은 이미 결과 페이즈라 WRONG_PHASE로 거절된다.)
+  aim: (targetId) => {
+    const phase = useGameStore.getState().game?.phase;
+    if (phase === 'HUNTER') {
+      void gameEmit.hunterAim(targetId);
+    } else if (phase === 'DICTATOR') {
+      void gameEmit.dictatorAim(targetId);
     }
   },
 };
@@ -114,6 +128,7 @@ export function useGame() {
   const game = useGameStore((state) => state.game);
   const me = useGameStore((state) => state.me);
   const mayorVotes = useGameStore((state) => state.mayorVotes);
+  const shooterAimTargetId = useGameStore((state) => state.shooterAimTargetId);
   const phaseEndsAt = useGameStore(selectPhaseEndsAt);
   const settings = useRoomStore((state) => state.room?.settings ?? null);
 
@@ -167,6 +182,8 @@ export function useGame() {
     lastVoteResult: game.lastVoteResult,
     lastShotResult: game.lastShotResult,
     shooterId: game.shooterId,
+    /** 서버가 알린 사격자의 조준 대상. 사격자 본인은 직접 고른 대상을 쓴다. */
+    shooterAimTargetId,
     sedatedIds: game.sedatedIds,
     knownWolfIds: me.knownWolfIds ?? NO_PLAYER_IDS,
     engineerDetections: game.engineerDetections,
