@@ -1,4 +1,5 @@
 import type {
+  EngineerDetection,
   Phase,
   PlayerId,
   PublicDeath,
@@ -113,6 +114,16 @@ function isMockHunter(playerId: PlayerId): boolean {
 
 /** 마취 표시 확인용: 밤(WOLF_VOTE / NIGHT_ABILITY) 동안 마취된 플레이어. */
 export const MOCK_SEDATED_IDS: PlayerId[] = ['player-2'];
+
+/**
+ * 엔지니어 장비 확인용: DAY에 공개되는 감지 결과.
+ * 지난밤 능력을 쓴 player-1, 쓰지 않은 player-11, 지난밤 사망한 player-9(사용함)에게 설치했다.
+ */
+export const MOCK_ENGINEER_DETECTIONS: EngineerDetection[] = [
+  { targetId: 'player-1', usedAbility: true },
+  { targetId: 'player-11', usedAbility: false },
+  { targetId: 'player-9', usedAbility: true },
+];
 
 /** 밤 연출 확인용: 의사 치료와 회복의 물약 치료가 모두 나오도록 고른 지난밤 결과. */
 export const MOCK_NIGHT_RESULT: PublicNightResult = {

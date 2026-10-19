@@ -112,6 +112,37 @@ export const SEDATED_BADGE = {
   floatAmplitude: 3,
   floatPeriodMs: 2400,
 };
+/** 엔지니어 장비를 붙이는 곳. stump는 그루터기 아래쪽 옆면, avatar는 캐릭터 발치 옆. */
+export type DeviceMount = 'stump' | 'avatar';
+
+/**
+ * 엔지니어 감지 장비. 원본 이미지 3장(576×576)은 같은 캔버스에 겹쳐 그려져 있다.
+ * 본체 불투명 영역 원본 px 70~452, 18~482, 렌즈 중심 288, 331.
+ * 위치(anchor)는 장비 아래 끝 가운데이며 오른쪽을 볼 때 기준이고, 화면 오른쪽 좌석(왼쪽을 봄)은 좌우를 뒤집는다.
+ */
+export const ENGINEER_DEVICE = {
+  mount: 'stump' as DeviceMount,
+  scale: 0.095,
+  origin: { x: 261 / 576, y: 482 / 576 },
+  /** 렌즈 중심 (원본 px). 불빛을 렌즈에 맞춰 키운다. */
+  lens: { x: 288, y: 331 },
+  /** 그루터기 원점 기준. 득표 수·이름표를 가리지 않도록 오른쪽 아래 옆면에 반쯤 걸친다. */
+  stumpAnchor: { x: STUMP_BOUNDS.right - 10, y: STUMP_BOUNDS.bottom },
+  /** 캐릭터 발 기준. 바라보는 쪽 발치 옆. */
+  avatarAnchor: { x: CHARACTER_BOUNDS.right + 6, y: 2 },
+  /** 좌석 번호별 추가 오프셋 (월드 px, 뒤집지 않음). */
+  seatAnchors: {} as Partial<Record<number, { x: number; y: number }>>,
+  /** 불빛 크기 (본체 대비 배율)와 밝기. */
+  glowScale: 1.3,
+  glowAlpha: 0.9,
+  /** 파란 불빛이 깜빡이는 반주기와 가장 어두울 때의 램프 밝기. */
+  blinkMs: 520,
+  blinkMinAlpha: 0.25,
+  /** 위에서 떨어지는 높이(월드 px)와 시간. */
+  dropHeight: 36,
+  dropMs: 480,
+  fadeOutMs: 350,
+};
 /**
  * 밤 연출. 낮 배경 위에 달빛 막을 덮고, 가로등(배경 이미지 속 위치)에 빛을 더한다.
  * 빛은 반투명 타원을 겹쳐 그린 가산 합성으로 방사형 그라데이션을 흉내 낸다.

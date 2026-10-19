@@ -8,6 +8,7 @@ import {
   CHARACTER_BOUNDS,
   CHARACTER_SCALE,
   DEATH_SCENE,
+  ENGINEER_DEVICE,
   IDLE_BOB,
   NAME_PLATE_GAP,
   SEAT_CLOAKS,
@@ -28,6 +29,7 @@ import {
   unionRect,
   type Rect,
 } from '../layout';
+import { EngineerDevice } from './EngineerDevice';
 import { NamePlate } from './NamePlate';
 
 /** 좌석이 상태에 따라 보여 줄 값. */
@@ -75,6 +77,10 @@ export class SeatView {
   private namePlate: NamePlate;
   /** 마취 아이콘. 들썩이지 않도록 캐릭터 그림이 아닌 캐릭터 컨테이너에 둔다. */
   private sedatedBadge: Phaser.GameObjects.Image;
+  /** 엔지니어 장비와 그 위치. 그루터기 그림 바로 위(득표 수·이름표 아래)에 그린다. */
+  private device: EngineerDevice | null = null;
+  private deviceAnchor: { x: number; y: number };
+  private stumpImage: Phaser.GameObjects.Image;
 
   constructor(
     scene: Phaser.Scene,
@@ -174,6 +180,8 @@ export class SeatView {
       y + distance * sin,
       [this.ring, stumpImage, this.count, this.namePlate],
     );
+    this.stumpImage = stumpImage;
+    this.deviceAnchor = deviceAnchor(player.seatIndex, facingLeft);
   }
 
   /** 득표 수, 선택 불빛, 이름표 색, 마취 아이콘을 갱신한다. */
@@ -184,6 +192,57 @@ export class SeatView {
     this.ring.setVisible(selected);
     this.namePlate.setHighlighted(voted);
     this.sedatedBadge.setVisible(sedated);
+  }
+
+  /**
+   * 엔지니어 장비를 달거나(능력 사용 여부) 뗀다(null). 상태가 그대로면 진행 중인 연출을 건드리지 않는다.
+   * animate면 위에서 떨어지며 달리고 서서히 사라지며 떼어지고, 아니면 바로 최종 상태로 보여 준다.
+   */
+  setDevice(
+    usedAbility: boolean | null,
+    { animate, blink }: { animate: boolean; blink: boolean },
+  ) {
+    const current = this.device;
+    if (usedAbility === null) {
+      if (!current || current.removing) return;
+      if (animate) current.fadeOut();
+      else current.destroy();
+      return;
+    }
+    if (current && !current.removing && current.usedAbility === usedAbility) {
+      return;
+    }
+
+    current?.destroy();
+    const { scene } = this.character;
+    const { x, y } = this.deviceAnchor;
+    const device = new EngineerDevice(scene, x, y, usedAbility, blink);
+    this.attachDevice(device);
+    if (animate) void device.drop();
+    else device.place();
+  }
+
+  /** 좌석을 다시 만들기 전에 장비를 떼어 낸다. 진행 중인 연출(사라지는 중 포함)은 그대로 이어진다. */
+  detachDevice(): EngineerDevice | null {
+    const { device } = this;
+    if (!device) return null;
+    device.parentContainer?.remove(device);
+    this.device = null;
+    return device;
+  }
+
+  /** 장비를 단다. 앞 좌석에서 떼어 낸 장비도 같은 자리에 그대로 옮겨 단다. */
+  attachDevice(device: EngineerDevice) {
+    if (ENGINEER_DEVICE.mount === 'avatar') {
+      this.character.addAt(device, this.character.getIndex(this.sedatedBadge));
+    } else {
+      this.stump.addAt(device, this.stump.getIndex(this.stumpImage) + 1);
+    }
+    this.device = device;
+    // 사라지는 연출이 끝나 제거되면 놓아 준다.
+    device.once(Phaser.GameObjects.Events.DESTROY, () => {
+      if (this.device === device) this.device = null;
+    });
   }
 
   /** 캐릭터가 차지하는 월드 영역. 카메라 초점과 사망 효과 위치로 쓴다. */
@@ -440,6 +499,20 @@ export class SeatView {
       dead ? TEXTURES.villagerDeadDetail : TEXTURES.villagerIdleDetail,
     );
   }
+}
+
+/**
+ * 장비 위치. 그루터기 부착이면 그루터기 원점, 아바타 부착이면 캐릭터 발 기준이다.
+ * 화면 오른쪽 좌석(왼쪽을 봄)은 좌우를 뒤집어 그루터기 왼쪽(아바타 왼쪽 발치)에 붙인다.
+ */
+function deviceAnchor(seatIndex: number, facingLeft: boolean) {
+  const { mount, stumpAnchor, avatarAnchor, seatAnchors } = ENGINEER_DEVICE;
+  const anchor = mount === 'avatar' ? avatarAnchor : stumpAnchor;
+  const adjust = seatAnchors[seatIndex] ?? { x: 0, y: 0 };
+  return {
+    x: anchor.x * (facingLeft ? -1 : 1) + adjust.x,
+    y: anchor.y + adjust.y,
+  };
 }
 
 /** 망토색을 입힌 캐릭터 그림. 원본 이미지는 오른쪽을 바라본다. */

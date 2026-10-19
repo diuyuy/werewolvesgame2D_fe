@@ -9,6 +9,7 @@ import {
 import {
   applyDeaths,
   applyMayor,
+  MOCK_ENGINEER_DETECTIONS,
   MOCK_NIGHT_DEATHS,
   MOCK_NIGHT_RESULT,
   MOCK_PHASE_SECONDS,
@@ -260,6 +261,16 @@ export default function GameScreen() {
       isNight ? MOCK_SEDATED_IDS : [],
     );
   }, [game, isNight]);
+
+  // TODO: 서버 연동 후 엔지니어 감지 결과는 game.engineerDetections를 따른다.
+  useEffect(() => {
+    if (!game) return;
+
+    game.registry.set(
+      REGISTRY_KEYS.engineerDetections,
+      phase === 'DAY' ? MOCK_ENGINEER_DETECTIONS : [],
+    );
+  }, [game, phase]);
 
   // 시장 선거도 낮 투표와 같은 화면으로 투표한다. 단, 시장 선거는 건너뛸 수 없다.
   const isMayorElection = phase === 'MAYOR_ELECTION';

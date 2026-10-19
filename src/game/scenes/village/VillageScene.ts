@@ -98,6 +98,8 @@ export class VillageScene extends Phaser.Scene {
     this.createHud();
 
     this.buildSeats();
+    // 재접속 등으로 DAY 도중에 씬을 만들면 장비를 연출 없이 바로 보여 준다.
+    this.updateDevices(false);
     this.applyTimeOfDay(false);
     this.phaseClock.setEndsAt(readVillageState(this.registry).phaseEndsAt);
 
@@ -165,7 +167,10 @@ export class VillageScene extends Phaser.Scene {
   private handleRegistryChange(_parent: unknown, key: string) {
     if (key === REGISTRY_KEYS.players || key === REGISTRY_KEYS.shooterId) {
       this.buildSeats();
-      if (key === REGISTRY_KEYS.players) void this.playMayorResult();
+      if (key === REGISTRY_KEYS.players) {
+        this.updateDevices(false);
+        void this.playMayorResult();
+      }
     } else if (key === REGISTRY_KEYS.phase) {
       const hadUnrevealedDeaths = this.unrevealedDeathIds.size > 0;
       this.cancelSequence();
@@ -183,6 +188,7 @@ export class VillageScene extends Phaser.Scene {
       } else {
         this.updateSeats();
       }
+      this.updateDevices(true);
       void this.playMayorResult();
       void this.playNightResult();
       void this.playVoteResult();
@@ -193,6 +199,8 @@ export class VillageScene extends Phaser.Scene {
       void this.playVoteResult();
     } else if (key === REGISTRY_KEYS.lastShotResult) {
       void this.playShotResult();
+    } else if (key === REGISTRY_KEYS.engineerDetections) {
+      this.updateDevices(true);
     } else if (key === REGISTRY_KEYS.phaseEndsAt) {
       this.phaseClock.setEndsAt(readVillageState(this.registry).phaseEndsAt);
     } else {
@@ -553,6 +561,10 @@ export class VillageScene extends Phaser.Scene {
         : null;
     this.armedShooter = shooter;
 
+    // 장비는 새 좌석으로 옮겨 달아 떨어지거나 사라지는 연출이 끊기지 않게 한다.
+    const devices = new Map(
+      [...this.seats].map(([id, seat]) => [id, seat.detachDevice()]),
+    );
     this.seatLayer.removeAll(true);
     this.seats.clear();
 
@@ -572,6 +584,8 @@ export class VillageScene extends Phaser.Scene {
       const seat = new SeatView(this, shown, players.length, onStumpClick);
       seat.setArmed(shooting ? shooter.weapon : null);
       if (shooting && keepAim) seat.setAim(keepAim);
+      const device = devices.get(player.id);
+      if (device) seat.attachDevice(device);
       this.seatLayer.add([seat.character, seat.stump]);
       this.seats.set(player.id, seat);
     });
@@ -601,6 +615,26 @@ export class VillageScene extends Phaser.Scene {
     });
 
     this.updateAim();
+  }
+
+  /**
+   * DAY 페이즈에 엔지니어 감지 대상(사망자 포함) 좌석에 장비를 달고, DAY가 끝나면 뗀다.
+   * animate면 위에서 떨어지며 달리고 서서히 사라지며, 아니면(재접속 등으로 다시 그릴 때) 바로 최종 상태로 보여 준다.
+   */
+  private updateDevices(animate: boolean) {
+    const { phase, engineerDetections } = readVillageState(this.registry);
+    const detections = phase === 'DAY' ? engineerDetections : [];
+    const motion = {
+      animate: animate && !this.reducedMotion,
+      blink: !this.reducedMotion,
+    };
+
+    this.seats.forEach((seat, playerId) => {
+      const detection = detections.find(
+        ({ targetId }) => targetId === playerId,
+      );
+      seat.setDevice(detection ? detection.usedAbility : null, motion);
+    });
   }
 
   /**

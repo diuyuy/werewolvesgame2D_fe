@@ -1,4 +1,5 @@
 import type {
+  EngineerDetection,
   Phase,
   PlayerId,
   PublicNightResult,
@@ -37,6 +38,11 @@ export interface VillageRegistry {
    * 넣는 쪽에서 보정한다. 타이머 없는 페이즈는 null이며 타이머를 숨긴다.
    */
   phaseEndsAt: Timestamp | null;
+  /**
+   * DAY 페이즈의 엔지니어 감지 결과. 대상 좌석에 장비를 달고, 지난밤 능력을 썼으면 파란 불빛을 깜빡인다.
+   * DAY가 시작되면 장비가 떨어지며 달리고, DAY가 끝나면 사라진다.
+   */
+  engineerDetections: EngineerDetection[];
 }
 
 /** 씬 상태는 game.registry로 주입한다. React(추후 소켓)가 값을 바꾸면 씬이 다시 그린다. */
@@ -52,6 +58,7 @@ export const REGISTRY_KEYS = {
   shooterId: 'shooterId',
   sedatedIds: 'sedatedIds',
   phaseEndsAt: 'phaseEndsAt',
+  engineerDetections: 'engineerDetections',
 } as const satisfies { [K in keyof VillageRegistry]: K };
 
 /** 씬 → React 방향 이벤트는 game.events로 보낸다. */

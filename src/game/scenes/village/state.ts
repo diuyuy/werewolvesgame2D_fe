@@ -17,5 +17,6 @@ export function readVillageState(
     shooterId: registry.get(REGISTRY_KEYS.shooterId) ?? null,
     sedatedIds: registry.get(REGISTRY_KEYS.sedatedIds) ?? [],
     phaseEndsAt: registry.get(REGISTRY_KEYS.phaseEndsAt) ?? null,
+    engineerDetections: registry.get(REGISTRY_KEYS.engineerDetections) ?? [],
   };
 }

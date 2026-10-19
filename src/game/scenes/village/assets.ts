@@ -14,6 +14,9 @@ export const TEXTURES = {
   dictatorPistolBody: 'dictator_pistol_body',
   dictatorPistolDetail: 'dictator_pistol_detail',
   statusSedated: 'status_sedated',
+  deviceBase: 'device_base',
+  deviceLampOn: 'device_lamp_on',
+  deviceGlow: 'device_glow',
 } as const;
 
 const TEXTURE_URLS: Record<keyof typeof TEXTURES, string> = {
@@ -28,6 +31,9 @@ const TEXTURE_URLS: Record<keyof typeof TEXTURES, string> = {
   dictatorPistolBody: '/images/dictator_pistol_body.png',
   dictatorPistolDetail: '/images/dictator_pistol_detail.png',
   statusSedated: '/images/status_anesthetized.webp',
+  deviceBase: '/images/device_base.png',
+  deviceLampOn: '/images/device_lamp_on.png',
+  deviceGlow: '/images/device_glow.png',
 };
 
 /** 무기별 손(망토색으로 칠함)과 무기 그림 텍스처. */
