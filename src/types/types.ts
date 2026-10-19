@@ -11,26 +11,39 @@ export type Phase =
   | 'LOBBY'
   | 'ROLE_REVEAL'
   | 'MAYOR_ELECTION'
-  /** 시장 선거 결과 공개. 서버 명세에 아직 없는 페이즈로 `[확인 필요]`. */
   | 'MAYOR_RESULT'
-  | 'NIGHT'
+  | 'WOLF_VOTE'
+  | 'NIGHT_ABILITY'
   | 'NIGHT_RESULT'
   | 'HUNTER'
   | 'HUNTER_RESULT'
   | 'DICTATOR'
   | 'DICTATOR_RESULT'
-  | 'DAY'
+  | 'DAY' // 토론 + 투표 통합
   | 'VOTE_RESULT'
   | 'GAME_OVER';
 
-export type TimedPhase = Extract<Phase, 'NIGHT' | 'MAYOR_ELECTION' | 'DAY'>;
+/** 타이머가 있는 페이즈 (방장이 시간 설정 가능). */
+export type TimedPhase = Exclude<Phase, 'LOBBY' | 'GAME_OVER'>;
 export type Team = 'CITIZEN' | 'WEREWOLF' | 'INDEPENDENT';
+/** 시민 전용. */
 export type CitizenRole = 'DOCTOR' | 'GUARD' | 'HUNTER' | 'DICTATOR' | 'WITCH';
-export type WerewolfRole = 'BLACK_WOLF' | 'FOG_WOLF' | 'GRAY_WOLF';
-export type SharedRole = 'CLONER' | 'ANESTHETIST' | 'GRAVEKEEPER';
+/** 늑대인간 전용. */
+export type WerewolfRole = 'BLACK_WOLF';
+/** 공용 (시민·늑대인간 어느 쪽에도 배정 가능). */
+export type SharedRole =
+  | 'ANESTHETIST'
+  | 'GRAVEKEEPER'
+  | 'AGITATOR'
+  | 'INFORMANT'
+  | 'ENGINEER'
+  | 'GAMBLER';
+/** 독립 진영 고유 능력. 직업과 같은 슬롯으로 취급. */
 export type IndependentRole = 'WHITE_WOLF' | 'WIZARD';
 export type RoleId = CitizenRole | WerewolfRole | SharedRole | IndependentRole;
-export type GameMode = 'BLIND' | 'ACCUSATION';
+export type GameMode = 'BLIND';
+/** 도박사 룰렛 결과. */
+export type RouletteResult = 0 | 1 | 2 | 3;
 export type VoteChoice = PlayerId | 'SKIP';
 export type DeathCause =
   | 'WOLF_ATTACK'
@@ -59,7 +72,6 @@ export interface RoleCounts {
 
 export interface GameModes {
   blind: boolean;
-  accusation: boolean;
 }
 
 /** 페이즈별 제한 시간 (초). */
@@ -76,7 +88,9 @@ export interface GameSettings {
 export type WizardGuess =
   { kind: 'TEAM'; team: Team } | { kind: 'ROLE'; role: RoleId };
 
+/** NIGHT_ABILITY에서 제출하는 능력. null은 능력 미사용. 늑대 투표는 별도 페이즈. */
 export type NightAction =
+  | null
   | { type: 'DOCTOR_HEAL'; targetId: PlayerId }
   | { type: 'GUARD_INVESTIGATE'; targetId: PlayerId }
   /** 발동만 제출하고, 사격 대상은 DICTATOR 페이즈에서 선택. */
@@ -85,16 +99,17 @@ export type NightAction =
   | { type: 'WITCH_DEATH_POTION'; targetId: PlayerId }
   /** 늑대 투표 결과 대상에게 적용. */
   | { type: 'BLACK_WOLF_INFECT' }
-  | { type: 'FOG_WOLF_ACTIVATE' }
-  | { type: 'GRAY_WOLF_ACTIVATE' }
-  | { type: 'CLONER_ACTIVATE' }
   | { type: 'ANESTHETIST_SEDATE'; targetId: PlayerId }
   | { type: 'GRAVEKEEPER_INVESTIGATE'; targetId: PlayerId }
+  | { type: 'AGITATOR_AGITATE'; targetId: PlayerId }
+  | { type: 'INFORMANT_REVEAL'; targetId: PlayerId }
+  | { type: 'ENGINEER_INSTALL'; targetId: PlayerId }
+  | { type: 'GAMBLER_ROLL' }
   | { type: 'WHITE_WOLF_KILL'; targetId: PlayerId }
   | { type: 'WIZARD_PROTECT' }
   | { type: 'WIZARD_GUESS'; targetId: PlayerId; guess: WizardGuess };
 
-export type NightActionType = NightAction['type'];
+export type NightActionType = NonNullable<NightAction>['type'];
 
 export interface ChatMessage {
   id: string;
@@ -103,12 +118,24 @@ export interface ChatMessage {
   sentAt: Timestamp;
 }
 
-export type AccusationNotice = 'WEREWOLF_ACCUSED' | 'NO_WEREWOLF_ACCUSED';
+/** 밤 처리 완료 후 진영·직업의 스냅샷. 사망한 대상도 포함. */
+export interface InformantReveal {
+  targetId: PlayerId;
+  team: Team;
+  role: RoleId | null;
+}
+
+export interface EngineerDetection {
+  targetId: PlayerId;
+  /** 유효한 능력 사용만 포함. 늑대 투표는 제외. */
+  usedAbility: boolean;
+}
 
 export interface VoteTally {
-  /** 시장 1.5, 복제술사 ×2를 반영한 가중치 합. */
+  /** 대상별 득표 합계 (선동 표 + 도박사·시장 가중치 반영). */
   byTarget: Record<PlayerId, number>;
   skip: number;
+  /** 과반 기준이 된 생존자 수. */
   aliveCount: number;
 }
 
@@ -123,6 +150,8 @@ export type InvestigationResult = {
 export type PrivateNotice =
   | { type: 'INVESTIGATION'; result: InvestigationResult }
   | { type: 'SEDATED'; day: number }
+  /** day는 효과가 적용되는 낮. */
+  | { type: 'GAMBLER_RESULT'; day: number; result: RouletteResult }
   | { type: 'INFECTED'; day: number }
   | {
       type: 'WIZARD_GUESS_RESULT';
@@ -160,34 +189,27 @@ export interface PublicDeath {
 /** 지난밤 결과. NIGHT_RESULT 페이즈에 공개한다. */
 export interface PublicNightResult {
   lastNightDeaths: PublicDeath[];
-  /** 의사 치료로 살아난 플레이어. */
+  /** 의사가 치료한 대상. */
   protectedId: PlayerId | null;
-  /** 마녀의 회복의 물약으로 살아난 플레이어. */
+  /** 마녀의 치료의 물약으로 치료된 대상 목록. */
   healedIds: PlayerId[];
 }
 
 export interface PublicDayVote {
-  /** 안개여도 투표 완료 여부는 공개. */
+  /** 투표 완료 여부만 공개. 개별 투표 대상은 비공개. */
   votedIds: PlayerId[];
-  /** 안개면 null. */
-  votes: Record<PlayerId, VoteChoice> | null;
-  fog: boolean;
+  /** 실시간 대상별 득표 및 건너뛰기 합계. */
+  tally: VoteTally;
   timerShortened: boolean;
 }
 
 export interface PublicVoteResult {
   killed: PublicDeath | null;
-  /** 안개면 null. */
-  tally: VoteTally | null;
-  /** 안개면 null. */
-  votes: Record<PlayerId, VoteChoice> | null;
-  fog: boolean;
+  /** 최종 득표 합계. 개별 투표 대상은 비공개. */
+  tally: VoteTally;
 }
 
-/**
- * 사격 결과. HUNTER_RESULT / DICTATOR_RESULT 페이즈에 공개한다.
- * 서버 명세에 아직 없는 필드로, 형태는 `[확인 필요]`.
- */
+/** 사격 결과. HUNTER_RESULT / DICTATOR_RESULT 페이즈에 공개한다. */
 export interface PublicShotResult {
   shooterId: PlayerId;
   /** 사격 포기면 null. */
@@ -222,19 +244,22 @@ export interface PublicGameState {
   modes: GameModes;
   players: PublicPlayer[];
   mayorId: PlayerId | null;
+  /** WOLF_VOTE / NIGHT_ABILITY 중 이번 밤 마취된 사용자. 그 외에는 빈 배열. */
+  sedatedIds: PlayerId[];
   /** MAYOR_ELECTION 중 투표 완료자. */
   mayorElectionVotedIds: PlayerId[] | null;
   /** DAY 페이즈 중에만 값 존재. */
   dayVote: PublicDayVote | null;
-  accusationNotice: AccusationNotice | null;
+  /** 검은 늑대에게 감염된 사용자가 있으면 true. */
   infectionNotice: boolean;
-  /** 회색 늑대 효과로 낮 시간이 1분으로 고정되었는지. */
-  grayWolfActive: boolean;
+  /** DAY 시작 전에는 빈 배열. 블라인드 모드에서도 공개. */
+  informantReveals: InformantReveal[];
+  /** DAY 시작 전에는 빈 배열. 감지 대상과 사용 여부만 공개. */
+  engineerDetections: EngineerDetection[];
   lastNightResult: PublicNightResult | null;
   lastVoteResult: PublicVoteResult | null;
-  /** HUNTER_RESULT / DICTATOR_RESULT 페이즈에만 값 존재. `[확인 필요]` */
   lastShotResult: PublicShotResult | null;
-  /** HUNTER / DICTATOR 페이즈 사격자. 공개 범위는 원본 명세상 확인 필요. */
+  /** HUNTER / DICTATOR 페이즈의 사격자. */
   shooterId: PlayerId | null;
   gameOver: PublicGameOver | null;
 }
@@ -242,18 +267,22 @@ export interface PublicGameState {
 // 개인 상태: 해당 플레이어에게만 전송
 export interface PrivateAbilityView {
   role: RoleId;
+  /** 마취, 쿨다운, 2일차 제한, 사용 완료 등 반영. */
   availableTonight: boolean;
-  /** 무제한이면 null. */
+  /** 1회성 능력의 남은 횟수. 무제한이면 null. */
   remainingUses: number | null;
   /** 마녀 전용. */
   witchPotions?: { heal: boolean; death: boolean };
-  /** 의사 전용: 어제 치료하여 오늘 선택할 수 없는 대상. */
+  /** 의사·마취사: 연속 대상 제한 등을 반영한 선택 불가 대상. */
   blockedTargetIds?: PlayerId[];
 }
 
 export interface PrivateNightView {
+  /** 능력 입력 확정 여부. true이면 능력 수정 불가. */
+  ready: boolean;
   submittedAction: NightAction | null;
-  accusationTargetId: PlayerId | null;
+  /** 검은 늑대에게만 확정 대상 통지. 그 외에는 null. */
+  infectionTargetId: PlayerId | null;
   /** 늑대 진영 (하얀 늑대 포함)에게만 제공. */
   wolfVotes: Record<PlayerId, PlayerId> | null;
   wolfChat: ChatMessage[] | null;
@@ -267,18 +296,17 @@ export interface PrivatePlayerState {
   /** 늑대 진영과 하얀 늑대에게만 제공. 하얀 늑대도 같은 편으로 포함. */
   knownWolfIds: PlayerId[] | null;
   ability: PrivateAbilityView | null;
-  canAccuse: boolean;
-  /** NIGHT 페이즈 중에만 값 존재. */
+  /** WOLF_VOTE / NIGHT_ABILITY 중에만 값 존재. */
   night: PrivateNightView | null;
   myDayVote: VoteChoice | null;
   myMayorVote: PlayerId | null;
-  /** 이번 낮 마취 상태 (투표 불가). */
+  /** 이번 밤 마취 상태. 낮 투표·사냥꾼 사격에는 영향 없음. */
   sedated: boolean;
-  /** 시장 1.5 × 복제술사 2 반영. */
+  /** 해당 낮 도박사 결과. 미사용이면 null (기본 1표). */
+  gamblerResult: RouletteResult | null;
+  /** (도박사 결과 또는 기본 1) × 시장 가중치. */
   voteWeight: number;
   isShooter: boolean;
   investigations: InvestigationResult[];
   notices: PrivateNotice[];
 }
-
-export const CHAT_MAX_LENGTH = 200;

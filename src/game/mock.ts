@@ -66,7 +66,8 @@ export const MOCK_PHASE_SECONDS: Partial<Record<Phase, number>> = {
   MAYOR_ELECTION: 60,
   MAYOR_RESULT: 10,
   DAY: 120,
-  NIGHT: 60,
+  WOLF_VOTE: 60,
+  NIGHT_ABILITY: 60,
   NIGHT_RESULT: 15,
   HUNTER_RESULT: 15,
   DICTATOR_RESULT: 15,
@@ -112,8 +113,6 @@ export function mockVoteResult(
         ? { playerId: vote, cause: 'DAY_VOTE', team: 'WEREWOLF' }
         : null,
     tally,
-    votes: null,
-    fog: false,
   };
 }
 

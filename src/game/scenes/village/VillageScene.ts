@@ -195,11 +195,11 @@ export class VillageScene extends Phaser.Scene {
     }
   }
 
-  /** 페이즈가 NIGHT면 밤 연출을 서서히 켜고, 아니면 끈다. */
+  /** 페이즈가 WOLF_VOTE / NIGHT_ABILITY면 밤 연출을 서서히 켜고, 아니면 끈다. */
   private applyTimeOfDay(animate: boolean) {
     const { phase } = readVillageState(this.registry);
     this.nightOverlay.setNight(
-      phase === 'NIGHT',
+      phase === 'WOLF_VOTE' || phase === 'NIGHT_ABILITY',
       animate && !this.reducedMotion,
     );
   }
@@ -557,7 +557,8 @@ export class VillageScene extends Phaser.Scene {
       seat.render({
         votes: voteTally ? (voteTally.byTarget[playerId] ?? 0) : null,
         showCount:
-          phase !== 'NIGHT' &&
+          phase !== 'WOLF_VOTE' &&
+          phase !== 'NIGHT_ABILITY' &&
           !(phase && (SHOOTING_WEAPONS[phase] || SHOT_RESULT_WEAPONS[phase])),
         selected: playerId === selectedTargetId,
         voted: playerId === myVote,

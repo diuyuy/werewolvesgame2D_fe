@@ -1,5 +1,4 @@
 import type {
-  AccusationNotice,
   ChatMessage,
   GameSettings,
   NightAction,
@@ -7,6 +6,7 @@ import type {
   PlayerId,
   PrivateNotice,
   PrivatePlayerState,
+  PublicDayVote,
   PublicGameOver,
   PublicGameState,
   RoomId,
@@ -45,7 +45,6 @@ export type ErrorCode =
   | 'NO_ABILITY'
   | 'ABILITY_UNAVAILABLE'
   | 'TARGET_BLOCKED'
-  | 'ACCUSE_NOT_ALLOWED'
   | 'NOT_SHOOTER'
   | 'CHAT_NOT_ALLOWED'
   | 'CHAT_TOO_LONG'
@@ -61,6 +60,8 @@ export type Ack<T = void> =
   | { ok: false; error: SocketError };
 
 export type AckCallback<T = void> = (res: Ack<T>) => void;
+
+export const CHAT_MAX_LENGTH = 200;
 
 // 로비 / 방
 export type RoomStatus = 'LOBBY' | 'IN_GAME';
@@ -133,16 +134,12 @@ export interface MayorVotePayload {
 }
 
 export interface NightSubmitActionPayload {
-  action: NightAction;
+  /** null이면 능력 미사용 선택. 확정 전까지 변경 가능. */
+  action: NightAction | null;
 }
 
 export interface NightWolfVotePayload {
   targetId: PlayerId;
-}
-
-export interface NightAccusePayload {
-  /** 자기 자신 불가. null이면 지목 취소. */
-  targetId: PlayerId | null;
 }
 
 export interface DayVotePayload {
@@ -165,17 +162,18 @@ export interface ChatSendPayload {
 
 export interface ClientToServerEvents {
   'room:leave': (ack: AckCallback) => void;
-  'room:setReady': (p: RoomSetReadyPayload, ack: AckCallback) => void;
   'room:updateSettings': (
     p: RoomUpdateSettingsPayload,
     ack: AckCallback<RoomUpdateSettingsAckData>,
   ) => void;
   'room:start': (ack: AckCallback) => void;
+  'room:returnToLobby': (ack: AckCallback) => void;
   'game:sync': (ack: AckCallback<GameSyncPayload>) => void;
   'mayor:vote': (p: MayorVotePayload, ack: AckCallback) => void;
+  /** NIGHT_ABILITY에서만 허용. */
   'night:submitAction': (p: NightSubmitActionPayload, ack: AckCallback) => void;
+  /** WOLF_VOTE에서만 허용. */
   'night:wolfVote': (p: NightWolfVotePayload, ack: AckCallback) => void;
-  'night:accuse': (p: NightAccusePayload, ack: AckCallback) => void;
   'day:vote': (p: DayVotePayload, ack: AckCallback) => void;
   'hunter:shoot': (p: ShootPayload, ack: AckCallback) => void;
   'dictator:shoot': (p: ShootPayload, ack: AckCallback) => void;
@@ -198,27 +196,19 @@ export interface ChatReceivedPayload {
   message: ChatMessage;
 }
 
-export interface DayVoteProgressPayload {
-  votedIds: PlayerId[];
-  /** 안개면 null. */
-  votes: Record<PlayerId, VoteChoice> | null;
-}
+/** 실시간 득표·완료 현황. 개별 투표 대상은 포함하지 않는다. */
+export type DayVoteProgressPayload = PublicDayVote;
 
 export interface MayorVoteProgressPayload {
   votedIds: PlayerId[];
-  /** 안개면 null. */
-  votes: Record<PlayerId, VoteChoice> | null;
+  /** 시장 선거의 투표 현황 (낮 제거 투표와 별개). */
+  votes: Record<PlayerId, PlayerId>;
 }
 
 export interface TimerShortenedPayload {
   phase: Phase;
   phaseEndsAt: Timestamp;
   serverNow: Timestamp;
-}
-
-export interface AccusationNoticePayload {
-  day: number;
-  notice: AccusationNotice | null;
 }
 
 export interface RoomClosedPayload {

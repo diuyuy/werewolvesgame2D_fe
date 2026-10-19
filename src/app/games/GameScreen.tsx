@@ -43,14 +43,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 /**
  * 화면 확인용 mock 페이즈 순서:
- * 시장 선거 → 시장 선거 결과 → 밤 → 밤 결과 → … → 낮 → 투표 결과 → 밤 → 밤 결과 → 사냥꾼 → 사냥꾼 사격 결과 → 독재자 → 독재자 사격 결과 → 낮.
+ * 시장 선거 → 시장 선거 결과 → 늑대 투표 → 밤 능력 → 밤 결과 → … → 낮 → 투표 결과 → 늑대 투표 → 밤 능력 → 밤 결과 → 사냥꾼 → 사냥꾼 사격 결과 → 독재자 → 독재자 사격 결과 → 낮.
  */
 const NEXT_PHASE: Partial<Record<Phase, Phase>> = {
   MAYOR_ELECTION: 'MAYOR_RESULT',
-  MAYOR_RESULT: 'NIGHT',
+  MAYOR_RESULT: 'WOLF_VOTE',
   DAY: 'VOTE_RESULT',
-  VOTE_RESULT: 'NIGHT',
-  NIGHT: 'NIGHT_RESULT',
+  VOTE_RESULT: 'WOLF_VOTE',
+  WOLF_VOTE: 'NIGHT_ABILITY',
+  NIGHT_ABILITY: 'NIGHT_RESULT',
   NIGHT_RESULT: 'HUNTER',
   HUNTER: 'HUNTER_RESULT',
   HUNTER_RESULT: 'DICTATOR',
@@ -76,7 +77,8 @@ const PHASE_BUTTON: Partial<
   MAYOR_RESULT: { label: '밤으로', Icon: Moon },
   DAY: { label: '투표 마감', Icon: Gavel },
   VOTE_RESULT: { label: '밤으로', Icon: Moon },
-  NIGHT: { label: '아침으로', Icon: Sunrise },
+  WOLF_VOTE: { label: '능력 사용으로', Icon: Moon },
+  NIGHT_ABILITY: { label: '아침으로', Icon: Sunrise },
   NIGHT_RESULT: { label: '사냥꾼으로', Icon: Crosshair },
   HUNTER: { label: '사격 포기', Icon: SkipForward },
   HUNTER_RESULT: { label: '독재자로', Icon: Crown },
@@ -246,7 +248,7 @@ export default function GameScreen() {
     game.registry.set(REGISTRY_KEYS.shooterId, shooterId);
   }, [game, shooterId]);
 
-  const isNight = phase === 'NIGHT';
+  const isNight = phase === 'WOLF_VOTE' || phase === 'NIGHT_ABILITY';
   // 시장 선거도 낮 투표와 같은 화면으로 투표한다. 단, 시장 선거는 건너뛸 수 없다.
   const isMayorElection = phase === 'MAYOR_ELECTION';
   const isVoting = phase === 'DAY' || isMayorElection;
