@@ -159,7 +159,10 @@ export const ROLE_LIST = {
   size: 52,
   iconSize: 32,
   gap: 8,
+  /** 직업 목록의 한 열 아이콘 수. 진영 목록은 가로 한 줄로 놓는다. */
   rows: 8,
+  /** 진영 목록 아래 끝과 직업 목록 사이의 최소 간격. */
+  listGap: 16,
   /** 진영 아이콘 오른쪽 위 인원 수 뱃지. notch는 아이콘과 뱃지 사이를 파낸 테두리 두께. */
   countBadge: { radius: 12, notch: 3, fontSize: 18 },
   /** 격자 위의 "역할 열람" 버튼. */

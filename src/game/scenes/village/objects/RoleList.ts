@@ -6,7 +6,7 @@ import {
   TEAM_DESCRIPTIONS,
   TEAM_LABELS,
 } from '@/lib/roles';
-import type { Team } from '@/types/types';
+import type { RoleId, Team } from '@/types/types';
 import Phaser from 'phaser';
 import { ROLE_ICONS, TEAM_ICONS } from '../assets';
 import { INDEPENDENT_ROLE_COLORS, ROLE_LIST, TEAM_COLORS } from '../config';
@@ -14,35 +14,121 @@ import { INDEPENDENT_ROLE_COLORS, ROLE_LIST, TEAM_COLORS } from '../config';
 /** 독립 진영은 진영 아이콘 없이 독립 직업을 진영 아이콘처럼 하나씩 보여 준다. */
 const TEAMS: Team[] = ['CITIZEN', 'WEREWOLF'];
 
-interface Entry {
+export interface Entry {
   /** 아이콘 텍스처 키. */
   icon: string;
   title: string;
   description: string;
-  /** 진영 항목은 진영색, 직업 항목은 null(잉크색). */
+  /** 진영 항목·내 직업은 진영색, 직업 항목은 null(잉크색). */
   color: string | null;
   /** 진영 항목의 인원 수. 직업 항목이거나 알 수 없으면 null. */
   count: number | null;
 }
 
+export interface RoleListOptions {
+  /** 접기 버튼의 글자. 없으면 버튼 없이 늘 펼쳐 둔다. */
+  label?: string;
+  entries: Entry[];
+  /** 한 열에 놓는 아이콘 수. 1이면 가로 한 줄로 늘어선다. */
+  rows: number;
+  /** 설명 팝오버를 격자 오른쪽(right)에 띄울지, 누른 아이콘 아래(below)에 띄울지. */
+  popover: 'right' | 'below';
+}
+
 /**
- * 이번 게임에 포함된 진영과 직업을 아이콘만으로 2열 격자(열마다 위에서 아래로 채움)로 나열하고, 누르면 오른쪽에 설명 팝오버를 띄운다.
- * 독립 진영은 독립 직업이 포함된 경우에만 보여 준다.
- * 맨 위 "역할 열람" 버튼으로 격자를 접었다 펼 수 있다. 원점은 버튼 위쪽, 첫 열 아이콘의 가운데 x.
+ * 진영 목록 항목. 시민·늑대인간 진영과, 이번 게임에 포함된 독립 직업(하얀 늑대·마법사)을 진영처럼 보여 준다.
+ */
+export function teamEntries({
+  gameRoles,
+  teamCounts,
+}: Pick<VillageRegistry, 'gameRoles' | 'teamCounts'>): Entry[] {
+  return [
+    ...TEAMS.map((team): Entry => ({
+      icon: TEAM_ICONS[team],
+      title: TEAM_LABELS[team],
+      description: TEAM_DESCRIPTIONS[team],
+      color: TEAM_COLORS[team],
+      count: teamCounts?.[team] ?? null,
+    })),
+    ...gameRoles.filter(isIndependentRole).map((role): Entry => ({
+      icon: ROLE_ICONS[role],
+      title: ROLE_LABELS[role],
+      description: ROLE_DESCRIPTIONS[role],
+      color: INDEPENDENT_ROLE_COLORS[role],
+      count: null,
+    })),
+  ];
+}
+
+/**
+ * 직업 목록 항목. 맨 앞에 내 직업(직업이 없으면 일반 시민·늑대인간)을 진영색으로 두고,
+ * 이어서 이번 게임에 포함된 나머지 직업을 보여 준다. 독립 직업은 진영 목록에 있으므로 내 직업일 때만 넣는다.
+ */
+export function roleEntries({
+  gameRoles,
+  myTeam,
+  myRole,
+}: Pick<VillageRegistry, 'gameRoles' | 'myTeam' | 'myRole'>): Entry[] {
+  const mine: Entry[] = [];
+  if (myRole) {
+    mine.push({
+      icon: ROLE_ICONS[myRole],
+      title: `내 직업 · ${ROLE_LABELS[myRole]}`,
+      description: ROLE_DESCRIPTIONS[myRole],
+      color: isIndependentRole(myRole)
+        ? INDEPENDENT_ROLE_COLORS[myRole]
+        : myTeam && TEAM_COLORS[myTeam],
+      count: null,
+    });
+  } else if (myTeam) {
+    mine.push({
+      icon: TEAM_ICONS[myTeam],
+      title: `내 직업 · ${myTeam === 'CITIZEN' ? '일반 시민' : TEAM_LABELS[myTeam]}`,
+      description: TEAM_DESCRIPTIONS[myTeam],
+      color: TEAM_COLORS[myTeam],
+      count: null,
+    });
+  }
+
+  return [
+    ...mine,
+    ...gameRoles
+      .filter((role) => role !== myRole && !isIndependentRole(role))
+      .map((role): Entry => ({
+        icon: ROLE_ICONS[role],
+        title: ROLE_LABELS[role],
+        description: ROLE_DESCRIPTIONS[role],
+        color: null,
+        count: null,
+      })),
+  ];
+}
+
+function isIndependentRole(
+  role: RoleId,
+): role is keyof typeof INDEPENDENT_ROLE_COLORS {
+  return role in INDEPENDENT_ROLE_COLORS;
+}
+
+/**
+ * 항목을 아이콘만으로 격자(열마다 위에서 아래로 채움)로 나열하고, 누르면 설명 팝오버를 띄운다.
+ * 버튼 글자(label)를 주면 맨 위 버튼으로 격자를 접었다 펼 수 있다.
+ * 원점은 버튼(없으면 격자) 위쪽, 첫 열 아이콘의 가운데 x.
  * 팝오버는 한 번만 만들어 두고 내용을 바꿔 쓴다. (HUD 카메라는 만든 뒤 추가한 오브젝트를 구분하지 못한다.)
  */
 export class RoleList extends Phaser.GameObjects.Container {
-  /** 목록 전체 높이. 세로 가운데 정렬에 쓴다. */
+  /** 목록 전체 높이. 세로 정렬에 쓴다. */
   readonly listHeight: number;
   /** 목록 전체 너비. 왼쪽 가장자리 정렬에 쓴다. */
   readonly listWidth: number;
   private entries: Entry[];
+  private popoverPlacement: RoleListOptions['popover'];
   private buttons: Phaser.GameObjects.Graphics[] = [];
   private hitZones: Phaser.GameObjects.Zone[] = [];
   private tops: number[] = [];
   /** 각 아이콘 중심의 x. */
   private centersX: number[] = [];
-  /** 팝오버를 놓는 x. 격자 오른쪽 끝 바깥. */
+  /** 오른쪽 팝오버를 놓는 x. 격자 오른쪽 끝 바깥. */
   private popoverX: number;
   private popover: Phaser.GameObjects.Container;
   private panel: Phaser.GameObjects.Graphics;
@@ -51,48 +137,19 @@ export class RoleList extends Phaser.GameObjects.Container {
   private selected: number | null = null;
   /** 아이콘 격자와 팝오버. 접으면 통째로 숨긴다. */
   private grid: Phaser.GameObjects.Container;
-  private toggleChevron: Phaser.GameObjects.Graphics;
+  /** 접기 버튼의 꺾쇠. 버튼이 없으면 null. */
+  private toggleChevron: Phaser.GameObjects.Graphics | null = null;
   private expanded = true;
 
   constructor(
     scene: Phaser.Scene,
-    {
-      gameRoles: roles,
-      teamCounts,
-    }: Pick<VillageRegistry, 'gameRoles' | 'teamCounts'>,
+    { label, entries, rows, popover }: RoleListOptions,
   ) {
     super(scene, 0, 0);
 
-    const { size, gap, iconSize, rows } = ROLE_LIST;
-    const independents = roles.filter(
-      (role) => role in INDEPENDENT_ROLE_COLORS,
-    );
-    this.entries = [
-      ...TEAMS.map((team): Entry => ({
-        icon: TEAM_ICONS[team],
-        title: TEAM_LABELS[team],
-        description: TEAM_DESCRIPTIONS[team],
-        color: TEAM_COLORS[team],
-        count: teamCounts?.[team] ?? null,
-      })),
-      ...independents.map((role): Entry => ({
-        icon: ROLE_ICONS[role],
-        title: ROLE_LABELS[role],
-        description: ROLE_DESCRIPTIONS[role],
-        color:
-          INDEPENDENT_ROLE_COLORS[role as keyof typeof INDEPENDENT_ROLE_COLORS],
-        count: null,
-      })),
-      ...roles
-        .filter((role) => !independents.includes(role))
-        .map((role): Entry => ({
-          icon: ROLE_ICONS[role],
-          title: ROLE_LABELS[role],
-          description: ROLE_DESCRIPTIONS[role],
-          color: null,
-          count: null,
-        })),
-    ];
+    const { size, gap, iconSize } = ROLE_LIST;
+    this.entries = entries;
+    this.popoverPlacement = popover;
     const columns = Math.ceil(this.entries.length / rows);
     this.grid = new Phaser.GameObjects.Container(scene, 0, 0);
     this.entries.forEach((entry, index) => {
@@ -141,7 +198,7 @@ export class RoleList extends Phaser.GameObjects.Container {
     });
     const rowCount = Math.min(rows, this.entries.length);
     const { toggle } = ROLE_LIST;
-    const gridTop = toggle.height + toggle.gap;
+    const gridTop = label === undefined ? 0 : toggle.height + toggle.gap;
     const gridWidth = columns * (size + gap) - gap;
     this.grid.setPosition(0, gridTop);
     this.listHeight =
@@ -162,7 +219,35 @@ export class RoleList extends Phaser.GameObjects.Container {
     ]).setVisible(false);
     this.grid.add(this.popover);
 
-    const toggleLabel = createText(scene, toggle.fontSize).setText('역할 열람');
+    const width =
+      label === undefined ? gridWidth : this.createToggle(label, gridWidth);
+    this.listWidth = width + ROLE_LIST.shadow;
+    this.add(this.grid);
+
+    this.drawButtons();
+    scene.add.existing(this);
+
+    // 아이콘이나 팝오버 말고 다른 곳을 누르면 닫는다. 막을 깔지 않아 그루터기 클릭은 그대로 전달된다.
+    scene.input.on(
+      Phaser.Input.Events.POINTER_DOWN,
+      this.handlePointerDown,
+      this,
+    );
+    this.once(Phaser.GameObjects.Events.DESTROY, () => {
+      scene.input.off(
+        Phaser.Input.Events.POINTER_DOWN,
+        this.handlePointerDown,
+        this,
+      );
+    });
+  }
+
+  /** 격자 위에 접기 버튼을 만들고 그 너비를 돌려준다. 버튼은 격자보다 좁아지지 않는다. */
+  private createToggle(label: string, gridWidth: number) {
+    const scene = this.scene;
+    const { size } = ROLE_LIST;
+    const { toggle } = ROLE_LIST;
+    const toggleLabel = createText(scene, toggle.fontSize).setText(label);
     toggleLabel.setOrigin(0, 0.5);
     const toggleWidth = Math.max(
       gridWidth,
@@ -171,7 +256,6 @@ export class RoleList extends Phaser.GameObjects.Container {
         toggle.chevronGap +
         toggle.chevronSize,
     );
-    this.listWidth = toggleWidth + ROLE_LIST.shadow;
     const toggleLeft = -size / 2;
     const toggleRadius = toggle.height / 2;
     const plate = new Phaser.GameObjects.Graphics(scene);
@@ -217,24 +301,8 @@ export class RoleList extends Phaser.GameObjects.Container {
       );
     if (toggleZone.input) toggleZone.input.cursor = 'pointer';
     this.drawChevron();
-    this.add([plate, toggleLabel, this.toggleChevron, toggleZone, this.grid]);
-
-    this.drawButtons();
-    scene.add.existing(this);
-
-    // 아이콘이나 팝오버 말고 다른 곳을 누르면 닫는다. 막을 깔지 않아 그루터기 클릭은 그대로 전달된다.
-    scene.input.on(
-      Phaser.Input.Events.POINTER_DOWN,
-      this.handlePointerDown,
-      this,
-    );
-    this.once(Phaser.GameObjects.Events.DESTROY, () => {
-      scene.input.off(
-        Phaser.Input.Events.POINTER_DOWN,
-        this.handlePointerDown,
-        this,
-      );
-    });
+    this.add([plate, toggleLabel, this.toggleChevron, toggleZone]);
+    return toggleWidth;
   }
 
   private handlePointerDown(
@@ -247,8 +315,12 @@ export class RoleList extends Phaser.GameObjects.Container {
     this.select(null);
   }
 
+  get isExpanded() {
+    return this.expanded;
+  }
+
   /** 격자를 펴거나 접는다. 접으면 열려 있던 팝오버도 닫는다. */
-  private setExpanded(expanded: boolean) {
+  setExpanded(expanded: boolean) {
     this.expanded = expanded;
     this.select(null);
     this.grid.setVisible(expanded);
@@ -260,7 +332,7 @@ export class RoleList extends Phaser.GameObjects.Container {
     const { chevronSize: s } = ROLE_LIST.toggle;
     const dir = this.expanded ? -1 : 1;
     this.toggleChevron
-      .clear()
+      ?.clear()
       .lineStyle(ROLE_LIST.outline, cssColor('--ink'))
       .beginPath()
       .moveTo(-s / 2, (-dir * s) / 4)
@@ -277,11 +349,15 @@ export class RoleList extends Phaser.GameObjects.Container {
     this.selected = index;
     this.drawButtons();
     this.popover.setVisible(index !== null);
-    if (index !== null) this.showPopover(this.entries[index], this.tops[index]);
+    if (index !== null) this.showPopover(index);
   }
 
-  /** 아이콘 오른쪽에, 아이콘 높이의 가운데에 맞춰 팝오버를 놓는다. */
-  private showPopover({ title, description, color }: Entry, top: number) {
+  /**
+   * right면 격자 오른쪽에 아이콘 높이의 가운데에 맞춰, below면 아이콘 아래에 아이콘 왼쪽 끝에 맞춰 팝오버를 놓는다.
+   */
+  private showPopover(index: number) {
+    const { title, description, color } = this.entries[index];
+    const top = this.tops[index];
     const { width, padding, radius, offset, gap } = ROLE_LIST.popover;
     const { size, outline, shadow } = ROLE_LIST;
 
@@ -302,10 +378,17 @@ export class RoleList extends Phaser.GameObjects.Container {
     panel.fillRoundedRect(0, 0, width, height, radius);
     panel.strokeRoundedRect(0, 0, width, height, radius);
 
-    this.popover.setPosition(
-      this.popoverX + offset,
-      top + size / 2 - height / 2,
-    );
+    if (this.popoverPlacement === 'below') {
+      this.popover.setPosition(
+        this.centersX[index] - size / 2,
+        top + size + shadow + offset,
+      );
+    } else {
+      this.popover.setPosition(
+        this.popoverX + offset,
+        top + size / 2 - height / 2,
+      );
+    }
   }
 
   private drawButtons() {

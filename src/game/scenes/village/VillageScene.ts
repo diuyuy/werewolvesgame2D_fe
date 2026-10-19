@@ -32,7 +32,7 @@ import { playHealEffect } from './objects/HealEffect';
 import { LobbyButton } from './objects/LobbyButton';
 import { NightOverlay } from './objects/NightOverlay';
 import { PhaseClock } from './objects/PhaseClock';
-import { RoleList } from './objects/RoleList';
+import { RoleList, roleEntries, teamEntries } from './objects/RoleList';
 import { SeatView } from './objects/SeatView';
 import { readVillageState } from './state';
 
@@ -53,6 +53,7 @@ export class VillageScene extends Phaser.Scene {
   private aimReticle!: AimReticle;
   private phaseClock!: PhaseClock;
   private lobbyButton!: LobbyButton;
+  private teamList!: RoleList;
   private roleList!: RoleList;
   private seats = new Map<PlayerId, SeatView>();
   /** 지금 좌석에 무기를 든 모습으로 그려진 사격자. */
@@ -142,11 +143,13 @@ export class VillageScene extends Phaser.Scene {
     this.lobbyButton = new LobbyButton(this, () => {
       this.game.events.emit(GAME_EVENTS.returnToLobbyClick);
     });
-    this.roleList = new RoleList(this, readVillageState(this.registry));
+    this.teamList = this.createTeamList();
+    this.roleList = this.createRoleList();
 
     this.cameras.main.ignore([
       this.phaseClock,
       this.lobbyButton,
+      this.teamList,
       this.roleList,
     ]);
     this.cameras
@@ -163,7 +166,8 @@ export class VillageScene extends Phaser.Scene {
    * 실제로 보이는 영역의 오른쪽 위 끝 기준으로 놓는다.
    * 가운데 위는 맨 위 좌석의 이름표와 겹치므로 오른쪽 모서리에 둔다.
    * 방장의 "로비로" 버튼은 타이머 왼쪽에 둔다. 타이머가 숨어도 자리가 흔들리지 않도록 타이머 자리를 비워 둔다.
-   * 직업 목록도 같은 이유로 보이는 영역의 왼쪽 끝, 세로 가운데에 놓는다.
+   * 진영 목록은 같은 이유로 보이는 영역의 왼쪽 위 끝에 놓는다.
+   * 직업 목록은 보이는 영역의 왼쪽 끝, 세로 가운데에 놓되 진영 목록과 겹치지 않게 그 아래로 민다.
    */
   private layoutHud() {
     const { displaySize, parentSize } = this.scale;
@@ -192,20 +196,52 @@ export class VillageScene extends Phaser.Scene {
       clockLeft - LOBBY_BUTTON.gap - this.lobbyButton.plateWidth / 2,
       visibleTop + PHASE_CLOCK.top + this.lobbyButton.plateHeight / 2,
     );
+    const listX = visibleLeft + ROLE_LIST.left + ROLE_LIST.size / 2;
+    const teamTop = visibleTop + PHASE_CLOCK.top;
+    this.teamList.setPosition(listX, teamTop);
     this.roleList.setPosition(
-      visibleLeft + ROLE_LIST.left + ROLE_LIST.size / 2,
-      (WORLD_HEIGHT - this.roleList.listHeight) / 2,
+      listX,
+      Math.max(
+        (WORLD_HEIGHT - this.roleList.listHeight) / 2,
+        teamTop + this.teamList.listHeight + ROLE_LIST.listGap,
+      ),
     );
   }
 
   /**
-   * 직업 구성이 바뀌면 목록을 새로 만든다. 월드 카메라가 무시하도록 만든 직후에 지정한다.
-   * (HUD 카메라는 월드 오브젝트만 무시하므로 새 목록은 그대로 보인다.)
+   * 진영 목록은 접지 않고 늘 펼쳐 둔다.
+   * 아래로 띄우는 팝오버가 직업 목록에 가려지지 않도록 그 위에 그린다.
    */
-  private rebuildRoleList() {
+  private createTeamList() {
+    return new RoleList(this, {
+      entries: teamEntries(readVillageState(this.registry)),
+      rows: 1,
+      popover: 'below',
+    }).setDepth(1);
+  }
+
+  private createRoleList() {
+    return new RoleList(this, {
+      label: '역할 열람',
+      entries: roleEntries(readVillageState(this.registry)),
+      rows: ROLE_LIST.rows,
+      popover: 'right',
+    });
+  }
+
+  /**
+   * 직업 구성·인원·내 직업이 바뀌면 진영·직업 목록을 새로 만든다. 월드 카메라가 무시하도록 만든 직후에 지정한다.
+   * (HUD 카메라는 월드 오브젝트만 무시하므로 새 목록은 그대로 보인다.)
+   * 직업 목록을 접어 둔 상태는 새 목록에도 이어 간다.
+   */
+  private rebuildRoleLists() {
+    const roleExpanded = this.roleList.isExpanded;
+    this.teamList.destroy();
     this.roleList.destroy();
-    this.roleList = new RoleList(this, readVillageState(this.registry));
-    this.cameras.main.ignore(this.roleList);
+    this.teamList = this.createTeamList();
+    this.roleList = this.createRoleList();
+    this.roleList.setExpanded(roleExpanded);
+    this.cameras.main.ignore([this.teamList, this.roleList]);
     this.layoutHud();
   }
 
@@ -265,6 +301,7 @@ export class VillageScene extends Phaser.Scene {
       key === REGISTRY_KEYS.myTeam ||
       key === REGISTRY_KEYS.myRole
     ) {
+      if (key !== REGISTRY_KEYS.myId) this.rebuildRoleLists();
       this.playRoleReveal();
     } else if (key === REGISTRY_KEYS.lastNightResult) {
       void this.playNightResult();
@@ -278,7 +315,7 @@ export class VillageScene extends Phaser.Scene {
       key === REGISTRY_KEYS.gameRoles ||
       key === REGISTRY_KEYS.teamCounts
     ) {
-      this.rebuildRoleList();
+      this.rebuildRoleLists();
     } else if (key === REGISTRY_KEYS.phaseEndsAt) {
       this.phaseClock.setEndsAt(readVillageState(this.registry).phaseEndsAt);
     } else if (key === REGISTRY_KEYS.isHost) {
