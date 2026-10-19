@@ -65,13 +65,13 @@ export interface TeamCounts {
 
 /**
  * 각 직업 및 독립 진영 역할은 게임당 최대 1명만 배정.
- * 공용 직업은 미사용 또는 배정할 진영을 선택.
+ * 공용 직업은 사용 여부만 설정하고, 배정 진영은 설정할 수 없음.
  * 진영 인원 수에서 배정된 직업 수를 뺀 값이 일반 시민/일반 늑대인간 수.
  */
 export interface RoleSettings {
   citizen: Record<CitizenRole, boolean>;
   werewolf: Record<WerewolfRole, boolean>;
-  shared: Record<SharedRole, 'DISABLED' | 'CITIZEN' | 'WEREWOLF'>;
+  shared: Record<SharedRole, boolean>;
   independent: Record<IndependentRole, boolean>;
 }
 
