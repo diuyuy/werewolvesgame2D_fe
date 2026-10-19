@@ -11,6 +11,7 @@ import {
   IDLE_BOB,
   NAME_PLATE_GAP,
   SEAT_CLOAKS,
+  SEDATED_BADGE,
   SELECTION_RING,
   SHOT_SCENE,
   STUMP_BOUNDS,
@@ -38,6 +39,8 @@ export interface SeatViewState {
   selected: boolean;
   /** 내가 투표한 대상이면 이름표를 가로등 색으로 칠한다. */
   voted: boolean;
+  /** 이번 밤 마취됐으면 머리 위에 마취 아이콘을 띄운다. */
+  sedated: boolean;
 }
 
 function formatVotes(votes: number): string {
@@ -70,6 +73,8 @@ export class SeatView {
   private ring: Phaser.GameObjects.Graphics;
   private count: Phaser.GameObjects.Text;
   private namePlate: NamePlate;
+  /** 마취 아이콘. 들썩이지 않도록 캐릭터 그림이 아닌 캐릭터 컨테이너에 둔다. */
+  private sedatedBadge: Phaser.GameObjects.Image;
 
   constructor(
     scene: Phaser.Scene,
@@ -97,8 +102,19 @@ export class SeatView {
     this.cloakColor = cloakColor;
     this.sprite = new Phaser.GameObjects.Container(scene, 0, 0, [body, detail]);
     this.setDead(this.dead);
+    const { offset, scale } = SEDATED_BADGE;
+    this.sedatedBadge = new Phaser.GameObjects.Image(
+      scene,
+      offset.x * (facingLeft ? -1 : 1),
+      offset.y,
+      TEXTURES.statusSedated,
+    )
+      .setOrigin(0.5, 1)
+      .setScale(scale)
+      .setVisible(false);
     this.character = new Phaser.GameObjects.Container(scene, x, y, [
       this.sprite,
+      this.sedatedBadge,
     ]);
 
     const stumpImage = new Phaser.GameObjects.Image(scene, 0, 0, TEXTURES.stump)
@@ -160,13 +176,14 @@ export class SeatView {
     );
   }
 
-  /** 득표 수, 선택 불빛, 이름표 색을 갱신한다. */
-  render({ votes, showCount, selected, voted }: SeatViewState) {
+  /** 득표 수, 선택 불빛, 이름표 색, 마취 아이콘을 갱신한다. */
+  render({ votes, showCount, selected, voted, sedated }: SeatViewState) {
     this.count
       .setText(votes === null ? '-' : formatVotes(votes))
       .setVisible(showCount);
     this.ring.setVisible(selected);
     this.namePlate.setHighlighted(voted);
+    this.sedatedBadge.setVisible(sedated);
   }
 
   /** 캐릭터가 차지하는 월드 영역. 카메라 초점과 사망 효과 위치로 쓴다. */
@@ -239,9 +256,20 @@ export class SeatView {
     });
   }
 
-  /** 씬 시간으로 높이를 계산해 좌석을 다시 만들어도 움직임이 이어지게 한다. 쓰러진 캐릭터는 움직이지 않는다. */
+  /**
+   * 씬 시간으로 높이를 계산해 좌석을 다시 만들어도 움직임이 이어지게 한다. 쓰러진 캐릭터는 움직이지 않는다.
+   * 마취된 캐릭터는 잠든 듯 멈추고 마취 아이콘만 둥실거린다.
+   */
   bob(time: number) {
     if (this.dead) return;
+    if (this.sedatedBadge.visible) {
+      const { offset, floatAmplitude, floatPeriodMs } = SEDATED_BADGE;
+      const t = (time / floatPeriodMs) * Math.PI * 2;
+      this.sprite.y = 0;
+      this.sedatedBadge.y =
+        offset.y - floatAmplitude * (0.5 - 0.5 * Math.cos(t + this.bobPhase));
+      return;
+    }
     const t = (time / IDLE_BOB.periodMs) * Math.PI * 2;
     // 발이 땅 아래로 내려가지 않도록 0 ~ -amplitude 사이에서만 움직인다.
     this.sprite.y =
@@ -343,6 +371,24 @@ export class SeatView {
             ease: 'Sine.easeInOut',
           },
         ],
+        onComplete: () => resolve(),
+      });
+    });
+  }
+
+  /** 든 무기가 투명한 상태에서 서서히 나타난다. 끝나면 resolve된다. */
+  arm(): Promise<void> {
+    const { gun } = this;
+    if (!gun) return Promise.resolve();
+
+    const { scene } = this.character;
+    scene.tweens.killTweensOf(gun);
+    gun.setAlpha(0);
+    return new Promise((resolve) => {
+      scene.tweens.add({
+        targets: gun,
+        alpha: 1,
+        duration: SHOT_SCENE.disarmMs,
         onComplete: () => resolve(),
       });
     });

@@ -78,9 +78,24 @@ export const MOCK_PHASE_SECONDS: Partial<Record<Phase, number>> = {
 
 /** 밤 연출 확인용: 원인마다 다른 효과가 나오도록 고른 지난밤 사망자. */
 export const MOCK_NIGHT_DEATHS: PublicDeath[] = [
-  { playerId: 'player-4', cause: 'WOLF_ATTACK', team: 'CITIZEN' },
-  { playerId: 'player-9', cause: 'DEATH_POTION', team: 'WEREWOLF' },
-  { playerId: 'player-12', cause: 'WIZARD_GUESS', team: 'INDEPENDENT' },
+  {
+    playerId: 'player-4',
+    cause: 'WOLF_ATTACK',
+    isHunter: true,
+    team: 'CITIZEN',
+  },
+  {
+    playerId: 'player-9',
+    cause: 'DEATH_POTION',
+    isHunter: false,
+    team: 'WEREWOLF',
+  },
+  {
+    playerId: 'player-12',
+    cause: 'WIZARD_GUESS',
+    isHunter: false,
+    team: 'INDEPENDENT',
+  },
 ];
 
 /**
@@ -91,6 +106,13 @@ export const MOCK_SHOOTER_IDS: Partial<Record<Phase, PlayerId>> = {
   HUNTER: 'player-4',
   DICTATOR: 'player-6',
 };
+
+function isMockHunter(playerId: PlayerId): boolean {
+  return playerId === MOCK_SHOOTER_IDS.HUNTER;
+}
+
+/** 마취 표시 확인용: 밤(WOLF_VOTE / NIGHT_ABILITY) 동안 마취된 플레이어. */
+export const MOCK_SEDATED_IDS: PlayerId[] = ['player-2'];
 
 /** 밤 연출 확인용: 의사 치료와 회복의 물약 치료가 모두 나오도록 고른 지난밤 결과. */
 export const MOCK_NIGHT_RESULT: PublicNightResult = {
@@ -110,7 +132,12 @@ export function mockVoteResult(
   return {
     killed:
       vote && vote !== 'SKIP'
-        ? { playerId: vote, cause: 'DAY_VOTE', team: 'WEREWOLF' }
+        ? {
+            playerId: vote,
+            cause: 'DAY_VOTE',
+            isHunter: isMockHunter(vote),
+            team: 'WEREWOLF',
+          }
         : null,
     tally,
   };
@@ -160,6 +187,7 @@ export function mockShotResult(
     {
       playerId: targetId,
       cause: phase === 'HUNTER' ? 'HUNTER_SHOT' : 'DICTATOR_SHOT',
+      isHunter: isMockHunter(targetId),
       team,
     },
   ];
@@ -167,6 +195,7 @@ export function mockShotResult(
     deaths.push({
       playerId: shooterId,
       cause: 'DICTATOR_BACKFIRE',
+      isHunter: false,
       team: mockTeam(shooterId),
     });
   }

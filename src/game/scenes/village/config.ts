@@ -26,7 +26,7 @@ export const CLEARING = { x: 830, y: 500 };
 export const CHARACTER_RING = { rx: 440, ry: 165 };
 
 export const CHARACTER_SCALE = 0.5;
-export const STUMP_SCALE = 0.5;
+export const STUMP_SCALE = 0.6;
 /** 그루터기 이미지에서 바닥(원점)부터 윗면 중앙까지의 거리 (원본 px). */
 export const STUMP_TOP_OFFSET = 70;
 
@@ -47,7 +47,7 @@ export const STUMP_BOUNDS: Rect = {
 /** 그루터기 클릭 영역 = 불투명 영역 (원본 텍스처 px). */
 export const STUMP_HIT_AREA = new Phaser.Geom.Rectangle(23, 30, 167, 114);
 /** 선택된 그루터기 바닥에 깔리는 불빛 타원 (월드 px). */
-export const SELECTION_RING = { width: 116, height: 36 };
+export const SELECTION_RING = { width: 120, height: 36 };
 /** 사격 페이즈에 사격자가 드는 무기. */
 export type Weapon = 'hunterGun' | 'dictatorPistol';
 
@@ -101,6 +101,17 @@ export const AIM_RETICLE = {
 };
 /** 대기 중 캐릭터가 위아래로 들썩이는 움직임. 좌석마다 위상을 어긋나게 한다. */
 export const IDLE_BOB = { amplitude: 2, periodMs: 2000, seatPhase: 0.9 };
+/**
+ * 마취된 캐릭터 머리 위에 뜨는 아이콘. 원본 이미지 508×457 px.
+ * 위치는 캐릭터 발 기준 아이콘 아래 끝 가운데(월드 px, 오른쪽을 볼 때)이며,
+ * 이름표와 겹치지 않도록 바라보는 쪽으로 치우친다. 캐릭터는 멈추고 아이콘만 둥실거린다.
+ */
+export const SEDATED_BADGE = {
+  offset: { x: 8, y: CHARACTER_BOUNDS.top - 2 },
+  scale: 0.07,
+  floatAmplitude: 3,
+  floatPeriodMs: 2400,
+};
 /**
  * 밤 연출. 낮 배경 위에 달빛 막을 덮고, 가로등(배경 이미지 속 위치)에 빛을 더한다.
  * 빛은 반투명 타원을 겹쳐 그린 가산 합성으로 방사형 그라데이션을 흉내 낸다.

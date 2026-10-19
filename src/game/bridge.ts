@@ -30,6 +30,8 @@ export interface VillageRegistry {
   lastShotResult: PublicShotResult | null;
   /** HUNTER / DICTATOR 페이즈 사격자. 서 있는 모습(사냥꾼은 사망했어도)으로 무기를 들고, 고른 대상을 겨눈다. */
   shooterId: PlayerId | null;
+  /** WOLF_VOTE / NIGHT_ABILITY 중 이번 밤 마취된 플레이어. 머리 위에 마취 아이콘을 띄운다. */
+  sedatedIds: PlayerId[];
   /**
    * 현재 페이즈가 끝나는 시각 (클라이언트 시계 기준 epoch ms). 서버 시각과의 차이(serverNow)는
    * 넣는 쪽에서 보정한다. 타이머 없는 페이즈는 null이며 타이머를 숨긴다.
@@ -48,6 +50,7 @@ export const REGISTRY_KEYS = {
   lastVoteResult: 'lastVoteResult',
   lastShotResult: 'lastShotResult',
   shooterId: 'shooterId',
+  sedatedIds: 'sedatedIds',
   phaseEndsAt: 'phaseEndsAt',
 } as const satisfies { [K in keyof VillageRegistry]: K };
 

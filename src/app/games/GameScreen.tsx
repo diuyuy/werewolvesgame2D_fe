@@ -13,6 +13,7 @@ import {
   MOCK_NIGHT_RESULT,
   MOCK_PHASE_SECONDS,
   MOCK_PLAYERS,
+  MOCK_SEDATED_IDS,
   MOCK_SHOOTER_IDS,
   MOCK_VOTE_TALLY,
   mockMayorId,
@@ -249,6 +250,17 @@ export default function GameScreen() {
   }, [game, shooterId]);
 
   const isNight = phase === 'WOLF_VOTE' || phase === 'NIGHT_ABILITY';
+
+  // TODO: 서버 연동 후 마취된 플레이어는 game.sedatedIds를 따른다.
+  useEffect(() => {
+    if (!game) return;
+
+    game.registry.set(
+      REGISTRY_KEYS.sedatedIds,
+      isNight ? MOCK_SEDATED_IDS : [],
+    );
+  }, [game, isNight]);
+
   // 시장 선거도 낮 투표와 같은 화면으로 투표한다. 단, 시장 선거는 건너뛸 수 없다.
   const isMayorElection = phase === 'MAYOR_ELECTION';
   const isVoting = phase === 'DAY' || isMayorElection;

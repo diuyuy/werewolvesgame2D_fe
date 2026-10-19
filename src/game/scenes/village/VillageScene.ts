@@ -54,6 +54,11 @@ export class VillageScene extends Phaser.Scene {
    * 연출 차례가 올 때까지 서 있는 모습으로 그린다.
    */
   private unrevealedDeathIds = new Set<PlayerId>();
+  /**
+   * 밤·투표 결과에서 피격 연출을 마치고 쓰러지는 대신 총을 든 사냥꾼.
+   * 사냥꾼 페이즈를 기다리는 동안 서 있는 모습으로 장총을 든다. 페이즈가 바뀌면 초기화한다.
+   */
+  private standingHunterId: PlayerId | null = null;
   /** 이번 결과 페이즈(밤·투표·사격 결과)의 연출을 이미 시작했는지. 페이즈가 바뀌면 초기화한다. */
   private resultPlayed = false;
   /** 페이즈가 바뀔 때마다 올린다. 시작할 때와 값이 다른 결과 연출은 더 이어 가지 않는다. */
@@ -239,12 +244,17 @@ export class VillageScene extends Phaser.Scene {
     const savedIds = new Set(
       protectedId ? [protectedId, ...healedIds] : healedIds,
     );
+    // 사냥꾼은 쓰러지지 않고 총을 든 채 사냥꾼 페이즈로 이어지므로 맨 마지막에 보여 준다.
+    const deaths = [
+      ...lastNightDeaths.filter(({ isHunter }) => !isHunter),
+      ...lastNightDeaths.filter(({ isHunter }) => isHunter),
+    ];
 
     await this.runSequence(async () => {
       for (const playerId of savedIds) {
         await this.playHeal(playerId);
       }
-      for (const death of lastNightDeaths) {
+      for (const death of deaths) {
         await this.playDeath(death);
       }
     });
@@ -342,6 +352,7 @@ export class VillageScene extends Phaser.Scene {
     this.sequenceId += 1;
     this.resultPlayed = false;
     this.unrevealedDeathIds.clear();
+    this.standingHunterId = null;
     this.phaseClock.setSuppressed(false);
 
     const camera = this.cameras.main;
@@ -419,8 +430,11 @@ export class VillageScene extends Phaser.Scene {
     await this.step(this.resetCamera());
   }
 
-  /** 사망자에게 카메라를 당겨 원인별 효과 → 쓰러짐을 보여 주고, 카메라를 되돌린 뒤 진영을 알린다. */
-  private async playDeath({ playerId, cause, team }: PublicDeath) {
+  /**
+   * 사망자에게 카메라를 당겨 원인별 효과 → 쓰러짐을 보여 주고, 카메라를 되돌린 뒤 진영을 알린다.
+   * 사냥꾼은 쓰러지는 대신 장총을 들고, 진영을 알리지 않고 사냥꾼 페이즈를 기다린다.
+   */
+  private async playDeath({ playerId, cause, team, isHunter }: PublicDeath) {
     const seat = this.seats.get(playerId);
     const player = readVillageState(this.registry).players.find(
       ({ id }) => id === playerId,
@@ -430,12 +444,22 @@ export class VillageScene extends Phaser.Scene {
       const bounds = seat.characterBounds;
       await this.step(this.focusOn(bounds));
       await this.step(playDeathEffect(this.effectLayer, cause, bounds));
-      await this.step(seat.collapse());
+      if (isHunter) {
+        // 확대된 채로 총을 드는 모습을 보여 준 뒤 카메라를 되돌린다.
+        const hunterSeat = this.standHunter(playerId);
+        if (hunterSeat) await this.step(hunterSeat.arm());
+      } else {
+        await this.step(seat.collapse());
+      }
       await this.step(this.wait(DEATH_SCENE.holdMs));
       // 알림창은 월드 가운데에 그려지므로 카메라를 되돌린 뒤에 띄운다.
       await this.step(this.resetCamera());
     }
 
+    if (isHunter) {
+      this.standHunter(playerId);
+      return;
+    }
     this.unrevealedDeathIds.delete(playerId);
     this.buildSeats();
 
@@ -443,6 +467,14 @@ export class VillageScene extends Phaser.Scene {
     if (player && team) {
       await this.step(this.announce(teamRevealContent(player, team)));
     }
+  }
+
+  /** 피격된 사냥꾼을 장총을 든 채 서 있는 모습으로 다시 그리고, 새 좌석을 돌려준다. */
+  private standHunter(playerId: PlayerId) {
+    this.unrevealedDeathIds.delete(playerId);
+    this.standingHunterId = playerId;
+    this.buildSeats();
+    return this.seats.get(playerId);
   }
 
   /** 대상 영역 가운데로 카메라를 당겨 확대한다. */
@@ -484,14 +516,17 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /**
-   * 사격 페이즈(사냥꾼·독재자)의 사격자, 또는 사격 결과 연출 중 아직 총을 든 사격자와 그가 드는 무기.
-   * 그 밖에는 null.
+   * 사격 페이즈(사냥꾼·독재자)의 사격자, 사격 결과 연출 중 아직 총을 든 사격자,
+   * 또는 밤·투표 결과에서 피격 뒤 총을 든 사냥꾼과 그가 드는 무기. 그 밖에는 null.
    */
   private activeShooter(): Shooter | null {
     const { phase, shooterId, lastShotResult } = readVillageState(
       this.registry,
     );
     if (!phase) return null;
+    if (this.standingHunterId) {
+      return { id: this.standingHunterId, weapon: 'hunterGun' };
+    }
 
     // 사격 페이즈에서 결과 페이즈로 넘어가는 순간에도 총을 든 모습이 끊기지 않도록
     // 결과 페이즈의 사격자는 연출 시작을 기다리지 않고 상태에서 바로 정한다.
@@ -549,9 +584,8 @@ export class VillageScene extends Phaser.Scene {
 
   /** 낮 투표가 없는 밤과 사격·사격 결과 페이즈에는 득표 수를 숨긴다. */
   private updateSeats() {
-    const { phase, voteTally, selectedTargetId, myVote } = readVillageState(
-      this.registry,
-    );
+    const { phase, voteTally, selectedTargetId, myVote, sedatedIds } =
+      readVillageState(this.registry);
 
     this.seats.forEach((seat, playerId) => {
       seat.render({
@@ -562,6 +596,7 @@ export class VillageScene extends Phaser.Scene {
           !(phase && (SHOOTING_WEAPONS[phase] || SHOT_RESULT_WEAPONS[phase])),
         selected: playerId === selectedTargetId,
         voted: playerId === myVote,
+        sedated: sedatedIds.includes(playerId),
       });
     });
 
@@ -571,15 +606,19 @@ export class VillageScene extends Phaser.Scene {
   /**
    * 사격 페이즈에 고른 대상을 사격자가 무기로 겨누고, 대상 위에 조준선을 띄운다.
    * 사격 결과 연출 중에는 실제로 쏜 대상을 겨누고 조준선은 띄우지 않는다.
+   * 사냥꾼 페이즈를 기다리는 사냥꾼은 아무도 겨누지 않는다.
    */
   private updateAim() {
     const { phase, selectedTargetId, lastShotResult } = readVillageState(
       this.registry,
     );
     const inResult = !!(phase && SHOT_RESULT_WEAPONS[phase]);
+    const inShooting = !!(phase && SHOOTING_WEAPONS[phase]);
     const targetId = inResult
       ? (lastShotResult?.targetId ?? null)
-      : selectedTargetId;
+      : inShooting
+        ? selectedTargetId
+        : null;
     const shooterId = this.activeShooter()?.id;
     const shooter = shooterId ? this.seats.get(shooterId) : undefined;
     const target = shooter && targetId ? this.seats.get(targetId) : undefined;
