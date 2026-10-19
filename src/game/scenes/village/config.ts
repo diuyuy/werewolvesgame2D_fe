@@ -235,8 +235,8 @@ export const SHOT_SCENE = {
   recoilKickback: 6,
   recoilMs: 90,
   recoilReturnMs: 280,
-  /** 총이 사라지는 시간. */
-  disarmMs: 200,
+  /** 총이 나타나거나 사라지는 시간. */
+  weaponFadeMs: 200,
   /** 쓰러진 뒤 다음 동작까지 머무는 시간. */
   holdMs: 400,
 };

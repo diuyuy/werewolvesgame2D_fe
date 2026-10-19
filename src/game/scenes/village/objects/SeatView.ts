@@ -2,9 +2,8 @@ import { RENDER_SCALE } from '@/game/bridge';
 import { cssColor, cssVar } from '@/game/theme';
 import type { PlayerId, PublicPlayer } from '@/types/types';
 import Phaser from 'phaser';
-import { TEXTURES, WEAPON_TEXTURES } from '../assets';
+import { TEXTURES } from '../assets';
 import {
-  AIM,
   CHARACTER_BOUNDS,
   CHARACTER_SCALE,
   DEATH_SCENE,
@@ -14,12 +13,10 @@ import {
   SEAT_CLOAKS,
   SEDATED_BADGE,
   SELECTION_RING,
-  SHOT_SCENE,
   STUMP_BOUNDS,
   STUMP_HIT_AREA,
   STUMP_SCALE,
   STUMP_TOP_OFFSET,
-  WEAPONS,
   type Weapon,
 } from '../config';
 import {
@@ -29,7 +26,9 @@ import {
   unionRect,
   type Rect,
 } from '../layout';
+import { playTweenChain } from '../tween';
 import { EngineerDevice } from './EngineerDevice';
+import { HeldWeapon } from './HeldWeapon';
 import { NamePlate } from './NamePlate';
 
 /** 좌석이 상태에 따라 보여 줄 값. */
@@ -66,9 +65,8 @@ export class SeatView {
   private body: Phaser.GameObjects.Image;
   private detail: Phaser.GameObjects.Image;
   private cloakColor: number;
-  /** 사격 페이즈에 든 무기. 원점은 손이며 손을 축으로 돌려 겨눈다. */
-  private gun: Phaser.GameObjects.Container | null = null;
-  private weapon: Weapon | null = null;
+  /** 사격 페이즈에 든 무기. */
+  private weapon: HeldWeapon | null = null;
   private facingLeft: boolean;
   private dead: boolean;
   private bobPhase: number;
@@ -169,7 +167,7 @@ export class SeatView {
 
     // 그루터기(+이름표)가 캐릭터와 겹치지 않는 가장 가까운 거리만큼 바깥쪽으로 배치
     const distance = separationDistance(
-      facingLeft ? mirrorRect(CHARACTER_BOUNDS) : CHARACTER_BOUNDS,
+      localCharacterBounds(facingLeft),
       unionRect(STUMP_BOUNDS, this.namePlate.bounds),
       cos,
       sin,
@@ -226,6 +224,7 @@ export class SeatView {
   detachDevice(): EngineerDevice | null {
     const { device } = this;
     if (!device) return null;
+    device.off(Phaser.GameObjects.Events.DESTROY, this.releaseDevice);
     device.parentContainer?.remove(device);
     this.device = null;
     return device;
@@ -239,17 +238,17 @@ export class SeatView {
       this.stump.addAt(device, this.stump.getIndex(this.stumpImage) + 1);
     }
     this.device = device;
-    // 사라지는 연출이 끝나 제거되면 놓아 준다.
-    device.once(Phaser.GameObjects.Events.DESTROY, () => {
-      if (this.device === device) this.device = null;
-    });
+    device.once(Phaser.GameObjects.Events.DESTROY, this.releaseDevice);
   }
+
+  /** 사라지는 연출이 끝나 제거된 장비를 놓아 준다. 떼어 낼 때 리스너도 함께 뗀다. */
+  private releaseDevice = () => {
+    this.device = null;
+  };
 
   /** 캐릭터가 차지하는 월드 영역. 카메라 초점과 사망 효과 위치로 쓴다. */
   get characterBounds(): Rect {
-    const bounds = this.facingLeft
-      ? mirrorRect(CHARACTER_BOUNDS)
-      : CHARACTER_BOUNDS;
+    const bounds = localCharacterBounds(this.facingLeft);
     const { x, y } = this.character;
     return {
       left: x + bounds.left,
@@ -261,23 +260,26 @@ export class SeatView {
 
   /** 든 무기가 바라보는 방향과 회전. 무기를 들지 않았으면 null. */
   get aim(): { facingLeft: boolean; rotation: number } | null {
-    if (!this.gun) return null;
-    return { facingLeft: this.gun.scaleX < 0, rotation: this.gun.rotation };
+    if (!this.weapon) return null;
+    return {
+      facingLeft: this.weapon.facingLeft,
+      rotation: this.weapon.rotation,
+    };
   }
 
   /** 다시 만든 좌석이 앞 좌석이 겨누던 방향에서 이어 가도록 무기 방향과 회전을 그대로 옮긴다. */
   setAim({ facingLeft, rotation }: { facingLeft: boolean; rotation: number }) {
-    if (!this.gun) return;
+    if (!this.weapon) return;
     this.face(facingLeft);
-    this.gun.rotation = rotation;
+    this.weapon.rotation = rotation;
   }
 
   /** 든 무기의 손 위치(월드 좌표). 무기를 들지 않았으면 null. */
   get handPoint(): { x: number; y: number } | null {
-    if (!this.gun) return null;
+    if (!this.weapon) return null;
     return {
-      x: this.character.x + this.sprite.x + this.gun.x,
-      y: this.character.y + this.sprite.y + this.gun.y,
+      x: this.character.x + this.sprite.x + this.weapon.x,
+      y: this.character.y + this.sprite.y + this.weapon.y,
     };
   }
 
@@ -289,29 +291,26 @@ export class SeatView {
     scene.tweens.killTweensOf(this.sprite);
     this.sprite.setY(0);
 
-    return new Promise((resolve) => {
-      scene.tweens.chain({
-        targets: this.sprite,
-        tweens: [
-          {
-            angle: DEATH_SCENE.tipAngle * direction,
-            scaleY: 0.92,
-            duration: DEATH_SCENE.tipMs,
-            ease: 'Quad.easeIn',
-            onComplete: () => {
-              this.setDead(true);
-              this.sprite.setAngle(0).setScale(1.12, 0.84);
-            },
+    return playTweenChain(scene, {
+      targets: this.sprite,
+      tweens: [
+        {
+          angle: DEATH_SCENE.tipAngle * direction,
+          scaleY: 0.92,
+          duration: DEATH_SCENE.tipMs,
+          ease: 'Quad.easeIn',
+          onComplete: () => {
+            this.setDead(true);
+            this.sprite.setAngle(0).setScale(1.12, 0.84);
           },
-          {
-            scaleX: 1,
-            scaleY: 1,
-            duration: DEATH_SCENE.settleMs,
-            ease: 'Back.easeOut',
-          },
-        ],
-        onComplete: () => resolve(),
-      });
+        },
+        {
+          scaleX: 1,
+          scaleY: 1,
+          duration: DEATH_SCENE.settleMs,
+          ease: 'Back.easeOut',
+        },
+      ],
     });
   }
 
@@ -337,32 +336,18 @@ export class SeatView {
 
   /** 무기를 들거나(null이면) 내려놓는다. 손은 망토색으로 칠하고 캐릭터 그림 앞에 그린다. */
   setArmed(weapon: Weapon | null) {
-    if (weapon === this.weapon) return;
+    if (weapon === (this.weapon?.kind ?? null)) return;
 
-    if (this.gun) {
-      this.character.scene.tweens.killTweensOf(this.gun);
-      this.gun.destroy();
-      this.gun = null;
+    this.weapon?.destroy();
+    this.weapon = null;
+    if (weapon) {
+      this.weapon = new HeldWeapon(
+        this.character.scene,
+        weapon,
+        this.cloakColor,
+      );
+      this.sprite.add(this.weapon);
     }
-    this.weapon = weapon;
-    if (!weapon) {
-      this.face(this.facingLeft);
-      return;
-    }
-
-    const { scene } = this.character;
-    const { origin, scale } = WEAPONS[weapon];
-    const textures = WEAPON_TEXTURES[weapon];
-    const [hand, gun] = [textures.hand, textures.detail].map((key) =>
-      new Phaser.GameObjects.Image(scene, 0, 0, key)
-        .setOrigin(origin.x, origin.y)
-        .setScale(scale),
-    );
-    hand.setTint(this.cloakColor);
-
-    // 왼쪽을 볼 때는 이미지 대신 컨테이너를 뒤집어, 회전 축(손)이 그대로 따라가게 한다.
-    this.gun = new Phaser.GameObjects.Container(scene, 0, 0, [hand, gun]);
-    this.sprite.add(this.gun);
     this.face(this.facingLeft);
   }
 
@@ -371,122 +356,38 @@ export class SeatView {
    * null이면 원래 방향으로 총을 수평으로 든다.
    */
   aimAt(target: { x: number; y: number } | null) {
-    const { gun } = this;
-    if (!gun) return;
+    if (!this.weapon) return;
 
-    const facingLeft = target ? target.x < this.character.x : this.facingLeft;
-    this.face(facingLeft);
-
-    let rotation = 0;
-    if (target) {
-      const direction = facingLeft ? -1 : 1;
-      // 바라보는 방향 기준의 앞쪽 거리와 아래쪽 거리로 각도를 구한다.
-      const forward = (target.x - (this.character.x + gun.x)) * direction;
-      const down = target.y - (this.character.y + gun.y);
-      const angle = Phaser.Math.Clamp(
-        Math.atan2(down, Math.max(forward, 1)),
-        -AIM.maxAngle,
-        AIM.maxAngle,
-      );
-      // 뒤집힌 컨테이너는 회전 방향도 거울처럼 바뀐다.
-      rotation = angle * direction;
-    }
-
-    const { scene } = this.character;
-    scene.tweens.killTweensOf(gun);
-    scene.tweens.add({
-      targets: gun,
-      rotation,
-      duration: AIM.turnMs,
-      ease: 'Sine.easeOut',
-    });
+    this.face(target ? target.x < this.character.x : this.facingLeft);
+    // 몸을 돌리면 손 위치도 바뀌므로 돌린 뒤에 손 위치를 구한다.
+    const hand = this.handPoint;
+    this.weapon.turnTo(
+      target && hand ? { x: target.x - hand.x, y: target.y - hand.y } : null,
+    );
   }
 
   /** 반동으로 총구가 살짝 들리며 뒤로 밀렸다가 겨누던 자세로 돌아온다. 끝나면 resolve된다. */
   fire(): Promise<void> {
-    const { gun } = this;
-    if (!gun) return Promise.resolve();
-
-    const { scene } = this.character;
-    // 뒤집힌 컨테이너는 회전 방향도 거울처럼 바뀐다.
-    const direction = Math.sign(gun.scaleX);
-    const { rotation, x } = gun;
-
-    scene.tweens.killTweensOf(gun);
-    return new Promise((resolve) => {
-      scene.tweens.chain({
-        targets: gun,
-        tweens: [
-          {
-            rotation: rotation - SHOT_SCENE.recoilAngle * direction,
-            x: x - SHOT_SCENE.recoilKickback * direction,
-            duration: SHOT_SCENE.recoilMs,
-            ease: 'Quad.easeOut',
-          },
-          {
-            rotation,
-            x,
-            duration: SHOT_SCENE.recoilReturnMs,
-            ease: 'Sine.easeInOut',
-          },
-        ],
-        onComplete: () => resolve(),
-      });
-    });
+    return this.weapon?.fire() ?? Promise.resolve();
   }
 
   /** 든 무기가 투명한 상태에서 서서히 나타난다. 끝나면 resolve된다. */
   arm(): Promise<void> {
-    const { gun } = this;
-    if (!gun) return Promise.resolve();
-
-    const { scene } = this.character;
-    scene.tweens.killTweensOf(gun);
-    gun.setAlpha(0);
-    return new Promise((resolve) => {
-      scene.tweens.add({
-        targets: gun,
-        alpha: 1,
-        duration: SHOT_SCENE.disarmMs,
-        onComplete: () => resolve(),
-      });
-    });
+    return this.weapon?.fadeIn() ?? Promise.resolve();
   }
 
   /** 든 무기가 서서히 사라진 뒤 내려놓는다. 끝나면 resolve된다. */
-  disarm(): Promise<void> {
-    const { gun } = this;
-    if (!gun) return Promise.resolve();
-
-    const { scene } = this.character;
-    scene.tweens.killTweensOf(gun);
-    return new Promise((resolve) => {
-      scene.tweens.add({
-        targets: gun,
-        alpha: 0,
-        duration: SHOT_SCENE.disarmMs,
-        onComplete: () => {
-          this.setArmed(null);
-          resolve();
-        },
-      });
-    });
+  async disarm(): Promise<void> {
+    if (!this.weapon) return;
+    await this.weapon.fadeOut();
+    this.setArmed(null);
   }
 
   /** 캐릭터 그림과 총이 바라보는 방향을 바꾼다. 좌석 배치(그루터기 위치)는 그대로 둔다. */
   private face(left: boolean) {
     this.body.setFlipX(left);
     this.detail.setFlipX(left);
-    if (!this.gun) return;
-
-    const direction = left ? -1 : 1;
-    // 방향이 바뀌면 거울에 비친 각도에서 이어서 돌도록 회전도 뒤집는다.
-    if (Math.sign(this.gun.scaleX) !== direction) {
-      this.gun.rotation = -this.gun.rotation;
-    }
-    this.gun
-      .setPosition(AIM.handOffset.x * direction, AIM.handOffset.y)
-      .setScale(direction, 1);
+    this.weapon?.face(left);
   }
 
   /** 서 있는 그림과 쓰러진 그림을 바꾼다. */
@@ -499,6 +400,11 @@ export class SeatView {
       dead ? TEXTURES.villagerDeadDetail : TEXTURES.villagerIdleDetail,
     );
   }
+}
+
+/** 캐릭터 발 기준의 캐릭터 영역. 왼쪽을 보면 좌우를 뒤집는다. */
+function localCharacterBounds(facingLeft: boolean): Rect {
+  return facingLeft ? mirrorRect(CHARACTER_BOUNDS) : CHARACTER_BOUNDS;
 }
 
 /**
