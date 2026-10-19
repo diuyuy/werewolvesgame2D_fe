@@ -9,10 +9,12 @@ import {
   MOCK_TEAM_COUNTS,
   MOCK_VOTE_TALLY,
   mockAbilityView,
+  mockGameOver,
   mockInvestigation,
   mockMayorId,
   mockShotResult,
   mockVoteResult,
+  MOCK_ROOM_STATE,
 } from '@/game/mock';
 import type {
   EngineerDetection,
@@ -20,10 +22,12 @@ import type {
   NightAction,
   Phase,
   PlayerId,
+  PublicGameOver,
   PublicVoteResult,
   RoleId,
   Timestamp,
   VoteChoice,
+  Winner,
 } from '@/types/types';
 import { useMemo, useReducer } from 'react';
 import {
@@ -55,6 +59,7 @@ interface MockGameState {
   nightInput: NightInput;
   // TODO: 서버 연동 후 조사 결과는 me.investigations를 따른다. 지금은 조사를 제출하면 mock 결과를 바로 쌓는다.
   investigations: InvestigationResult[];
+  gameOver: PublicGameOver | null;
 }
 
 /** 페이즈를 바꾸는 액션은 리듀서가 순수하도록 현재 시각(now)을 함께 넘긴다. */
@@ -63,7 +68,8 @@ type MockGameAction =
   | { type: 'submitNightAction'; action: NightAction }
   | { type: 'nextPhase'; targetId: PlayerId | null; now: Timestamp }
   | { type: 'changeDevAbility'; value: DevAbilityState }
-  | { type: 'changeDevRole'; role: RoleId | null; now: Timestamp };
+  | { type: 'changeDevRole'; role: RoleId | null; now: Timestamp }
+  | { type: 'devEndGame'; team: Winner['team']; now: Timestamp };
 
 // TODO: 서버 연동 후 phaseEndsAt을 serverNow와의 차이만큼 보정해 넣는다. 지금은 페이즈가 바뀔 때 mock 시간으로 시작한다.
 /** 같은 페이즈로 바꾸면 타이머를 다시 시작하지 않는다. */
@@ -95,6 +101,7 @@ function initialState(now: Timestamp): MockGameState {
     devAbility: { role: 'DOCTOR', sedated: false, availableTonight: true },
     nightInput: NO_NIGHT_INPUT,
     investigations: NO_INVESTIGATIONS,
+    gameOver: null,
   };
 }
 
@@ -167,6 +174,14 @@ function reducer(state: MockGameState, action: MockGameAction): MockGameState {
         'NIGHT_ABILITY',
         action.now,
       );
+
+    // TODO: 서버 연동 후 게임 결과는 'game:over'(game.gameOver)를 따른다. 지금은 개발용 패널에서 고른 진영이 이긴다.
+    case 'devEndGame':
+      return enterPhase(
+        { ...state, gameOver: mockGameOver(action.team) },
+        'GAME_OVER',
+        action.now,
+      );
   }
 }
 
@@ -174,6 +189,8 @@ function reducer(state: MockGameState, action: MockGameAction): MockGameState {
  * 서버 연동 전까지 쓰는 화면 확인용 게임 상태.
  * 서버 연동 후에는 같은 모양을 돌려주는 훅(소켓 상태 + 이벤트 전송)으로 바꾼다.
  */
+export type GameController = ReturnType<typeof useMockGame>;
+
 export function useMockGame() {
   const [state, dispatch] = useReducer(reducer, null, () =>
     initialState(Date.now()),
@@ -207,6 +224,8 @@ export function useMockGame() {
         dispatch({ type: 'changeDevAbility', value }),
       changeDevRole: (role: RoleId | null) =>
         dispatch({ type: 'changeDevRole', role, now: Date.now() }),
+      devEndGame: (team: Winner['team']) =>
+        dispatch({ type: 'devEndGame', team, now: Date.now() }),
     }),
     [],
   );
@@ -237,6 +256,9 @@ export function useMockGame() {
     engineerDetections:
       phase === 'DAY' ? MOCK_ENGINEER_DETECTIONS : NO_DETECTIONS,
     investigations: state.investigations,
+    gameOver: phase === 'GAME_OVER' ? state.gameOver : null,
+    // TODO: 서버 연동 후 내 id는 me.playerId를 따른다. 지금은 로비와 같이 방장 시점으로 본다.
+    myId: MOCK_ROOM_STATE.hostId,
     gameRoles: MOCK_GAME_ROLES,
     teamCounts: MOCK_TEAM_COUNTS,
     actions,

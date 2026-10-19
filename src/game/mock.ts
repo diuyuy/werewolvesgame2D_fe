@@ -6,6 +6,7 @@ import type {
   PlayerId,
   PrivateAbilityView,
   PublicDeath,
+  PublicGameOver,
   PublicNightResult,
   PublicPlayer,
   PublicShotResult,
@@ -14,6 +15,7 @@ import type {
   Team,
   VoteChoice,
   VoteTally,
+  Winner,
 } from '@/types/types';
 import type { RoomState } from '@/types/socket';
 import { ROLE_GROUPS } from '@/lib/roles';
@@ -318,6 +320,37 @@ export function mockShotResult(
     });
   }
   return { shooterId, targetId, deaths };
+}
+
+/** 게임 결과 확인용 감염자: 원래 시민이었지만 검은 늑대에게 감염되어 늑대인간으로 끝난다. */
+const MOCK_INFECTED_ID: PlayerId = 'player-10';
+
+/**
+ * 게임 결과 확인용: 고른 진영이 이긴 결과. 진영·직업은 조사 결과 mock(MOCK_TEAMS·MOCK_ROLES)과 맞춘다.
+ * 독립 진영 승리는 마법사(player-12)가 이긴 것으로 본다.
+ */
+export function mockGameOver(team: Winner['team']): PublicGameOver {
+  const reveals = MOCK_PLAYERS.map(({ id }) => {
+    const infected = id === MOCK_INFECTED_ID;
+    return {
+      playerId: id,
+      team: infected ? 'WEREWOLF' : mockTeam(id),
+      originalTeam: mockTeam(id),
+      role: MOCK_ROLES[id] ?? null,
+      originalRole: MOCK_ROLES[id] ?? null,
+    } satisfies PublicGameOver['reveals'][number];
+  });
+
+  const winner: Winner =
+    team === 'INDEPENDENT' ? { team, playerId: 'player-12' } : { team };
+  const winnerIds =
+    winner.team === 'INDEPENDENT'
+      ? [winner.playerId]
+      : reveals
+          .filter((reveal) => reveal.team === winner.team)
+          .map(({ playerId }) => playerId);
+
+  return { winner, winnerIds, reveals };
 }
 
 /** 지난밤 사망자를 반영한 플레이어 목록. */

@@ -16,6 +16,7 @@ type MockRoomAction =
   | { type: 'updateSettings'; settings: GameSettings }
   | { type: 'kick'; targetId: PlayerId }
   | { type: 'start' }
+  | { type: 'returnToLobby' }
   | { type: 'devViewAsHost'; asHost: boolean }
   | { type: 'devSetOthersReady'; ready: boolean }
   | { type: 'devJoin' }
@@ -62,6 +63,18 @@ function reducer(state: MockRoomState, action: MockRoomAction): MockRoomState {
     // TODO: 서버 연동 후 'game:start'를 보내고, 화면 전환은 room:state의 status를 따른다.
     case 'start':
       return { ...state, room: { ...room, status: 'IN_GAME' } };
+
+    // TODO: 서버 연동 후 'room:returnToLobby'를 보내고, 화면 전환은 room:state의 status를 따른다.
+    // 다음 게임은 다시 준비해야 하므로 준비 상태를 지운다.
+    case 'returnToLobby':
+      return {
+        ...state,
+        room: {
+          ...room,
+          status: 'LOBBY',
+          players: room.players.map((player) => ({ ...player, ready: false })),
+        },
+      };
 
     // 개발용 패널: 방장 ↔ 참가자 시점 전환, 준비 상태·입장·퇴장 흉내.
     case 'devViewAsHost': {
@@ -139,6 +152,7 @@ export function useMockRoom() {
         dispatch({ type: 'updateSettings', settings }),
       kick: (targetId: PlayerId) => dispatch({ type: 'kick', targetId }),
       start: () => dispatch({ type: 'start' }),
+      returnToLobby: () => dispatch({ type: 'returnToLobby' }),
       // TODO: 서버 연동 후 'room:leave'를 보내고 ack를 받으면 이동한다.
       leave: () => navigate('/'),
     }),

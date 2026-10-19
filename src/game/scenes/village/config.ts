@@ -245,6 +245,18 @@ export const PHASE_CLOCK = {
   urgentAt: 10,
 };
 /**
+ * 방장에게만 타이머 왼쪽에 보이는 "로비로" 버튼. 판 모양·글자 크기는 타이머(PHASE_CLOCK)를 따른다.
+ * gap은 타이머 자리와의 간격이며, 타이머가 숨어 있어도 같은 자리를 지킨다.
+ */
+export const LOBBY_BUTTON = {
+  gap: 12,
+  label: '로비로',
+  /** 되돌아가기 화살표 아이콘 한 변(월드 px). */
+  iconSize: 24,
+  /** 누르는 동안의 크기 배율. */
+  pressedScale: 0.94,
+};
+/**
  * 중앙 알림창. 크기는 월드 px이며 높이는 내용에 맞춰 늘어난다.
  * 기본적으로 autoCloseMs 뒤에 닫히고, 그 전에 화면을 누르면 바로 닫힌다.
  */

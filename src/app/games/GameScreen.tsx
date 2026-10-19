@@ -1,5 +1,6 @@
+import { GAME_EVENTS } from '@/game/bridge';
 import type { NightAction, PlayerId, RoleId, VoteChoice } from '@/types/types';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { highlightedVote } from './derive';
 import { abilityOptions, abilityTargetIds } from './nightAbility';
 import { NightAbilityControls } from './controls/NightAbilityControls';
@@ -8,14 +9,26 @@ import {
   type DevAbilityState,
 } from './NightAbilityDevPanel';
 import { PhaseButton } from './controls/PhaseButton';
+import { ReturnToLobbyDialog } from './controls/ReturnToLobbyDialog';
 import { ShootControl } from './controls/ShootControl';
-import { useMockGame } from './hooks/useMockGame';
+import type { GameController } from './hooks/useMockGame';
 import { usePhaserGame } from './hooks/usePhaserGame';
 import { useStumpSelection } from './hooks/useStumpSelection';
 import { useVillageRegistry } from './hooks/useVillageRegistry';
 import { VoteControls } from './controls/VoteControls';
 
-export default function GameScreen() {
+interface GameScreenProps {
+  game: GameController;
+  /** 방장이면 타이머 옆에 "로비로" 버튼을 보여 준다. */
+  isHost: boolean;
+  onReturnToLobby: () => void;
+}
+
+export default function GameScreen({
+  game: mockGame,
+  isHost,
+  onReturnToLobby,
+}: GameScreenProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const game = usePhaserGame(containerRef);
   const {
@@ -30,7 +43,7 @@ export default function GameScreen() {
     shooterId,
     actions,
     ...scene
-  } = useMockGame();
+  } = mockGame;
   // 능력 사용 페이즈에는 내 능력의 대상만 고를 수 있고, 쓸 수 없거나 이미 제출했으면 아무도 고를 수 없다.
   const targetIds = useMemo(() => {
     if (phase !== 'NIGHT_ABILITY') return null;
@@ -57,7 +70,26 @@ export default function GameScreen() {
     selectedTargetId,
     myVote: highlightedVote(phase, { myVote, myWolfVote, nightInput }),
     targetIds,
+    isHost,
   });
+
+  // 씬의 "로비로" 버튼을 누르면 바로 돌아가지 않고 확인 창을 띄운다.
+  const [confirmingReturn, setConfirmingReturn] = useState(false);
+  // 방장이 아니게 되면 열려 있던 확인 창도 닫는다.
+  if (confirmingReturn && !isHost) setConfirmingReturn(false);
+
+  // 씬의 "로비로" 버튼은 방장에게만 보이지만, 방장이 바뀌었을 때를 대비해 여기서도 확인한다.
+  useEffect(() => {
+    if (!game || !isHost) return;
+
+    const openConfirm = () => setConfirmingReturn(true);
+
+    game.events.on(GAME_EVENTS.returnToLobbyClick, openConfirm);
+
+    return () => {
+      game.events.off(GAME_EVENTS.returnToLobbyClick, openConfirm);
+    };
+  }, [game, isHost]);
 
   const isNight = phase === 'WOLF_VOTE' || phase === 'NIGHT_ABILITY';
   // 시장 선거도 낮 투표와 같은 화면으로 투표한다. 단, 시장 선거는 건너뛸 수 없다.
@@ -147,6 +179,17 @@ export default function GameScreen() {
           value={devAbility}
           onRoleChange={changeDevRole}
           onChange={changeDevAbility}
+          onEndGame={actions.devEndGame}
+        />
+      )}
+
+      {confirmingReturn && (
+        <ReturnToLobbyDialog
+          onCancel={() => setConfirmingReturn(false)}
+          onConfirm={() => {
+            setConfirmingReturn(false);
+            onReturnToLobby();
+          }}
         />
       )}
     </main>

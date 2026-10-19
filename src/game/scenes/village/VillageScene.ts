@@ -10,6 +10,7 @@ import Phaser from 'phaser';
 import { preloadVillageAssets, TEXTURES } from './assets';
 import {
   DEATH_SCENE,
+  LOBBY_BUTTON,
   PHASE_CLOCK,
   ROLE_LIST,
   SHOOTING_WEAPONS,
@@ -26,6 +27,7 @@ import { center, type Rect } from './layout';
 import { AimReticle } from './objects/AimReticle';
 import { playDeathEffect } from './objects/DeathEffect';
 import { playHealEffect } from './objects/HealEffect';
+import { LobbyButton } from './objects/LobbyButton';
 import { NightOverlay } from './objects/NightOverlay';
 import { PhaseClock } from './objects/PhaseClock';
 import { RoleList } from './objects/RoleList';
@@ -48,6 +50,7 @@ export class VillageScene extends Phaser.Scene {
   private announcement!: AnnouncementDialog;
   private aimReticle!: AimReticle;
   private phaseClock!: PhaseClock;
+  private lobbyButton!: LobbyButton;
   private roleList!: RoleList;
   private seats = new Map<PlayerId, SeatView>();
   /** 지금 좌석에 무기를 든 모습으로 그려진 사격자. */
@@ -105,6 +108,7 @@ export class VillageScene extends Phaser.Scene {
     this.updateDevices(false);
     this.applyTimeOfDay(false);
     this.phaseClock.setEndsAt(readVillageState(this.registry).phaseEndsAt);
+    this.lobbyButton.setVisible(readVillageState(this.registry).isHost);
 
     // 처음 set되는 키는 setdata, 이후 값 변경은 changedata로 들어온다.
     this.registry.events.on('setdata', this.handleRegistryChange, this);
@@ -126,9 +130,16 @@ export class VillageScene extends Phaser.Scene {
   private createHud() {
     const worldObjects = [...this.children.list];
     this.phaseClock = new PhaseClock(this);
+    this.lobbyButton = new LobbyButton(this, () => {
+      this.game.events.emit(GAME_EVENTS.returnToLobbyClick);
+    });
     this.roleList = new RoleList(this, readVillageState(this.registry));
 
-    this.cameras.main.ignore([this.phaseClock, this.roleList]);
+    this.cameras.main.ignore([
+      this.phaseClock,
+      this.lobbyButton,
+      this.roleList,
+    ]);
     this.cameras
       .add(0, 0, this.scale.width, this.scale.height)
       .setZoom(RENDER_SCALE)
@@ -142,6 +153,7 @@ export class VillageScene extends Phaser.Scene {
    * 화면 비율이 월드와 달라 가장자리가 잘려도(ENVELOP) 타이머가 보이도록,
    * 실제로 보이는 영역의 오른쪽 위 끝 기준으로 놓는다.
    * 가운데 위는 맨 위 좌석의 이름표와 겹치므로 오른쪽 모서리에 둔다.
+   * 방장의 "로비로" 버튼은 타이머 왼쪽에 둔다. 타이머가 숨어도 자리가 흔들리지 않도록 타이머 자리를 비워 둔다.
    * 직업 목록도 같은 이유로 보이는 영역의 왼쪽 끝, 세로 가운데에 놓는다.
    */
   private layoutHud() {
@@ -161,9 +173,15 @@ export class VillageScene extends Phaser.Scene {
         ? WORLD_WIDTH - (croppedWidth / 2 / displaySize.width) * WORLD_WIDTH
         : WORLD_WIDTH;
 
+    const clockLeft =
+      visibleRight - PHASE_CLOCK.right - this.phaseClock.plateWidth;
     this.phaseClock.setPosition(
-      visibleRight - PHASE_CLOCK.right - this.phaseClock.plateWidth / 2,
+      clockLeft + this.phaseClock.plateWidth / 2,
       visibleTop + PHASE_CLOCK.top + this.phaseClock.plateHeight / 2,
+    );
+    this.lobbyButton.setPosition(
+      clockLeft - LOBBY_BUTTON.gap - this.lobbyButton.plateWidth / 2,
+      visibleTop + PHASE_CLOCK.top + this.lobbyButton.plateHeight / 2,
     );
     this.roleList.setPosition(
       visibleLeft + ROLE_LIST.left + ROLE_LIST.size / 2,
@@ -242,6 +260,8 @@ export class VillageScene extends Phaser.Scene {
       this.rebuildRoleList();
     } else if (key === REGISTRY_KEYS.phaseEndsAt) {
       this.phaseClock.setEndsAt(readVillageState(this.registry).phaseEndsAt);
+    } else if (key === REGISTRY_KEYS.isHost) {
+      this.lobbyButton.setVisible(readVillageState(this.registry).isHost);
     } else {
       this.updateSeats();
     }

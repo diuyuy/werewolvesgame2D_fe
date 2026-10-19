@@ -107,7 +107,11 @@ export class PhaseClock extends Phaser.GameObjects.Container {
 }
 
 /** 이름표와 같은 양피지 판. 아래로 잉크 그림자를 깐다. */
-function createPlate(scene: Phaser.Scene, width: number, height: number) {
+export function createPlate(
+  scene: Phaser.Scene,
+  width: number,
+  height: number,
+) {
   const { radius, shadow, outline } = PHASE_CLOCK;
   const plate = new Phaser.GameObjects.Graphics(scene);
 

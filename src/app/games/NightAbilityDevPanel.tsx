@@ -1,7 +1,7 @@
 import { Switch } from '@/components/Switch';
 import { cn } from '@/lib/cn';
 import { ROLE_GROUPS, ROLE_LABELS } from '@/lib/roles';
-import type { RoleId } from '@/types/types';
+import type { RoleId, Winner } from '@/types/types';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 
@@ -18,13 +18,23 @@ interface NightAbilityDevPanelProps {
   /** 직업을 고르면 밤 능력 페이즈로 이동한다. */
   onRoleChange: (role: RoleId | null) => void;
   onChange: (value: DevAbilityState) => void;
+  /** 고른 진영이 이긴 게임 결과 화면으로 이동한다. */
+  onEndGame: (team: Winner['team']) => void;
 }
+
+const END_GAME_OPTIONS: Array<{ team: Winner['team']; label: string }> = [
+  { team: 'CITIZEN', label: '시민 승리' },
+  { team: 'WEREWOLF', label: '늑대 승리' },
+  { team: 'INDEPENDENT', label: '독립 승리' },
+  { team: 'DRAW', label: '무승부' },
+];
 
 /** 직업별 밤 능력 화면을 바꿔 보는 개발용 패널. 화면 우측에 접어 둘 수 있다. */
 export function NightAbilityDevPanel({
   value,
   onRoleChange,
   onChange,
+  onEndGame,
 }: NightAbilityDevPanelProps) {
   const [open, setOpen] = useState(true);
 
@@ -89,6 +99,24 @@ export function NightAbilityDevPanel({
               onChange({ ...value, availableTonight })
             }
           />
+        </div>
+
+        <div className="mt-4 flex flex-col border-t-2 border-line pt-3">
+          <h3 className="mb-1.5 font-display text-caption text-text-muted">
+            게임 종료
+          </h3>
+          <div className="flex flex-wrap gap-1.5">
+            {END_GAME_OPTIONS.map(({ team, label }) => (
+              <button
+                key={team}
+                type="button"
+                onClick={() => onEndGame(team)}
+                className="cursor-pointer rounded-control border-2 border-line bg-surface-sunken px-2 py-0.5 font-display text-caption text-text shadow-chunky-sm transition-colors hover:bg-surface"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </aside>
