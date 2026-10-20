@@ -583,7 +583,7 @@ export function voteResultSceneMs({ killed }: PublicVoteResult) {
  * HUNTER_RESULT / DICTATOR_RESULT 연출 전체 시간(playShotResult).
  * 겨눔 → 발사와 피격(동시) → 머무름 → 사격자 정리 → 머무름 → 사망자 진영 알림 순서다.
  * 사격자 정리는 역효과면 총이 터지고 쓰러지며, 아니면 총을 내려놓고 사냥꾼만 쓰러진다(독재자는 살아 있다).
- * 진영 알림은 블라인드 모드(team이 null)와 사격자 본인(역효과)에게는 없다.
+ * 진영 알림은 블라인드 모드(team이 null)와 사격자 본인(역효과), 독재자에게 맞은 사냥꾼에게는 없다.
  * reducedMotion이면 사격 연출을 건너뛰므로 이보다 짧다.
  */
 export function shotResultSceneMs(
@@ -595,10 +595,15 @@ export function shotResultSceneMs(
   const collapseMs = DEATH_SCENE.tipMs + DEATH_SCENE.settleMs;
 
   // 발사 반동과 피격자의 효과·쓰러짐은 동시에 진행되므로 가장 긴 쪽만 센다.
+  // 독재자에게 맞은 사냥꾼은 쓰러지는 대신 장총을 든다.
   const fireMs = targetId
     ? Math.max(
         SHOT_SCENE.recoilMs + SHOT_SCENE.recoilReturnMs,
-        ...hits.map(({ cause }) => deathEffectMs(cause) + collapseMs),
+        ...hits.map(
+          ({ cause, isHunter }) =>
+            deathEffectMs(cause) +
+            (isHunter ? SHOT_SCENE.weaponFadeMs : collapseMs),
+        ),
       )
     : 0;
   const shooterMs = backfire
@@ -606,7 +611,8 @@ export function shotResultSceneMs(
     : SHOT_SCENE.weaponFadeMs +
       (SHOT_RESULT_WEAPONS[phase] === 'hunterGun' ? collapseMs : 0);
   const announceMs =
-    hits.filter(({ team }) => team).length * ANNOUNCEMENT_TOTAL_MS;
+    hits.filter(({ team, isHunter }) => team && !isHunter).length *
+    ANNOUNCEMENT_TOTAL_MS;
 
   return (
     SHOT_SCENE.aimHoldMs +

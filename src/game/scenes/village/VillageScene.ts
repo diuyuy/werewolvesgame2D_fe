@@ -64,7 +64,7 @@ export class VillageScene extends Phaser.Scene {
    */
   private unrevealedDeathIds = new Set<PlayerId>();
   /**
-   * 밤·투표 결과에서 피격 연출을 마치고 쓰러지는 대신 총을 든 사냥꾼.
+   * 밤·투표·독재자 사격 결과에서 피격 연출을 마치고 쓰러지는 대신 총을 든 사냥꾼.
    * 사냥꾼 페이즈를 기다리는 동안 서 있는 모습으로 장총을 든다. 페이즈가 바뀌면 초기화한다.
    */
   private standingHunterId: PlayerId | null = null;
@@ -467,15 +467,21 @@ export class VillageScene extends Phaser.Scene {
     await this.runSequence(async () => {
       if (!this.reducedMotion) await this.playShot(shooterId, targetId, deaths);
 
+      // 독재자에게 맞은 사냥꾼은 쓰러지지 않고 총을 든 채 사냥꾼 페이즈를 기다린다.
+      const hunterHit = deaths.find(
+        ({ playerId, isHunter }) => isHunter && playerId !== shooterId,
+      );
+      if (hunterHit) this.standingHunterId = hunterHit.playerId;
       this.shotDisarmed = true;
       revealIds.forEach((id) => this.unrevealedDeathIds.delete(id));
       this.buildSeats();
 
       // 블라인드 모드면 진영을 알 수 없으므로 알리지 않는다.
       // 역효과로 죽은 독재자는 사격으로 이미 정체가 드러났으므로 알리지 않는다.
-      for (const { playerId, team } of deaths) {
+      // 사냥꾼은 밤 사망과 같이 사냥꾼 페이즈를 기다리므로 알리지 않는다.
+      for (const { playerId, team, isHunter } of deaths) {
         const player = players.find(({ id }) => id === playerId);
-        if (player && team && playerId !== shooterId) {
+        if (player && team && !isHunter && playerId !== shooterId) {
           await this.step(this.announce(teamRevealContent(player, team)));
         }
       }
@@ -529,6 +535,7 @@ export class VillageScene extends Phaser.Scene {
    * 카메라를 당기지 않고 제자리에서 사격 반동과 대상의 피격 효과(화면 흔들림 포함)를 함께 보여 준다.
    * 대상이 쓰러지면 사격자가 총을 내려놓고, 이미 죽은 사격자(사냥꾼)면 이어서 쓰러진다.
    * 독재자가 시민을 쐈으면(역효과) 총을 내려놓는 대신 손에서 총이 터지고 쓰러진다.
+   * 독재자에게 맞은 사냥꾼은 쓰러지는 대신 장총을 든다.
    */
   private async playShot(
     shooterId: PlayerId,
@@ -549,13 +556,20 @@ export class VillageScene extends Phaser.Scene {
     if (targetId) {
       await Promise.all([
         shooter?.fire(),
-        ...hits.map(async ({ playerId, cause }) => {
+        ...hits.map(async ({ playerId, cause, isHunter }) => {
           const seat = this.seats.get(playerId);
           if (!seat) return;
           await this.step(
             playDeathEffect(this.effectLayer, cause, seat.characterBounds),
           );
-          await seat.collapse();
+          if (isHunter) {
+            // 사격자 좌석이 바뀌지 않도록 좌석을 다시 만들지 않고 그 자리에서 총을 든다.
+            this.standingHunterId = playerId;
+            seat.setArmed('hunterGun');
+            await seat.arm();
+          } else {
+            await seat.collapse();
+          }
         }),
       ]);
     }
@@ -688,9 +702,6 @@ export class VillageScene extends Phaser.Scene {
       this.registry,
     );
     if (!phase) return null;
-    if (this.standingHunterId) {
-      return { id: this.standingHunterId, weapon: 'hunterGun' };
-    }
 
     // 사격 페이즈에서 결과 페이즈로 넘어가는 순간에도 총을 든 모습이 끊기지 않도록
     // 결과 페이즈의 사격자는 연출 시작을 기다리지 않고 상태에서 바로 정한다.
@@ -700,6 +711,9 @@ export class VillageScene extends Phaser.Scene {
     const resultWeapon = SHOT_RESULT_WEAPONS[phase];
     if (resultWeapon && lastShotResult && !this.shotDisarmed) {
       return { id: lastShotResult.shooterId, weapon: resultWeapon };
+    }
+    if (this.standingHunterId) {
+      return { id: this.standingHunterId, weapon: 'hunterGun' };
     }
     return null;
   }
@@ -726,23 +740,29 @@ export class VillageScene extends Phaser.Scene {
 
     players.forEach((player) => {
       const shooting = player.id === shooter?.id;
-      // 연출 차례가 오지 않은 사망자와 사격 중인 사냥꾼(이미 사망)은 살아 있는 것처럼 그린다.
+      // 독재자 사격 결과 연출 중에는 독재자와 함께 독재자에게 맞은 사냥꾼도 총을 든다.
+      const weapon = shooting
+        ? shooter.weapon
+        : player.id === this.standingHunterId
+          ? 'hunterGun'
+          : null;
+      // 연출 차례가 오지 않은 사망자와 총을 든 사냥꾼(이미 사망)은 살아 있는 것처럼 그린다.
       const shown =
-        this.unrevealedDeathIds.has(player.id) || shooting
+        this.unrevealedDeathIds.has(player.id) || weapon
           ? { ...player, alive: true }
           : player;
       // 고를 수 있는 대상이 정해져 있으면(능력 사용) 그 대상만, 아니면 살아 있는 플레이어를 누를 수 있다.
       // 사격자는 자기 자신을 쏠 수 없다.
       const targetable = targetIds
         ? targetIds.includes(player.id)
-        : shown.alive && !shooting;
+        : shown.alive && !weapon;
       const onStumpClick = !targetable
         ? null
         : (playerId: PlayerId) => {
             this.game.events.emit(GAME_EVENTS.stumpClick, playerId);
           };
       const seat = new SeatView(this, shown, players.length, onStumpClick);
-      seat.setArmed(shooting ? shooter.weapon : null);
+      seat.setArmed(weapon);
       if (shooting && keepAim) seat.setAim(keepAim);
       const device = devices.get(player.id);
       if (device) seat.attachDevice(device);
@@ -830,12 +850,15 @@ export class VillageScene extends Phaser.Scene {
     );
     const inResult = !!(phase && SHOT_RESULT_WEAPONS[phase]);
     const inShooting = !!(phase && SHOOTING_WEAPONS[phase]);
-    const targetId = inResult
-      ? (lastShotResult?.targetId ?? null)
-      : inShooting
-        ? aimTargetId
-        : null;
     const shooterId = this.activeShooter()?.id;
+    const targetId =
+      shooterId === this.standingHunterId
+        ? null
+        : inResult
+          ? (lastShotResult?.targetId ?? null)
+          : inShooting
+            ? aimTargetId
+            : null;
     const shooter = shooterId ? this.seats.get(shooterId) : undefined;
     const target = shooter && targetId ? this.seats.get(targetId) : undefined;
     const point = target ? center(target.characterBounds) : null;

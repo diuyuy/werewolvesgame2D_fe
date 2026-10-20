@@ -76,6 +76,7 @@ export default function GameScreen({
   const { selectedTargetId, clearSelection } = useStumpSelection(
     game,
     targetIds,
+    phase,
   );
   // 사격자 본인은 누르자마자 겨누도록 직접 고른 대상을, 다른 플레이어는 서버가 알린 대상을 겨눈다.
   const aimTargetId = isShooter ? selectedTargetId : shooterAimTargetId;
@@ -146,9 +147,9 @@ export default function GameScreen({
   // 제출한 요청의 응답을 기다리는 동안 제출 버튼을 막아 두 번 보내지 않게 한다.
   const [submitting, setSubmitting] = useState(false);
   // 제출하면 고른 대상을 지운다.
-  const submit = (request: Promise<void>) => {
+  const submit = (request: Promise<void>, clear = true) => {
     setSubmitting(true);
-    clearSelection();
+    if (clear) clearSelection();
     void request.finally(() => setSubmitting(false));
   };
 
@@ -157,9 +158,11 @@ export default function GameScreen({
   const submitNightAction = (action: NightAction) =>
     submit(actions.submitNightAction(action));
 
+  // 사격하면 결과 페이즈로 넘어갈 때까지 쏜 대상을 계속 겨누도록 고른 대상을 지우지 않는다.
+  // 지우면 조준이 풀려 사격자가 원래 방향으로 돌아섰다가 결과 연출에서 다시 대상 쪽으로 돈다.
   const shoot = () => {
     if (!selectedTargetId) return;
-    submit(actions.shoot(selectedTargetId));
+    submit(actions.shoot(selectedTargetId), false);
   };
 
   return (
