@@ -152,7 +152,7 @@ async function playBubbles(layer: Phaser.GameObjects.Container, target: Rect) {
       alpha: { start: 1, end: 0, ease: 'Quad.easeIn' },
       speedX: BUBBLES.speedX,
       speedY: BUBBLES.speedY,
-      tint: [cssColor('--arcane'), cssColor('--cloak-purple')],
+      tint: [cssColor('--poison'), cssColor('--cloak-purple')],
       emitZone: {
         type: 'random',
         source: new Phaser.Geom.Rectangle(

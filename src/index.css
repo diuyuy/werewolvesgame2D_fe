@@ -34,7 +34,9 @@
   --blood: #b92f27; /* 늑대인간 진영, 처형·위험 */
   --blood-deep: #7f1c16;
   --pond: #3b97d3; /* 연못, 정보성 알림 */
-  --arcane: #7d3cb5; /* 독립 진영 (하얀 늑대·마법사) */
+  --arcane: #2f5fc4; /* 독립 진영 (하얀 늑대·마법사) */
+  --arcane-deep: #1d3c86;
+  --poison: #7d3cb5; /* 죽음의 물약 거품 */
   --moonlit: #161b38; /* 밤하늘 */
   --moonlit-raised: #252c58; /* 달빛 받은 패널 */
   --moonlit-sunken: #10142a;
@@ -104,6 +106,7 @@
   --color-blood-deep: var(--blood-deep);
   --color-pond: var(--pond);
   --color-arcane: var(--arcane);
+  --color-arcane-deep: var(--arcane-deep);
   --color-moonlit: var(--moonlit);
   --color-moonlit-raised: var(--moonlit-raised);
   --color-moonlit-sunken: var(--moonlit-sunken);

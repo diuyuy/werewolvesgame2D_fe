@@ -33,7 +33,7 @@ export const ROLE_GROUP_TONES: Record<
   citizen: { row: 'bg-moss', header: 'bg-moss-deep' },
   werewolf: { row: 'bg-blood', header: 'bg-blood-deep' },
   shared: { row: 'bg-ink-soft', header: 'bg-ink' },
-  independent: { row: 'bg-arcane', header: 'bg-[#5a2a85]' },
+  independent: { row: 'bg-arcane', header: 'bg-arcane-deep' },
 };
 
 function countEnabled(record: Partial<Record<RoleId, boolean>>) {
