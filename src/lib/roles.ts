@@ -19,7 +19,6 @@ export const ROLE_LABELS: Record<RoleId, string> = {
   AGITATOR: '선동가',
   INFORMANT: '밀고자',
   ENGINEER: '엔지니어',
-  GAMBLER: '도박사',
   WHITE_WOLF: '하얀 늑대',
   WIZARD: '마법사',
 };
@@ -48,7 +47,6 @@ export const SHARED_ROLES = [
   'AGITATOR',
   'INFORMANT',
   'ENGINEER',
-  'GAMBLER',
 ] as const satisfies readonly SharedRole[];
 
 export const INDEPENDENT_ROLES = [
@@ -77,7 +75,6 @@ export const ROLE_ICON_URLS: Record<RoleId, string> = {
   AGITATOR: '/images/icons/agitator.svg',
   INFORMANT: '/images/icons/informant.svg',
   ENGINEER: '/images/icons/engineer.svg',
-  GAMBLER: '/images/icons/gambler.svg',
   WHITE_WOLF: '/images/icons/werewolf.svg',
   WIZARD: '/images/icons/wizard.svg',
 };
@@ -102,8 +99,6 @@ export const ROLE_DESCRIPTIONS: Record<RoleId, string> = {
   INFORMANT: '단 한 번, 1명의 진영과 직업을 모두에게 공개합니다.',
   ENGINEER:
     '매일 밤 1명에게 감지 장비를 달아, 다음 낮에 그 대상이 능력을 썼는지 모두에게 공개합니다.',
-  GAMBLER:
-    '매일 밤 룰렛(0~3)을 돌려 다음 낮 투표에서 그 수만큼 투표권을 얻습니다. 표를 나눌 수는 없습니다.',
   WHITE_WOLF:
     '늑대인간에게는 같은 편으로 보이지만 홀로 살아남아야 합니다. 2일차 밤부터 1명을 제거할 수 있고, 쓴 뒤 이틀 뒤에 다시 쓸 수 있습니다.',
   WIZARD:

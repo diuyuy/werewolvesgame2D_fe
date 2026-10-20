@@ -9,7 +9,6 @@ import type {
 import {
   Cog,
   Crown,
-  Dices,
   FlaskConical,
   HeartPulse,
   type LucideIcon,
@@ -110,7 +109,6 @@ const NIGHT_ABILITIES: Partial<Record<RoleId, AbilityOption[]>> = {
       targets: 'ALIVE',
     },
   ],
-  GAMBLER: [{ type: 'GAMBLER_ROLL', label: '능력 사용', Icon: Dices }],
   WHITE_WOLF: [
     {
       type: 'WHITE_WOLF_KILL',
