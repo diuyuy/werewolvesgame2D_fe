@@ -19,7 +19,7 @@ export type Phase =
   | 'HUNTER_RESULT'
   | 'DICTATOR'
   | 'DICTATOR_RESULT'
-  | 'DAY_ANNOUNCE' // 감염 공지·밀고자 공개·엔지니어 감지 결과 연출
+  | 'DAY_ANNOUNCE' // 마법사 보호·감염 공지·밀고자 공개·엔지니어 감지 결과 연출
   | 'DAY' // 토론 + 투표 통합
   | 'VOTE_RESULT'
   | 'GAME_OVER';
@@ -36,11 +36,7 @@ export type CitizenRole = 'DOCTOR' | 'GUARD' | 'HUNTER' | 'DICTATOR' | 'WITCH';
 export type WerewolfRole = 'BLACK_WOLF';
 /** 공용 (시민·늑대인간 어느 쪽에도 배정 가능). */
 export type SharedRole =
-  | 'ANESTHETIST'
-  | 'GRAVEKEEPER'
-  | 'AGITATOR'
-  | 'INFORMANT'
-  | 'ENGINEER';
+  'ANESTHETIST' | 'GRAVEKEEPER' | 'AGITATOR' | 'INFORMANT' | 'ENGINEER';
 /** 독립 진영 고유 능력. 직업과 같은 슬롯으로 취급. */
 export type IndependentRole = 'WHITE_WOLF' | 'WIZARD';
 export type RoleId = CitizenRole | WerewolfRole | SharedRole | IndependentRole;
@@ -254,6 +250,11 @@ export interface PublicGameState {
   mayorElectionVotedIds: PlayerId[] | null;
   /** DAY 페이즈 중에만 값 존재. */
   dayVote: PublicDayVote | null;
+  /**
+   * 지난밤 마법사가 자기 보호로 공격을 막아냈으면 true. 마법사가 누구인지, 어떤 공격이었는지는 공개하지 않는다.
+   * 의사·마녀도 같은 밤 마법사를 치료했으면 정체가 드러날 수 있어 false. DAY_ANNOUNCE 시작 전에는 false.
+   */
+  wizardShieldNotice: boolean;
   /** 검은 늑대에게 감염된 사용자가 있으면 true. */
   infectionNotice: boolean;
   /** DAY_ANNOUNCE 시작 전에는 빈 배열. 블라인드 모드에서도 공개. */

@@ -36,6 +36,7 @@ import {
   informantRevealContent,
   roleRevealContent,
   teamRevealContent,
+  wizardShieldNoticeContent,
   type AnnouncementContent,
 } from './objects/AnnouncementDialog';
 import { playDeathEffect } from './objects/DeathEffect';
@@ -47,6 +48,7 @@ import { PhaseClock } from './objects/PhaseClock';
 import { playRevealEffect } from './objects/RevealEffect';
 import { RoleList, roleEntries, teamEntries } from './objects/RoleList';
 import { SeatView } from './objects/SeatView';
+import { playWizardShieldEffect } from './objects/WizardShieldEffect';
 import { readVillageState } from './state';
 
 /** 사격 페이즈의 사격자와 그가 드는 무기. */
@@ -333,6 +335,8 @@ export class VillageScene extends Phaser.Scene {
     } else if (key === REGISTRY_KEYS.engineerDetections) {
       void this.playDayAnnounce();
       this.updateDevices(true);
+    } else if (key === REGISTRY_KEYS.wizardShieldNotice) {
+      void this.playDayAnnounce();
     } else if (
       key === REGISTRY_KEYS.infectionNotice ||
       key === REGISTRY_KEYS.informantReveals
@@ -413,7 +417,7 @@ export class VillageScene extends Phaser.Scene {
 
   /**
    * NIGHT_RESULT 페이즈에 지난밤 치료된 플레이어, 사망자를 차례로 한 명씩 보여 준다.
-   * 사망자가 없으면 그 사실을 알린다.
+   * 사망자가 없어도 따로 알리지 않는다. 마법사 보호·감염은 DAY_ANNOUNCE에서 알린다.
    * 페이즈와 밤 결과 중 어느 쪽이 먼저 들어와도 둘 다 갖춰지면 한 번만 시작한다.
    */
   private async playNightResult() {
@@ -443,11 +447,6 @@ export class VillageScene extends Phaser.Scene {
       }
       for (const death of deaths) {
         await this.playDeath(death);
-      }
-      if (deaths.length === 0) {
-        await this.step(
-          this.announce({ title: '밤에 아무도 사망하지 않았습니다.' }),
-        );
       }
     });
   }
@@ -519,13 +518,19 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /**
-   * DAY_ANNOUNCE 페이즈에 감염 공지 → 밀고자 공개(차례로) → 엔지니어 감지 결과를 보여 준다.
+   * DAY_ANNOUNCE 페이즈에 마법사 보호 → 감염 공지 → 밀고자 공개(차례로) → 엔지니어 감지 결과를 보여 준다.
    * 페이즈와 공개 내용 중 어느 쪽이 먼저 들어와도 둘 다 갖춰지면 한 번만 시작한다.
    */
   private async playDayAnnounce() {
-    const { phase, infectionNotice, informantReveals, engineerDetections } =
-      readVillageState(this.registry);
+    const {
+      phase,
+      wizardShieldNotice,
+      infectionNotice,
+      informantReveals,
+      engineerDetections,
+    } = readVillageState(this.registry);
     const hasNews =
+      wizardShieldNotice ||
       infectionNotice ||
       informantReveals.length > 0 ||
       engineerDetections.length > 0;
@@ -539,12 +544,21 @@ export class VillageScene extends Phaser.Scene {
     const [detection] = engineerDetections;
 
     await this.runSequence(async () => {
+      if (wizardShieldNotice) await this.playWizardShield();
       if (infectionNotice) await this.playInfection();
       for (const reveal of informantReveals) {
         await this.playInformantReveal(reveal);
       }
       if (detection) await this.playEngineerDetection(detection);
     });
+  }
+
+  /** 마을 전체에서 붉은 섬광이 파란 결계에 막혀 부서진 뒤, 마법사가 공격을 막아냈음을 알린다. */
+  private async playWizardShield() {
+    if (!this.reducedMotion) {
+      await this.step(playWizardShieldEffect(this.effectLayer));
+    }
+    await this.step(this.announce(wizardShieldNoticeContent()));
   }
 
   /** 마을 전체에 붉은 안개를 깔았다 걷은 뒤, 누군가 감염되었음을 알린다. */

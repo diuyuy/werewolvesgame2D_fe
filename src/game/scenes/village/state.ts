@@ -19,6 +19,7 @@ export function readVillageState(
     sedatedIds: registry.get(REGISTRY_KEYS.sedatedIds) ?? [],
     phaseEndsAt: registry.get(REGISTRY_KEYS.phaseEndsAt) ?? null,
     engineerDetections: registry.get(REGISTRY_KEYS.engineerDetections) ?? [],
+    wizardShieldNotice: registry.get(REGISTRY_KEYS.wizardShieldNotice) ?? false,
     infectionNotice: registry.get(REGISTRY_KEYS.infectionNotice) ?? false,
     informantReveals: registry.get(REGISTRY_KEYS.informantReveals) ?? [],
     knownWolfIds: registry.get(REGISTRY_KEYS.knownWolfIds) ?? [],

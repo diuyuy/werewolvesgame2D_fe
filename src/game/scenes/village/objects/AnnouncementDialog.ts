@@ -91,6 +91,19 @@ function playerCharacter(
   };
 }
 
+/** 마법사가 자기 보호로 공격을 막아냈음을 알리는 내용. 누구인지, 어떤 공격이었는지는 밝히지 않는다. */
+export function wizardShieldNoticeContent(): AnnouncementContent {
+  return {
+    title: '누군가의 결계가 지난밤의 공격을 막아냈습니다.',
+    message: '마법사가 자기 보호 마법으로 살아남았습니다.',
+    label: {
+      text: '보호',
+      color: '--arcane',
+      icon: ROLE_ICONS.WIZARD,
+    },
+  };
+}
+
 /** 검은 늑대에게 감염된 플레이어가 있음을 알리는 내용. 누구인지는 밝히지 않는다. */
 export function infectionNoticeContent(): AnnouncementContent {
   return {

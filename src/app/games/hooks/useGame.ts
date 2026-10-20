@@ -189,6 +189,7 @@ export function useGame() {
     sedatedIds: game.sedatedIds,
     knownWolfIds: me.knownWolfIds ?? NO_PLAYER_IDS,
     engineerDetections: game.engineerDetections,
+    wizardShieldNotice: game.wizardShieldNotice,
     infectionNotice: game.infectionNotice,
     informantReveals: game.informantReveals,
     investigations: me.investigations,

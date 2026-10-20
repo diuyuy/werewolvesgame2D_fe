@@ -52,6 +52,8 @@ export interface VillageRegistry {
    * DAY_ANNOUNCE 연출에서 대상에게 카메라를 당겨 장비가 떨어지며 달리고, DAY가 끝나면 사라진다.
    */
   engineerDetections: EngineerDetection[];
+  /** 마법사가 자기 보호로 공격을 막아냈는지. DAY_ANNOUNCE 연출에서 누구인지 밝히지 않고 알린다. */
+  wizardShieldNotice: boolean;
   /** 검은 늑대에게 감염된 플레이어가 있는지. DAY_ANNOUNCE 연출에서 누구인지 밝히지 않고 알린다. */
   infectionNotice: boolean;
   /**
@@ -103,6 +105,7 @@ export const REGISTRY_KEYS = {
   sedatedIds: 'sedatedIds',
   phaseEndsAt: 'phaseEndsAt',
   engineerDetections: 'engineerDetections',
+  wizardShieldNotice: 'wizardShieldNotice',
   infectionNotice: 'infectionNotice',
   informantReveals: 'informantReveals',
   knownWolfIds: 'knownWolfIds',

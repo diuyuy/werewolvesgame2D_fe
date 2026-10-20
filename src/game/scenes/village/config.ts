@@ -490,6 +490,43 @@ export const LIGHTNING = {
   flashMs: 160,
 };
 /**
+ * 마법사 보호 공지: 누구인지 밝히지 않도록 마을 전체에서 연출한다.
+ * 공격 종류가 드러나지 않게 붉은 섬광으로만 공격을 보여 주고, 섬광이 부딪힌 자리에서 파란 결계가 물결처럼 퍼진 뒤
+ * 별가루로 부서진다. 크기는 월드 px.
+ */
+export const WIZARD_SHIELD = {
+  flash: { alpha: 0.45, inMs: 150, outMs: 350 },
+  shakeIntensity: 0.006,
+  /** 섬광이 부딪히는 자리. 월드 가운데에서 이만큼 안쪽으로 흩는다. */
+  impactJitter: { x: 160, y: 80 },
+  shadeAlpha: 0.14,
+  /** 결계 육각형 한 변 길이와 선 두께(바깥 번짐·가운데 선). */
+  hex: {
+    radius: 46,
+    glowWidth: 8,
+    glowAlpha: 0.14,
+    lineWidth: 2,
+    lineAlpha: 0.55,
+  },
+  /** 충돌 지점에서 퍼지는 물결 고리. */
+  ripple: { lineWidth: 28, alpha: 0.6 },
+  spreadMs: 450,
+  /** 결계가 밝아졌다 어두워지기를 반복하는 주기와 최저 밝기. */
+  pulseMs: 250,
+  pulseAlpha: 0.6,
+  holdMs: 500,
+  /** 별가루 텍스처 한 변 (원본 px). */
+  textureSize: 48,
+  shatterMs: 300,
+  particles: {
+    count: 90,
+    speed: { min: 30, max: 120 },
+    scale: { start: 0.45, end: 0.1 },
+    lifespan: { min: 500, max: 900 },
+    gravityY: -40,
+  },
+};
+/**
  * 검은 늑대 감염 공지: 누구인지 밝히지 않도록 마을 전체에 붉은 안개가 깔렸다가 걷힌다.
  * 안개 덩어리는 반투명 타원을 겹쳐 그리고, 공터 높이 띠 안에 흩어 놓아 천천히 옆으로 흐르게 한다. 크기는 월드 px.
  */
@@ -606,11 +643,10 @@ export function nightResultSceneMs({
   const savedCount = new Set(
     protectedId ? [protectedId, ...healedIds] : healedIds,
   ).size;
-  // 사망자가 없으면 그 사실을 알리는 알림창이 뜬다.
-  const deathsMs =
-    lastNightDeaths.length === 0
-      ? ANNOUNCEMENT_TOTAL_MS
-      : lastNightDeaths.reduce((sum, death) => sum + deathSceneMs(death), 0);
+  const deathsMs = lastNightDeaths.reduce(
+    (sum, death) => sum + deathSceneMs(death),
+    0,
+  );
   return savedCount * HEAL_SCENE_MS + deathsMs;
 }
 
@@ -667,6 +703,14 @@ export function shotResultSceneMs(
   );
 }
 
+/** 마법사 보호 공지 연출 시간. 섬광 → 결계 퍼짐 → 머무름 → 별가루로 부서진 뒤 알림창이 뜬다. */
+export const WIZARD_SHIELD_SCENE_MS =
+  WIZARD_SHIELD.flash.inMs +
+  WIZARD_SHIELD.spreadMs +
+  WIZARD_SHIELD.holdMs +
+  Math.max(WIZARD_SHIELD.shatterMs, WIZARD_SHIELD.particles.lifespan.max) +
+  ANNOUNCEMENT_TOTAL_MS;
+
 /** 감염 공지 연출 시간. 안개가 깔렸다 걷힌 뒤 알림창이 뜬다. */
 export const INFECTION_SCENE_MS =
   INFECTION.fadeInMs +
@@ -691,21 +735,24 @@ export const ENGINEER_SCENE_MS =
   ANNOUNCEMENT_TOTAL_MS;
 
 /**
- * DAY_ANNOUNCE 연출 전체 시간. 감염 공지 → 밀고자 공개(차례로) → 엔지니어 감지 결과 순서다.
+ * DAY_ANNOUNCE 연출 전체 시간. 마법사 보호 → 감염 공지 → 밀고자 공개(차례로) → 엔지니어 감지 결과 순서다.
  * 엔지니어 장비는 게임당 하나뿐이다.
  * 사용자가 알림창을 눌러 일찍 닫으면 이보다 짧아질 수 있으므로 상한으로 쓴다.
  * reducedMotion이면 카메라·효과를 건너뛰므로 이보다 짧다.
  */
 export function dayAnnounceSceneMs({
+  wizardShieldNotice,
   infectionNotice,
   informantReveals,
   engineerDetections,
 }: {
+  wizardShieldNotice: boolean;
   infectionNotice: boolean;
   informantReveals: InformantReveal[];
   engineerDetections: EngineerDetection[];
 }) {
   return (
+    (wizardShieldNotice ? WIZARD_SHIELD_SCENE_MS : 0) +
     (infectionNotice ? INFECTION_SCENE_MS : 0) +
     informantReveals.length * INFORMANT_SCENE_MS +
     (engineerDetections.length > 0 ? ENGINEER_SCENE_MS : 0)
