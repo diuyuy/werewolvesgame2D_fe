@@ -2,13 +2,20 @@ import type { CloakColor } from '@/components/PlayerAvatar';
 import { RENDER_SCALE, WORLD_HEIGHT, WORLD_WIDTH } from '@/game/bridge';
 import { cssColor, cssVar } from '@/game/theme';
 import { ROLE_DESCRIPTIONS, ROLE_LABELS, TEAM_DESCRIPTIONS } from '@/lib/roles';
-import type { PublicPlayer, RoleId, Team } from '@/types/types';
+import type {
+  IndependentRole,
+  PublicPlayer,
+  RoleId,
+  Team,
+} from '@/types/types';
 import Phaser from 'phaser';
 import { ICON_TEXTURES, ROLE_ICONS, TEXTURES } from '../assets';
 import {
   ANNOUNCEMENT,
   CHARACTER_BOUNDS,
   CHARACTER_SCALE,
+  INDEPENDENT_ROLE_COLORS,
+  isIndependentRole,
   SEAT_CLOAKS,
   TEAM_COLORS,
 } from '../config';
@@ -45,10 +52,22 @@ const TEAM_LABELS: Record<Team, { text: string; color: string; icon: string }> =
     },
   };
 
+/** 독립 진영은 직업이 곧 진영이므로 "독립" 대신 직업 이름과 아이콘으로 알린다. */
+function independentRoleLabel(
+  role: IndependentRole,
+): NonNullable<AnnouncementContent['label']> {
+  return {
+    text: ROLE_LABELS[role],
+    color: INDEPENDENT_ROLE_COLORS[role],
+    icon: ROLE_ICONS[role],
+  };
+}
+
 /** 사망한 플레이어의 진영을 알리는 내용. */
 export function teamRevealContent(
   player: PublicPlayer,
   team: Team,
+  independentRole: IndependentRole | null,
 ): AnnouncementContent {
   return {
     title: `${player.nickname}의 진영은`,
@@ -56,7 +75,9 @@ export function teamRevealContent(
       cloak: SEAT_CLOAKS[player.seatIndex % SEAT_CLOAKS.length],
       dead: true,
     },
-    label: TEAM_LABELS[team],
+    label: independentRole
+      ? independentRoleLabel(independentRole)
+      : TEAM_LABELS[team],
   };
 }
 
@@ -76,21 +97,27 @@ export function roleRevealContent({
   hasWolfAllies: boolean;
 }): AnnouncementContent {
   const description = role ? ROLE_DESCRIPTIONS[role] : TEAM_DESCRIPTIONS[team];
+  const independent = role && isIndependentRole(role) ? role : null;
   return {
-    title: role ? `당신은 ${TEAM_LABELS[team].text} 진영의` : '당신의 진영은',
+    title:
+      role && !independent
+        ? `당신은 ${TEAM_LABELS[team].text} 진영의`
+        : '당신의 진영은',
     message: hasWolfAllies
       ? `${description}\n이름이 붉은 플레이어가 늑대인간 진영입니다.`
       : description,
     character: player && {
       cloak: SEAT_CLOAKS[player.seatIndex % SEAT_CLOAKS.length],
     },
-    label: role
-      ? {
-          text: ROLE_LABELS[role],
-          color: TEAM_COLORS[team],
-          icon: ROLE_ICONS[role],
-        }
-      : TEAM_LABELS[team],
+    label: independent
+      ? independentRoleLabel(independent)
+      : role
+        ? {
+            text: ROLE_LABELS[role],
+            color: TEAM_COLORS[team],
+            icon: ROLE_ICONS[role],
+          }
+        : TEAM_LABELS[team],
     autoCloseMs: null,
   };
 }

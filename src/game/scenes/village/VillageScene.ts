@@ -479,10 +479,12 @@ export class VillageScene extends Phaser.Scene {
       // 블라인드 모드면 진영을 알 수 없으므로 알리지 않는다.
       // 역효과로 죽은 독재자는 사격으로 이미 정체가 드러났으므로 알리지 않는다.
       // 사냥꾼은 밤 사망과 같이 사냥꾼 페이즈를 기다리므로 알리지 않는다.
-      for (const { playerId, team, isHunter } of deaths) {
+      for (const { playerId, team, independentRole, isHunter } of deaths) {
         const player = players.find(({ id }) => id === playerId);
         if (player && team && !isHunter && playerId !== shooterId) {
-          await this.step(this.announce(teamRevealContent(player, team)));
+          await this.step(
+            this.announce(teamRevealContent(player, team, independentRole)),
+          );
         }
       }
     });
@@ -612,7 +614,13 @@ export class VillageScene extends Phaser.Scene {
    * 사망자에게 카메라를 당겨 원인별 효과 → 쓰러짐을 보여 주고, 카메라를 되돌린 뒤 진영을 알린다.
    * 사냥꾼은 쓰러지는 대신 장총을 들고, 진영을 알리지 않고 사냥꾼 페이즈를 기다린다.
    */
-  private async playDeath({ playerId, cause, team, isHunter }: PublicDeath) {
+  private async playDeath({
+    playerId,
+    cause,
+    team,
+    independentRole,
+    isHunter,
+  }: PublicDeath) {
     const seat = this.seats.get(playerId);
     const player = readVillageState(this.registry).players.find(
       ({ id }) => id === playerId,
@@ -643,7 +651,9 @@ export class VillageScene extends Phaser.Scene {
 
     // 블라인드 모드면 진영을 알 수 없으므로 알리지 않는다.
     if (player && team) {
-      await this.step(this.announce(teamRevealContent(player, team)));
+      await this.step(
+        this.announce(teamRevealContent(player, team, independentRole)),
+      );
     }
   }
 

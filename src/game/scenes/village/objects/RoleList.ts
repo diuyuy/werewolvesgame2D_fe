@@ -6,10 +6,15 @@ import {
   TEAM_DESCRIPTIONS,
   TEAM_LABELS,
 } from '@/lib/roles';
-import type { RoleId, Team } from '@/types/types';
+import type { Team } from '@/types/types';
 import Phaser from 'phaser';
 import { ROLE_ICONS, TEAM_ICONS } from '../assets';
-import { INDEPENDENT_ROLE_COLORS, ROLE_LIST, TEAM_COLORS } from '../config';
+import {
+  INDEPENDENT_ROLE_COLORS,
+  isIndependentRole,
+  ROLE_LIST,
+  TEAM_COLORS,
+} from '../config';
 
 /** 독립 진영은 진영 아이콘 없이 독립 직업을 진영 아이콘처럼 하나씩 보여 준다. */
 const TEAMS: Team[] = ['CITIZEN', 'WEREWOLF'];
@@ -103,12 +108,6 @@ export function roleEntries({
         count: null,
       })),
   ];
-}
-
-function isIndependentRole(
-  role: RoleId,
-): role is keyof typeof INDEPENDENT_ROLE_COLORS {
-  return role in INDEPENDENT_ROLE_COLORS;
 }
 
 /**

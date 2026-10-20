@@ -134,6 +134,11 @@ export const INDEPENDENT_ROLE_COLORS = {
   WHITE_WOLF: '--cloak-blue',
   WIZARD: '--arcane',
 } as const satisfies Partial<Record<RoleId, string>>;
+export function isIndependentRole(
+  role: RoleId,
+): role is keyof typeof INDEPENDENT_ROLE_COLORS {
+  return role in INDEPENDENT_ROLE_COLORS;
+}
 /**
  * 경비병·묘지기가 조사한 대상 머리 위에 뜨는 직업 표시. 진영색 원 안의 직업 아이콘과 직업 이름.
  * bottom은 캐릭터 발 기준 표시(그림자 포함) 아래 끝이며, 크기는 월드 px.

@@ -187,6 +187,8 @@ export interface PublicDeath {
   isHunter: boolean;
   /** 블라인드 모드면 null */
   team: Team | null;
+  /** 독립 진영은 직업이 곧 진영이므로 함께 공개한다. 독립 진영이 아니거나 블라인드 모드면 null */
+  independentRole: IndependentRole | null;
 }
 
 /** 지난밤 결과. NIGHT_RESULT 페이즈에 공개한다. */
