@@ -60,6 +60,7 @@ export function LobbyScreen({ lobby }: LobbyScreenProps) {
         title={room.title}
         isPrivate={room.isPrivate}
         roomCode={roomCode}
+        playerCount={room.players.length}
         editable={isHost}
         // 방장이 나가면 방이 닫히므로 한 번 더 묻는다.
         onLeave={isHost ? () => setConfirmingClose(true) : actions.leave}

@@ -17,6 +17,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { SettingsFormController } from '../hooks/useSettingsForm';
 import { LobbyColumn } from './LobbyColumn';
 import { NumberStepper } from './NumberStepper';
+import { MAX_PLAYERS, MIN_PLAYERS } from '@/app/home/schemas';
 import {
   PHASE_DURATION_LABELS,
   PHASE_DURATION_LIMITS,
@@ -28,6 +29,8 @@ interface LobbySettingsProps {
   title: string;
   isPrivate: boolean;
   roomCode: string;
+  /** 현재 방에 있는 인원. 최대 인원은 이보다 줄일 수 없다. */
+  playerCount: number;
   /** 방장만 바꿀 수 있고, 나머지는 읽기 전용으로 본다. */
   editable: boolean;
   onLeave: () => void;
@@ -43,12 +46,13 @@ export function LobbySettings({
   title,
   isPrivate,
   roomCode,
+  playerCount,
   editable,
   onLeave,
   className,
 }: LobbySettingsProps) {
   const { draft, issues, isDirty, change, save, discard } = form;
-  const { modes, phaseDurations } = draft;
+  const { maxPlayers, modes, phaseDurations } = draft;
   const disabled = !editable;
 
   return (
@@ -106,6 +110,18 @@ export function LobbySettings({
       </div>
 
       <IssueList issues={issues} />
+
+      <Section title="방 설정">
+        <NumberStepper
+          label="최대 인원"
+          value={maxPlayers}
+          min={Math.max(MIN_PLAYERS, playerCount)}
+          max={MAX_PLAYERS}
+          format={(value) => `${value}명`}
+          disabled={disabled}
+          onChange={(value) => change('maxPlayers', value)}
+        />
+      </Section>
 
       <Section title="게임 모드">
         <Switch

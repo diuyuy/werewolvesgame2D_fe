@@ -12,6 +12,7 @@ import type {
   TimedPhase,
 } from '@/types/types';
 import { z } from 'zod';
+import { MAX_PLAYERS, MIN_PLAYERS } from '@/app/home/schemas';
 
 // 페이즈 시간 범위는 서버 검증 기준이 정해지면 맞춘다.
 export const PHASE_DURATION_LIMITS = { min: 10, max: 600, step: 10 };
@@ -81,6 +82,15 @@ export function settingsIssues(
   playerCount: number,
 ): SettingsIssue[] {
   const issues: SettingsIssue[] = [];
+  if (
+    settings.maxPlayers < Math.max(MIN_PLAYERS, playerCount) ||
+    settings.maxPlayers > MAX_PLAYERS
+  ) {
+    issues.push({
+      code: 'MAX_PLAYERS_INVALID',
+      message: `최대 인원은 현재 인원(${playerCount}명) 이상, ${MAX_PLAYERS}명 이하로 정해 주세요`,
+    });
+  }
   const { citizen, werewolf } = settings.teamCounts;
   const counts = roleCounts(settings.roles);
   const total = citizen + werewolf + counts.independent;
@@ -149,6 +159,7 @@ const duration = z.number().int();
 export function gameSettingsSchema(playerCount: number) {
   return z
     .object({
+      maxPlayers: z.number().int(),
       teamCounts: z.object({ citizen: teamCount, werewolf: teamCount }),
       roles: z.object({
         citizen: roleFlags(CITIZEN_ROLES),

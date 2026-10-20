@@ -32,13 +32,13 @@ export function useSettingsForm({
     values: settings,
   });
 
-  const [teamCounts, roles, modes, phaseDurations] = useWatch({
+  const [maxPlayers, teamCounts, roles, modes, phaseDurations] = useWatch({
     control,
-    name: ['teamCounts', 'roles', 'modes', 'phaseDurations'],
+    name: ['maxPlayers', 'teamCounts', 'roles', 'modes', 'phaseDurations'],
   });
   const draft = useMemo(
-    () => ({ teamCounts, roles, modes, phaseDurations }),
-    [teamCounts, roles, modes, phaseDurations],
+    () => ({ maxPlayers, teamCounts, roles, modes, phaseDurations }),
+    [maxPlayers, teamCounts, roles, modes, phaseDurations],
   );
 
   // 문제는 저장을 누르기 전에도 바로 보여 준다. 저장 시 검증은 resolver가 같은 규칙으로 한다.

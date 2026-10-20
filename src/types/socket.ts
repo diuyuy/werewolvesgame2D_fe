@@ -115,7 +115,8 @@ export type SettingsIssueCode =
   | 'INDEPENDENT_LIMIT'
   | 'ROLE_MAX_EXCEEDED'
   | 'WEREWOLF_MIN'
-  | 'PHASE_DURATION_INVALID';
+  | 'PHASE_DURATION_INVALID'
+  | 'MAX_PLAYERS_INVALID';
 
 export interface SettingsIssue {
   code: SettingsIssueCode;
