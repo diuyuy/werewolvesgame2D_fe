@@ -1,6 +1,8 @@
 import type { CloakColor } from '@/components/PlayerAvatar';
 import type {
   DeathCause,
+  EngineerDetection,
+  InformantReveal,
   Phase,
   PublicDeath,
   PublicNightResult,
@@ -277,6 +279,7 @@ export const PHASE_NAMES: Record<Phase, string> = {
   HUNTER_RESULT: '사냥꾼 결과',
   DICTATOR: '독재자',
   DICTATOR_RESULT: '독재자 결과',
+  DAY_ANNOUNCE: '아침 소식',
   DAY: '낮',
   VOTE_RESULT: '투표 결과',
   GAME_OVER: '게임 종료',
@@ -486,6 +489,41 @@ export const LIGHTNING = {
   shakeIntensity: 0.008,
   flashMs: 160,
 };
+/**
+ * 검은 늑대 감염 공지: 누구인지 밝히지 않도록 마을 전체에 붉은 안개가 깔렸다가 걷힌다.
+ * 안개 덩어리는 반투명 타원을 겹쳐 그리고, 공터 높이 띠 안에 흩어 놓아 천천히 옆으로 흐르게 한다. 크기는 월드 px.
+ */
+export const INFECTION = {
+  shadeAlpha: 0.28,
+  puffCount: 9,
+  puff: { width: 420, height: 150, alpha: 0.07, steps: 6 },
+  /** 안개 덩어리가 놓이는 세로 범위. */
+  band: { top: 260, bottom: 860 },
+  /** 안개 덩어리가 연출 동안 옆으로 흐르는 최대 거리. */
+  drift: 80,
+  fadeInMs: 600,
+  holdMs: 800,
+  fadeOutMs: 600,
+};
+/**
+ * 밀고자 공개: 하늘에서 대상에게 가로등빛 기둥이 내리쬐고 발밑에 빛 웅덩이가 생긴다.
+ * 빛이 다 밝아지면 대상 머리 위에 직업 표시를 띄운다. 크기는 월드 px.
+ */
+export const REVEAL = {
+  /** 빛기둥 윗변·아랫변 너비와 캐릭터 머리 위로 뻗는 높이. */
+  beam: { topWidth: 40, bottomWidth: 130, height: 320, alpha: 0.07, steps: 6 },
+  pool: { width: 150, height: 40, alpha: 0.12, steps: 5 },
+  inMs: 350,
+  /** 빛이 밝아졌다 어두워지기를 반복하는 주기와 최저 밝기. */
+  pulseMs: 500,
+  pulseAlpha: 0.7,
+  holdMs: 1000,
+  outMs: 350,
+};
+/** 엔지니어 감지 결과: 대상에게 카메라를 당긴 채 장비가 떨어진 뒤, 불빛을 볼 수 있도록 머무는 시간. */
+export const ENGINEER_SCENE = {
+  holdMs: 1500,
+};
 
 /** 별 모양 자국 + 파티클 효과(총상·역효과)가 끝날 때까지 걸리는 시간. */
 function impactMs({
@@ -626,5 +664,50 @@ export function shotResultSceneMs(
     shooterMs +
     SHOT_SCENE.holdMs +
     announceMs
+  );
+}
+
+/** 감염 공지 연출 시간. 안개가 깔렸다 걷힌 뒤 알림창이 뜬다. */
+export const INFECTION_SCENE_MS =
+  INFECTION.fadeInMs +
+  INFECTION.holdMs +
+  INFECTION.fadeOutMs +
+  ANNOUNCEMENT_TOTAL_MS;
+
+/** 밀고자 공개 1건의 연출 시간. 카메라를 당겨 빛기둥을 보여 주고, 되돌린 뒤 진영·직업 알림창이 뜬다. */
+export const INFORMANT_SCENE_MS =
+  FOCUS_FRAME_MS +
+  REVEAL.inMs +
+  REVEAL.holdMs +
+  REVEAL.outMs +
+  ANNOUNCEMENT_TOTAL_MS;
+
+/** 엔지니어 감지 결과 연출 시간. 카메라를 당겨 장비가 떨어지는 모습을 보여 주고, 되돌린 뒤 사용 여부 알림창이 뜬다. */
+export const ENGINEER_SCENE_MS =
+  DEATH_SCENE.focusMs +
+  ENGINEER_DEVICE.dropMs +
+  ENGINEER_SCENE.holdMs +
+  DEATH_SCENE.returnMs +
+  ANNOUNCEMENT_TOTAL_MS;
+
+/**
+ * DAY_ANNOUNCE 연출 전체 시간. 감염 공지 → 밀고자 공개(차례로) → 엔지니어 감지 결과 순서다.
+ * 엔지니어 장비는 게임당 하나뿐이다.
+ * 사용자가 알림창을 눌러 일찍 닫으면 이보다 짧아질 수 있으므로 상한으로 쓴다.
+ * reducedMotion이면 카메라·효과를 건너뛰므로 이보다 짧다.
+ */
+export function dayAnnounceSceneMs({
+  infectionNotice,
+  informantReveals,
+  engineerDetections,
+}: {
+  infectionNotice: boolean;
+  informantReveals: InformantReveal[];
+  engineerDetections: EngineerDetection[];
+}) {
+  return (
+    (infectionNotice ? INFECTION_SCENE_MS : 0) +
+    informantReveals.length * INFORMANT_SCENE_MS +
+    (engineerDetections.length > 0 ? ENGINEER_SCENE_MS : 0)
   );
 }

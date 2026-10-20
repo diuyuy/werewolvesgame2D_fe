@@ -3,6 +3,7 @@ import type { NightAction, PlayerId, VoteChoice } from '@/types/types';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { highlightedVote } from './derive';
 import { abilityOptions, abilityTargetIds } from './nightAbility';
+import { BottomNotice } from './controls/BottomNotice';
 import { NightAbilityControls } from './controls/NightAbilityControls';
 import { ReturnToLobbyDialog } from './controls/ReturnToLobbyDialog';
 import { ShootControl } from './controls/ShootControl';
@@ -38,6 +39,7 @@ export default function GameScreen({
     nightInput,
     ability,
     sedated,
+    isWolfVoter,
     canWolfVote,
     isShooter,
     shooterId,
@@ -50,6 +52,8 @@ export default function GameScreen({
     sedatedIds,
     knownWolfIds,
     engineerDetections,
+    infectionNotice,
+    informantReveals,
     investigations,
     gameRoles,
     teamCounts,
@@ -106,6 +110,8 @@ export default function GameScreen({
     sedatedIds,
     knownWolfIds,
     engineerDetections,
+    infectionNotice,
+    informantReveals,
     investigations,
     gameRoles,
     teamCounts,
@@ -147,6 +153,9 @@ export default function GameScreen({
   const isVoting =
     !isDead && (phase === 'DAY' || isMayorElection || isWolfVoting);
   const canSkip = phase === 'DAY';
+  // 마취된 늑대는 투표하기 버튼 대신 마취 안내를 본다.
+  const isWolfVoteSedated =
+    !isDead && phase === 'WOLF_VOTE' && isWolfVoter && sedated;
 
   // 제출한 요청의 응답을 기다리는 동안 제출 버튼을 막아 두 번 보내지 않게 한다.
   const [submitting, setSubmitting] = useState(false);
@@ -186,6 +195,10 @@ export default function GameScreen({
         pending={submitting}
         onVote={submitVote}
       />
+
+      {isWolfVoteSedated && (
+        <BottomNotice>마취되어 오늘 밤에는 투표할 수 없습니다.</BottomNotice>
+      )}
 
       <ShootControl
         hidden={!isShooter}

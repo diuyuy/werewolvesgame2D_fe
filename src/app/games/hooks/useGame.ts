@@ -175,6 +175,8 @@ export function useGame() {
     nightInput: me.night ?? NO_NIGHT_INPUT,
     ability: me.ability,
     sedated: me.sedated,
+    /** 늑대 진영(하얀 늑대 포함)이면 늑대 투표에 참여한다. */
+    isWolfVoter: me.knownWolfIds !== null,
     /** 늑대 진영(하얀 늑대 포함)이면서 마취되지 않았을 때만 늑대 투표를 할 수 있다. */
     canWolfVote: me.knownWolfIds !== null && !me.sedated,
     isShooter: me.isShooter,
@@ -187,6 +189,8 @@ export function useGame() {
     sedatedIds: game.sedatedIds,
     knownWolfIds: me.knownWolfIds ?? NO_PLAYER_IDS,
     engineerDetections: game.engineerDetections,
+    infectionNotice: game.infectionNotice,
+    informantReveals: game.informantReveals,
     investigations: me.investigations,
     gameOver: game.gameOver,
     myId: me.playerId,

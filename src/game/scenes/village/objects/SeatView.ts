@@ -323,6 +323,17 @@ export class SeatView {
     };
   }
 
+  /** 캐릭터와 그루터기(엔지니어 장비 포함)를 함께 담는 월드 영역. 장비를 보여 줄 때 카메라 초점으로 쓴다. */
+  get seatBounds(): Rect {
+    const { x, y } = this.stump;
+    return unionRect(this.characterBounds, {
+      left: x + STUMP_BOUNDS.left,
+      right: x + STUMP_BOUNDS.right,
+      top: y + STUMP_BOUNDS.top,
+      bottom: y + STUMP_BOUNDS.bottom,
+    });
+  }
+
   /** 든 무기가 바라보는 방향과 회전. 무기를 들지 않았으면 null. */
   get aim(): { facingLeft: boolean; rotation: number } | null {
     if (!this.weapon) return null;

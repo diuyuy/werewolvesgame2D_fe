@@ -5,11 +5,19 @@ import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from '@/game/bridge';
-import type { PlayerId, PublicDeath } from '@/types/types';
+import type {
+  EngineerDetection,
+  InformantReveal,
+  InvestigationResult,
+  PlayerId,
+  PublicDeath,
+} from '@/types/types';
 import Phaser from 'phaser';
 import { preloadVillageAssets, TEXTURES } from './assets';
 import {
   DEATH_SCENE,
+  ENGINEER_DEVICE,
+  ENGINEER_SCENE,
   LOBBY_BUTTON,
   PHASE_CLOCK,
   PHASE_START_TITLES,
@@ -23,15 +31,20 @@ import { center, type Rect } from './layout';
 import { AimReticle } from './objects/AimReticle';
 import {
   AnnouncementDialog,
+  engineerDetectionContent,
+  infectionNoticeContent,
+  informantRevealContent,
   roleRevealContent,
   teamRevealContent,
   type AnnouncementContent,
 } from './objects/AnnouncementDialog';
 import { playDeathEffect } from './objects/DeathEffect';
 import { playHealEffect } from './objects/HealEffect';
+import { playInfectionEffect } from './objects/InfectionEffect';
 import { LobbyButton } from './objects/LobbyButton';
 import { NightOverlay } from './objects/NightOverlay';
 import { PhaseClock } from './objects/PhaseClock';
+import { playRevealEffect } from './objects/RevealEffect';
 import { RoleList, roleEntries, teamEntries } from './objects/RoleList';
 import { SeatView } from './objects/SeatView';
 import { readVillageState } from './state';
@@ -77,6 +90,13 @@ export class VillageScene extends Phaser.Scene {
    * 페이즈가 바뀌면 초기화한다.
    */
   private shotDisarmed = false;
+  /**
+   * 밀고자가 공개했지만 공개 연출 차례가 오지 않은 플레이어. 그동안은 머리 위에 직업 표시를 띄우지 않는다.
+   * 페이즈가 바뀌면 비운다.
+   */
+  private unrevealedInformantIds = new Set<PlayerId>();
+  /** 이번 DAY_ANNOUNCE 연출에서 엔지니어 장비를 보여 줄 차례가 왔는지. 페이즈가 바뀌면 초기화한다. */
+  private devicesRevealed = false;
   /** 이번 ROLE_REVEAL 페이즈에 내 직업을 이미 알렸는지. 페이즈가 바뀌면 초기화한다. */
   private roleRevealPlayed = false;
   /** 내 직업 알림창이 열려 있는지. ROLE_REVEAL이 끝나면 누르지 않았어도 닫는다. */
@@ -296,6 +316,7 @@ export class VillageScene extends Phaser.Scene {
       void this.playNightResult();
       void this.playVoteResult();
       void this.playShotResult();
+      void this.playDayAnnounce();
     } else if (
       key === REGISTRY_KEYS.myId ||
       key === REGISTRY_KEYS.myTeam ||
@@ -310,7 +331,14 @@ export class VillageScene extends Phaser.Scene {
     } else if (key === REGISTRY_KEYS.lastShotResult) {
       void this.playShotResult();
     } else if (key === REGISTRY_KEYS.engineerDetections) {
+      void this.playDayAnnounce();
       this.updateDevices(true);
+    } else if (
+      key === REGISTRY_KEYS.infectionNotice ||
+      key === REGISTRY_KEYS.informantReveals
+    ) {
+      void this.playDayAnnounce();
+      this.updateSeats();
     } else if (
       key === REGISTRY_KEYS.gameRoles ||
       key === REGISTRY_KEYS.teamCounts
@@ -491,6 +519,111 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /**
+   * DAY_ANNOUNCE 페이즈에 감염 공지 → 밀고자 공개(차례로) → 엔지니어 감지 결과를 보여 준다.
+   * 페이즈와 공개 내용 중 어느 쪽이 먼저 들어와도 둘 다 갖춰지면 한 번만 시작한다.
+   */
+  private async playDayAnnounce() {
+    const { phase, infectionNotice, informantReveals, engineerDetections } =
+      readVillageState(this.registry);
+    const hasNews =
+      infectionNotice ||
+      informantReveals.length > 0 ||
+      engineerDetections.length > 0;
+    if (phase !== 'DAY_ANNOUNCE' || !hasNews || this.resultPlayed) return;
+
+    informantReveals.forEach(({ targetId }) =>
+      this.unrevealedInformantIds.add(targetId),
+    );
+    this.updateSeats();
+    // 엔지니어 장비는 게임당 하나뿐이다.
+    const [detection] = engineerDetections;
+
+    await this.runSequence(async () => {
+      if (infectionNotice) await this.playInfection();
+      for (const reveal of informantReveals) {
+        await this.playInformantReveal(reveal);
+      }
+      if (detection) await this.playEngineerDetection(detection);
+    });
+  }
+
+  /** 마을 전체에 붉은 안개를 깔았다 걷은 뒤, 누군가 감염되었음을 알린다. */
+  private async playInfection() {
+    if (!this.reducedMotion) {
+      await this.step(playInfectionEffect(this.effectLayer));
+    }
+    await this.step(this.announce(infectionNoticeContent()));
+  }
+
+  /**
+   * 밀고자가 공개한 플레이어에게 카메라를 당겨 빛기둥을 비추고, 빛이 다 밝아지면 머리 위에 직업 표시를 띄운다.
+   * 카메라를 되돌린 뒤 진영과 직업을 알린다.
+   */
+  private async playInformantReveal({ targetId, team, role }: InformantReveal) {
+    const seat = this.seats.get(targetId);
+    const player = readVillageState(this.registry).players.find(
+      ({ id }) => id === targetId,
+    );
+
+    if (seat && !this.reducedMotion) {
+      const bounds = seat.characterBounds;
+      await this.step(this.focusOn(bounds));
+      await this.step(
+        playRevealEffect(this.effectLayer, bounds, () =>
+          this.showInformantReveal(targetId),
+        ),
+      );
+      await this.step(this.wait(DEATH_SCENE.holdMs));
+      // 알림창은 월드 가운데에 그려지므로 카메라를 되돌린 뒤에 띄운다.
+      await this.step(this.resetCamera());
+    }
+    this.showInformantReveal(targetId);
+
+    if (player) {
+      await this.step(
+        this.announce(informantRevealContent(player, { team, role })),
+      );
+    }
+  }
+
+  private showInformantReveal(playerId: PlayerId) {
+    if (!this.unrevealedInformantIds.delete(playerId)) return;
+    this.updateSeats();
+  }
+
+  /**
+   * 엔지니어 장비를 단 플레이어에게 카메라를 당겨 장비가 떨어지는 모습과 불빛을 보여 주고,
+   * 카메라를 되돌린 뒤 지난밤 능력 사용 여부를 알린다.
+   */
+  private async playEngineerDetection({
+    targetId,
+    usedAbility,
+  }: EngineerDetection) {
+    const seat = this.seats.get(targetId);
+    const player = readVillageState(this.registry).players.find(
+      ({ id }) => id === targetId,
+    );
+
+    if (seat && !this.reducedMotion) {
+      await this.step(this.focusOn(seat.seatBounds));
+      this.devicesRevealed = true;
+      this.updateDevices(true);
+      await this.step(
+        this.wait(ENGINEER_DEVICE.dropMs + ENGINEER_SCENE.holdMs),
+      );
+      await this.step(this.resetCamera());
+    }
+    this.devicesRevealed = true;
+    this.updateDevices(true);
+
+    if (player) {
+      await this.step(
+        this.announce(engineerDetectionContent(player, usedAbility)),
+      );
+    }
+  }
+
+  /**
    * 결과 연출을 이번 페이즈에 한 번만 시작하고, 끝날 때까지(진영 알림 포함) 타이머를 숨긴다.
    * 도중에 페이즈가 바뀌면 남은 단계를 건너뛴다. 연출이 남긴 상태는 cancelSequence가 되돌린다.
    */
@@ -517,13 +650,15 @@ export class VillageScene extends Phaser.Scene {
 
   /**
    * 진행 중인 결과 연출을 멈추고 연출이 바꿔 둔 카메라·타이머를 되돌린다.
-   * 아직 연출하지 못한 사망자는 바로 쓰러진 모습으로 그리도록 목록을 비운다.
+   * 아직 연출하지 못한 사망자는 바로 쓰러진 모습으로, 밀고자 공개 대상은 바로 직업 표시를 띄운 모습으로 그리도록 목록을 비운다.
    * 이미 띄운 알림창은 스스로 줄을 세우므로 그대로 둔다.
    */
   private cancelSequence() {
     this.sequenceId += 1;
     this.resultPlayed = false;
     this.unrevealedDeathIds.clear();
+    this.unrevealedInformantIds.clear();
+    this.devicesRevealed = false;
     this.standingHunterId = null;
     this.phaseClock.setSuppressed(false);
 
@@ -787,7 +922,7 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /**
-   * 직업 공개·시장 발표·밤 능력·밤 결과·사격·사격 결과 페이즈에는 득표 수를 숨기고, 늑대 투표는 늑대 진영에게만 보여 준다.
+   * 직업 공개·시장 발표·밤 능력·밤 결과·사격·사격 결과·낮 공개 페이즈에는 득표 수를 숨기고, 늑대 투표는 늑대 진영에게만 보여 준다.
    * 고를 대상이 있을 때만 고를 수 없는 좌석을 흐리게 한다. 아무도 고를 수 없으면(능력 없음·제출 완료 등) 흐리게 하지 않는다.
    */
   private updateSeats() {
@@ -800,12 +935,20 @@ export class VillageScene extends Phaser.Scene {
       sedatedIds,
       knownWolfIds,
       investigations,
+      informantReveals,
     } = readVillageState(this.registry);
     const choosing = !!targetIds && targetIds.length > 0;
     // 같은 대상을 여러 번 조사했으면 뒤에 쌓인(마지막) 결과가 남는다.
-    const investigated = new Map(
-      investigations.map((result) => [result.targetId, result]),
-    );
+    // 밀고자 공개는 모두가 아는 최신 정보이므로 조사 결과보다 우선하되, 공개 연출 차례가 온 뒤에만 띄운다.
+    const investigated = new Map<
+      PlayerId,
+      Pick<InvestigationResult, 'team' | 'role'>
+    >([
+      ...investigations.map((result) => [result.targetId, result] as const),
+      ...informantReveals
+        .filter(({ targetId }) => !this.unrevealedInformantIds.has(targetId))
+        .map((reveal) => [reveal.targetId, reveal] as const),
+    ]);
 
     this.seats.forEach((seat, playerId) => {
       seat.render({
@@ -816,6 +959,7 @@ export class VillageScene extends Phaser.Scene {
           phase !== 'NIGHT_RESULT' &&
           phase !== 'ROLE_REVEAL' &&
           phase !== 'MAYOR_RESULT' &&
+          phase !== 'DAY_ANNOUNCE' &&
           !(phase && (SHOOTING_WEAPONS[phase] || SHOT_RESULT_WEAPONS[phase])),
         selected: playerId === selectedTargetId,
         dimmed: choosing && !targetIds.includes(playerId),
@@ -830,12 +974,15 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /**
-   * DAY 페이즈에 엔지니어 감지 대상(사망자 포함) 좌석에 장비를 달고, DAY가 끝나면 뗀다.
+   * 엔지니어 감지 대상(사망자 포함) 좌석에 장비를 달고, DAY가 끝나면 뗀다.
+   * DAY_ANNOUNCE에는 연출에서 장비를 보여 줄 차례가 온 뒤부터 단다.
    * animate면 위에서 떨어지며 달리고 서서히 사라지며, 아니면(재접속 등으로 다시 그릴 때) 바로 최종 상태로 보여 준다.
    */
   private updateDevices(animate: boolean) {
     const { phase, engineerDetections } = readVillageState(this.registry);
-    const detections = phase === 'DAY' ? engineerDetections : [];
+    const shown =
+      phase === 'DAY' || (phase === 'DAY_ANNOUNCE' && this.devicesRevealed);
+    const detections = shown ? engineerDetections : [];
     const motion = {
       animate: animate && !this.reducedMotion,
       blink: !this.reducedMotion,

@@ -19,6 +19,7 @@ export type Phase =
   | 'HUNTER_RESULT'
   | 'DICTATOR'
   | 'DICTATOR_RESULT'
+  | 'DAY_ANNOUNCE' // 감염 공지·밀고자 공개·엔지니어 감지 결과 연출
   | 'DAY' // 토론 + 투표 통합
   | 'VOTE_RESULT'
   | 'GAME_OVER';
@@ -257,9 +258,9 @@ export interface PublicGameState {
   dayVote: PublicDayVote | null;
   /** 검은 늑대에게 감염된 사용자가 있으면 true. */
   infectionNotice: boolean;
-  /** DAY 시작 전에는 빈 배열. 블라인드 모드에서도 공개. */
+  /** DAY_ANNOUNCE 시작 전에는 빈 배열. 블라인드 모드에서도 공개. */
   informantReveals: InformantReveal[];
-  /** DAY 시작 전에는 빈 배열. 감지 대상과 사용 여부만 공개. */
+  /** DAY_ANNOUNCE 시작 전에는 빈 배열. 감지 대상과 사용 여부만 공개. */
   engineerDetections: EngineerDetection[];
   lastNightResult: PublicNightResult | null;
   lastVoteResult: PublicVoteResult | null;

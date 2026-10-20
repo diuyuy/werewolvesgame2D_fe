@@ -1,5 +1,6 @@
 import type {
   EngineerDetection,
+  InformantReveal,
   InvestigationResult,
   Phase,
   PlayerId,
@@ -47,10 +48,17 @@ export interface VillageRegistry {
    */
   phaseEndsAt: Timestamp | null;
   /**
-   * DAY 페이즈의 엔지니어 감지 결과. 대상 좌석에 장비를 달고, 지난밤 능력을 썼으면 파란 불빛을 깜빡인다.
-   * DAY가 시작되면 장비가 떨어지며 달리고, DAY가 끝나면 사라진다.
+   * DAY_ANNOUNCE·DAY 페이즈의 엔지니어 감지 결과. 대상 좌석에 장비를 달고, 지난밤 능력을 썼으면 파란 불빛을 깜빡인다.
+   * DAY_ANNOUNCE 연출에서 대상에게 카메라를 당겨 장비가 떨어지며 달리고, DAY가 끝나면 사라진다.
    */
   engineerDetections: EngineerDetection[];
+  /** 검은 늑대에게 감염된 플레이어가 있는지. DAY_ANNOUNCE 연출에서 누구인지 밝히지 않고 알린다. */
+  infectionNotice: boolean;
+  /**
+   * 밀고자가 공개한 플레이어의 진영과 직업. DAY_ANNOUNCE 연출에서 차례로 대상에게 카메라를 당겨 알리고,
+   * 이후 대상 머리 위에 직업 표시를 띄운다.
+   */
+  informantReveals: InformantReveal[];
   /**
    * 내가 늑대 진영(하얀 늑대 포함)이면 서로 아는 늑대 진영 플레이어. 페이즈와 관계없이 이름을 붉은 글자로 그린다.
    * 늑대 진영이 아니면 빈 배열.
@@ -95,6 +103,8 @@ export const REGISTRY_KEYS = {
   sedatedIds: 'sedatedIds',
   phaseEndsAt: 'phaseEndsAt',
   engineerDetections: 'engineerDetections',
+  infectionNotice: 'infectionNotice',
+  informantReveals: 'informantReveals',
   knownWolfIds: 'knownWolfIds',
   targetIds: 'targetIds',
   investigations: 'investigations',

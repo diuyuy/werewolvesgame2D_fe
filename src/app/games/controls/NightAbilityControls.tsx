@@ -18,11 +18,8 @@ import {
   findAbilityOption,
   type AbilityOption,
 } from '../nightAbility';
-import {
-  BOTTOM_ACTION_ICON,
-  BOTTOM_ACTION_POSITION,
-  BOTTOM_ACTION_ROW,
-} from './bottomAction';
+import { BOTTOM_ACTION_ICON, BOTTOM_ACTION_ROW } from './bottomAction';
+import { BottomNotice } from './BottomNotice';
 
 interface NightAbilityControlsProps {
   ability: PrivateAbilityView | null;
@@ -47,20 +44,6 @@ const ABILITY_VARIANTS: Partial<
   WIZARD_GUESS: 'danger',
   WHITE_WOLF_KILL: 'danger',
 };
-
-/** 버튼 줄과 같은 자리(하단 가운데, 높이가 낮으면 우측 하단)에 띄우는 안내 문구. */
-function Notice({ children }: { children: string }) {
-  return (
-    <p
-      className={cn(
-        BOTTOM_ACTION_POSITION,
-        'w-max max-w-[calc(100%-2rem)] rounded-control border-3 border-line bg-surface px-4 py-2 text-center font-display text-body text-text shadow-chunky roomy:px-5 roomy:text-lead',
-      )}
-    >
-      {children}
-    </p>
-  );
-}
 
 function guessLabel(guess: WizardGuess) {
   return guess.kind === 'TEAM'
@@ -93,14 +76,19 @@ export function NightAbilityControls({
     players.find(({ id }) => id === playerId)?.nickname ?? playerId;
 
   if (sedated) {
-    return <Notice>마취되어 오늘 밤에는 능력을 사용할 수 없습니다.</Notice>;
+    return (
+      <BottomNotice>
+        마취되어 오늘 밤에는 능력을 사용할 수 없습니다.
+      </BottomNotice>
+    );
   }
   if (!ability.availableTonight) {
-    return <Notice>오늘 밤에는 능력을 사용할 수 없습니다.</Notice>;
+    return <BottomNotice>오늘 밤에는 능력을 사용할 수 없습니다.</BottomNotice>;
   }
   if (night.ready) {
     const action = night.submittedAction;
-    if (!action) return <Notice>오늘 밤에는 능력을 사용하지 않습니다.</Notice>;
+    if (!action)
+      return <BottomNotice>오늘 밤에는 능력을 사용하지 않습니다.</BottomNotice>;
 
     const option = findAbilityOption(ability.role, action);
     const detail = [
@@ -108,7 +96,7 @@ export function NightAbilityControls({
       'guess' in action ? guessLabel(action.guess) : null,
     ].filter(Boolean);
     return (
-      <Notice>{`${option?.label ?? '능력 사용'} 완료${detail.length ? ` · ${detail.join(' · ')}` : ''}`}</Notice>
+      <BottomNotice>{`${option?.label ?? '능력 사용'} 완료${detail.length ? ` · ${detail.join(' · ')}` : ''}`}</BottomNotice>
     );
   }
 

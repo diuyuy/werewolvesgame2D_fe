@@ -4,6 +4,7 @@ import { cssColor, cssVar } from '@/game/theme';
 import { ROLE_DESCRIPTIONS, ROLE_LABELS, TEAM_DESCRIPTIONS } from '@/lib/roles';
 import type {
   IndependentRole,
+  InformantReveal,
   PublicPlayer,
   RoleId,
   Team,
@@ -63,6 +64,81 @@ function independentRoleLabel(
   };
 }
 
+/**
+ * 직업 이름을 진영색으로 알리는 강조 문구. 독립 진영은 독립 직업으로,
+ * 직업이 없는 일반 시민·늑대인간은 진영으로 알린다.
+ */
+function roleLabel(
+  team: Team,
+  role: RoleId | null,
+): NonNullable<AnnouncementContent['label']> {
+  if (!role) return TEAM_LABELS[team];
+  if (isIndependentRole(role)) return independentRoleLabel(role);
+  return {
+    text: ROLE_LABELS[role],
+    color: TEAM_COLORS[team],
+    icon: ROLE_ICONS[role],
+  };
+}
+
+/** 플레이어 망토색 캐릭터. 사망자는 쓰러진 모습으로 그린다. */
+function playerCharacter(
+  player: PublicPlayer,
+): NonNullable<AnnouncementContent['character']> {
+  return {
+    cloak: SEAT_CLOAKS[player.seatIndex % SEAT_CLOAKS.length],
+    dead: !player.alive,
+  };
+}
+
+/** 검은 늑대에게 감염된 플레이어가 있음을 알리는 내용. 누구인지는 밝히지 않는다. */
+export function infectionNoticeContent(): AnnouncementContent {
+  return {
+    title: '누군가 검은 늑대에게 감염되었습니다.',
+    message: '감염된 플레이어는 이제 늑대인간 진영입니다.',
+    label: {
+      text: '감염',
+      color: '--blood',
+      icon: ROLE_ICONS.BLACK_WOLF,
+    },
+  };
+}
+
+/**
+ * 밀고자가 공개한 플레이어의 진영과 직업을 알리는 내용.
+ * 직업이 있으면 직업 위에 진영을 함께 적고, 없으면 진영만 알린다.
+ */
+export function informantRevealContent(
+  player: PublicPlayer,
+  { team, role }: Pick<InformantReveal, 'team' | 'role'>,
+): AnnouncementContent {
+  return {
+    title: `밀고자가 ${player.nickname}의 정체를 밝혔습니다.`,
+    message:
+      role && !isIndependentRole(role)
+        ? `${TEAM_LABELS[team].text} 진영의`
+        : undefined,
+    character: playerCharacter(player),
+    label: roleLabel(team, role),
+  };
+}
+
+/** 엔지니어 장비가 감지한 플레이어의 지난밤 능력 사용 여부를 알리는 내용. */
+export function engineerDetectionContent(
+  player: PublicPlayer,
+  usedAbility: boolean,
+): AnnouncementContent {
+  return {
+    title: `${player.nickname}의 지난밤 능력은`,
+    character: playerCharacter(player),
+    label: {
+      text: usedAbility ? '사용함' : '사용하지 않음',
+      color: usedAbility ? '--arcane' : '--text-muted',
+      icon: ROLE_ICONS.ENGINEER,
+    },
+  };
+}
+
 /** 사망한 플레이어의 진영을 알리는 내용. */
 export function teamRevealContent(
   player: PublicPlayer,
@@ -109,15 +185,7 @@ export function roleRevealContent({
     character: player && {
       cloak: SEAT_CLOAKS[player.seatIndex % SEAT_CLOAKS.length],
     },
-    label: independent
-      ? independentRoleLabel(independent)
-      : role
-        ? {
-            text: ROLE_LABELS[role],
-            color: TEAM_COLORS[team],
-            icon: ROLE_ICONS[role],
-          }
-        : TEAM_LABELS[team],
+    label: roleLabel(team, role),
     autoCloseMs: null,
   };
 }
