@@ -136,12 +136,16 @@ export default function GameScreen({
     };
   }, [game, isHost]);
 
+  // 죽은 플레이어에게는 투표·능력 사용 버튼을 보여 주지 않는다.
+  const isDead = players.find(({ id }) => id === myId)?.alive === false;
+
   const isNight = phase === 'WOLF_VOTE' || phase === 'NIGHT_ABILITY';
   // 시장 선거도 낮 투표와 같은 화면으로 투표한다. 단, 시장 선거는 건너뛸 수 없다.
   const isMayorElection = phase === 'MAYOR_ELECTION';
   // 늑대 투표는 늑대 진영에게만 투표하기 버튼을 보여 주며, 건너뛸 수 없다.
   const isWolfVoting = phase === 'WOLF_VOTE' && canWolfVote;
-  const isVoting = phase === 'DAY' || isMayorElection || isWolfVoting;
+  const isVoting =
+    !isDead && (phase === 'DAY' || isMayorElection || isWolfVoting);
   const canSkip = phase === 'DAY';
 
   // 제출한 요청의 응답을 기다리는 동안 제출 버튼을 막아 두 번 보내지 않게 한다.
@@ -190,7 +194,7 @@ export default function GameScreen({
         onShoot={shoot}
       />
 
-      {phase === 'NIGHT_ABILITY' && (
+      {phase === 'NIGHT_ABILITY' && !isDead && (
         <NightAbilityControls
           // 직업이 바뀌면(감염 등) 마법사 추측 창 등 이전 직업의 입력 상태를 버린다.
           key={ability?.role ?? 'NONE'}

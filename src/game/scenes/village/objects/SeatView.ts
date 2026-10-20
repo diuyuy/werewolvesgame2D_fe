@@ -85,6 +85,8 @@ export class SeatView {
   private bobPhase: number;
   private ring: Phaser.GameObjects.Graphics;
   private count: Phaser.GameObjects.Text;
+  /** 마지막으로 받은 득표 수. 쓰러질 때 글자를 다시 쓰는 데 쓴다. */
+  private votes: number | null = null;
   private namePlate: NamePlate;
   /** 마취 아이콘. 들썩이지 않도록 캐릭터 그림이 아닌 캐릭터 컨테이너에 둔다. */
   private sedatedBadge: Phaser.GameObjects.Image;
@@ -208,9 +210,9 @@ export class SeatView {
     wolf,
     investigation,
   }: SeatViewState) {
-    this.count
-      .setText(votes === null ? '-' : formatVotes(votes))
-      .setVisible(showCount);
+    this.votes = votes;
+    this.renderCount();
+    this.count.setVisible(showCount);
     this.ring.setVisible(selected);
     // 마취 아이콘·직업 표시는 고를 수 없어도 읽을 수 있도록 흐리게 하지 않는다.
     const alpha = dimmed ? SEAT_DIM.alpha : 1;
@@ -220,6 +222,14 @@ export class SeatView {
     this.namePlate.setHighlighted(voted).setWolf(wolf);
     this.setRoleBadge(investigation);
     this.sedatedBadge.setVisible(sedated).setY(this.sedatedBadgeY);
+  }
+
+  /** 그루터기 윗면 글자. 사망한 좌석은 득표 수 대신 X를 쓴다. */
+  private renderCount() {
+    const { votes } = this;
+    this.count.setText(
+      this.dead ? 'X' : votes === null ? '-' : formatVotes(votes),
+    );
   }
 
   /** 직업 표시를 달거나(조사 결과) 뗀다(null). 진영·직업이 그대로면 다시 그리지 않는다. */
@@ -356,6 +366,7 @@ export class SeatView {
           ease: 'Quad.easeIn',
           onComplete: () => {
             this.setDead(true);
+            this.renderCount();
             this.sprite.setAngle(0).setScale(1.12, 0.84);
           },
         },
