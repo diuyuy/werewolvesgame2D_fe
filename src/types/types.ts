@@ -49,7 +49,7 @@ export type DeathCause =
   | 'DAY_VOTE'
   | 'HUNTER_SHOT'
   | 'DICTATOR_SHOT'
-  | 'DICTATOR_BACKFIRE' // 독재자가 시민을 쏴서 본인도 사망
+  | 'DICTATOR_BACKFIRE' // 독재자가 시민을 쏘거나 시간 내 미사격하여 본인 사망
   | 'WIZARD_GUESS'
   | 'WIZARD_BACKFIRE'; // 마법사 추측 실패
 
@@ -212,9 +212,9 @@ export interface PublicVoteResult {
 /** 사격 결과. HUNTER_RESULT / DICTATOR_RESULT 페이즈에 공개한다. */
 export interface PublicShotResult {
   shooterId: PlayerId;
-  /** 사격 포기면 null. */
+  /** 사격 포기(독재자는 시간 내 미사격)면 null. */
   targetId: PlayerId | null;
-  /** 이번 사격으로 사망한 플레이어. 사격 포기면 빈 배열. */
+  /** 이번 사격으로 사망한 플레이어. 사냥꾼의 사격 포기면 빈 배열, 독재자의 미사격이면 독재자 본인(역효과)만 담긴다. */
   deaths: PublicDeath[];
 }
 

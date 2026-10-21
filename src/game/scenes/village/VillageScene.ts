@@ -504,7 +504,7 @@ export class VillageScene extends Phaser.Scene {
       this.buildSeats();
 
       // 블라인드 모드면 진영을 알 수 없으므로 알리지 않는다.
-      // 역효과로 죽은 독재자는 사격으로 이미 정체가 드러났으므로 알리지 않는다.
+      // 역효과로 죽은 독재자는 사격 페이즈에서 이미 정체가 드러났으므로 알리지 않는다.
       // 사냥꾼은 밤 사망과 같이 사냥꾼 페이즈를 기다리므로 알리지 않는다.
       for (const { playerId, team, independentRole, isHunter } of deaths) {
         const player = players.find(({ id }) => id === playerId);
@@ -639,6 +639,7 @@ export class VillageScene extends Phaser.Scene {
 
   /**
    * 결과 연출을 이번 페이즈에 한 번만 시작하고, 끝날 때까지(진영 알림 포함) 타이머를 숨긴다.
+   * (결과 페이즈에는 연출이 끝나도 PhaseClock이 페이즈 내내 타이머를 숨긴다.)
    * 도중에 페이즈가 바뀌면 남은 단계를 건너뛴다. 연출이 남긴 상태는 cancelSequence가 되돌린다.
    */
   private async runSequence(sequence: () => Promise<void>) {
@@ -685,7 +686,7 @@ export class VillageScene extends Phaser.Scene {
   /**
    * 카메라를 당기지 않고 제자리에서 사격 반동과 대상의 피격 효과(화면 흔들림 포함)를 함께 보여 준다.
    * 대상이 쓰러지면 사격자가 총을 내려놓고, 이미 죽은 사격자(사냥꾼)면 이어서 쓰러진다.
-   * 독재자가 시민을 쐈으면(역효과) 총을 내려놓는 대신 손에서 총이 터지고 쓰러진다.
+   * 독재자가 시민을 쐈거나 시간 내 쏘지 않았으면(역효과) 총을 내려놓는 대신 손에서 총이 터지고 쓰러진다.
    * 독재자에게 맞은 사냥꾼은 쓰러지는 대신 장총을 든다.
    */
   private async playShot(
