@@ -57,6 +57,17 @@ export const STUMP_BOUNDS: Rect = {
 };
 /** 그루터기 클릭 영역 = 불투명 영역 (원본 텍스처 px). */
 export const STUMP_HIT_AREA = new Phaser.Geom.Rectangle(23, 30, 167, 114);
+/**
+ * 캐릭터·그루터기 발밑에 깔리는 그림자 타원 (월드 px, 중심은 각 원점 기준).
+ * 배경의 나무·바위처럼 바닥에 붙어 보이게 한다. 쓰러진 캐릭터는 옆으로 누워 더 넓게 깐다.
+ */
+export const GROUND_SHADOW = {
+  color: '--bark',
+  alpha: 0.3,
+  character: { y: 0, width: 44, height: 12 },
+  deadCharacter: { y: -2, width: 72, height: 14 },
+  stump: { y: -2, width: 104, height: 22 },
+};
 /** 선택된 그루터기 바닥에 깔리는 불빛 타원 (월드 px). */
 export const SELECTION_RING = { width: 120, height: 36 };
 /** 대상을 고르는 중에 고를 수 없는 좌석(캐릭터·그루터기·이름표)의 투명도. */

@@ -12,6 +12,7 @@ import {
   CHARACTER_SCALE,
   DEATH_SCENE,
   ENGINEER_DEVICE,
+  GROUND_SHADOW,
   IDLE_BOB,
   NAME_PLATE_GAP,
   ROLE_BADGE,
@@ -75,6 +76,9 @@ export class SeatView {
 
   /** 들썩임을 적용할 캐릭터 그림. */
   private sprite: Phaser.GameObjects.Container;
+  /** 캐릭터 발밑 그림자. 들썩이지 않도록 캐릭터 그림이 아닌 캐릭터 컨테이너에 둔다. */
+  private characterShadow: Phaser.GameObjects.Graphics;
+  private stumpShadow: Phaser.GameObjects.Graphics;
   private body: Phaser.GameObjects.Image;
   private detail: Phaser.GameObjects.Image;
   private cloakColor: number;
@@ -122,6 +126,7 @@ export class SeatView {
     this.detail = detail;
     this.cloakColor = cloakColor;
     this.sprite = new Phaser.GameObjects.Container(scene, 0, 0, [body, detail]);
+    this.characterShadow = new Phaser.GameObjects.Graphics(scene);
     this.setDead(this.dead);
     const { offset, scale } = SEDATED_BADGE;
     this.sedatedBadge = new Phaser.GameObjects.Image(
@@ -134,6 +139,7 @@ export class SeatView {
       .setScale(scale)
       .setVisible(false);
     this.character = new Phaser.GameObjects.Container(scene, x, y, [
+      this.characterShadow,
       this.sprite,
       this.sedatedBadge,
     ]);
@@ -153,6 +159,9 @@ export class SeatView {
           onStumpClick(player.id);
         });
     }
+
+    this.stumpShadow = new Phaser.GameObjects.Graphics(scene);
+    drawGroundShadow(this.stumpShadow, GROUND_SHADOW.stump);
 
     // 선택 불빛은 미리 그려 두고 표시 여부만 바꾼다.
     this.ring = new Phaser.GameObjects.Graphics(scene).setVisible(false);
@@ -193,7 +202,7 @@ export class SeatView {
       scene,
       x + distance * cos,
       y + distance * sin,
-      [this.ring, stumpImage, this.count, this.namePlate],
+      [this.stumpShadow, this.ring, stumpImage, this.count, this.namePlate],
     );
     this.stumpImage = stumpImage;
     this.deviceAnchor = deviceAnchor(player.seatIndex, facingLeft);
@@ -217,6 +226,8 @@ export class SeatView {
     // 마취 아이콘·직업 표시는 고를 수 없어도 읽을 수 있도록 흐리게 하지 않는다.
     const alpha = dimmed ? SEAT_DIM.alpha : 1;
     this.sprite.setAlpha(alpha);
+    this.characterShadow.setAlpha(alpha);
+    this.stumpShadow.setAlpha(alpha);
     this.stumpImage.setAlpha(alpha);
     this.namePlate.setAlpha(alpha);
     this.namePlate.setHighlighted(voted).setWolf(wolf);
@@ -468,9 +479,13 @@ export class SeatView {
     this.weapon?.face(left);
   }
 
-  /** 서 있는 그림과 쓰러진 그림을 바꾼다. */
+  /** 서 있는 그림과 쓰러진 그림(그림자 크기 포함)을 바꾼다. */
   private setDead(dead: boolean) {
     this.dead = dead;
+    drawGroundShadow(
+      this.characterShadow,
+      dead ? GROUND_SHADOW.deadCharacter : GROUND_SHADOW.character,
+    );
     this.body.setTexture(
       dead ? TEXTURES.villagerDeadBody : TEXTURES.villagerIdleBody,
     );
@@ -478,6 +493,17 @@ export class SeatView {
       dead ? TEXTURES.villagerDeadDetail : TEXTURES.villagerIdleDetail,
     );
   }
+}
+
+/** 원점 기준 바닥 그림자 타원을 다시 그린다. */
+function drawGroundShadow(
+  graphics: Phaser.GameObjects.Graphics,
+  { y, width, height }: { y: number; width: number; height: number },
+) {
+  graphics
+    .clear()
+    .fillStyle(cssColor(GROUND_SHADOW.color), GROUND_SHADOW.alpha)
+    .fillEllipse(0, y, width, height);
 }
 
 /** 캐릭터 발 기준의 캐릭터 영역. 왼쪽을 보면 좌우를 뒤집는다. */
