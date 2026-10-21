@@ -37,7 +37,7 @@ export const CLEARING = { x: 830, y: 500 };
 export const CHARACTER_RING = { rx: 440, ry: 165 };
 
 export const CHARACTER_SCALE = 0.5;
-export const STUMP_SCALE = 0.6;
+export const STUMP_SCALE = 0.5;
 /** 그루터기 이미지에서 바닥(원점)부터 윗면 중앙까지의 거리 (원본 px). */
 export const STUMP_TOP_OFFSET = 70;
 
@@ -66,10 +66,10 @@ export const GROUND_SHADOW = {
   alpha: 0.3,
   character: { y: 0, width: 44, height: 12 },
   deadCharacter: { y: -2, width: 72, height: 14 },
-  stump: { y: -2, width: 104, height: 22 },
+  stump: { y: -2, width: 86, height: 18 },
 };
 /** 선택된 그루터기 바닥에 깔리는 불빛 타원 (월드 px). */
-export const SELECTION_RING = { width: 120, height: 36 };
+export const SELECTION_RING = { width: 100, height: 30 };
 /** 대상을 고르는 중에 고를 수 없는 좌석(캐릭터·그루터기·이름표)의 투명도. */
 export const SEAT_DIM = { alpha: 0.4 };
 /** 사격 페이즈에 사격자가 드는 무기. */
@@ -221,7 +221,7 @@ export const ENGINEER_DEVICE = {
   /** 렌즈 중심 (원본 px). 불빛을 렌즈에 맞춰 키운다. */
   lens: { x: 288, y: 331 },
   /** 그루터기 원점 기준. 득표 수·이름표를 가리지 않도록 오른쪽 아래 옆면에 반쯤 걸친다. */
-  stumpAnchor: { x: STUMP_BOUNDS.right - 10, y: STUMP_BOUNDS.bottom },
+  stumpAnchor: { x: STUMP_BOUNDS.right - 8, y: STUMP_BOUNDS.bottom },
   /** 캐릭터 발 기준. 바라보는 쪽 발치 옆. */
   avatarAnchor: { x: CHARACTER_BOUNDS.right + 6, y: 2 },
   /** 좌석 번호별 추가 오프셋 (월드 px, 뒤집지 않음). */
@@ -248,7 +248,7 @@ export const NIGHT = {
   glowSteps: 8,
 };
 /** 캐릭터와 그루터기(이름표 포함) 사이 최소 간격. */
-export const SEAT_GAP = 10;
+export const SEAT_GAP = 16;
 /** 그루터기 윗부분과 이름표 사이 간격. */
 export const NAME_PLATE_GAP = 4;
 export const NAME_PLATE_SHADOW = 3;
