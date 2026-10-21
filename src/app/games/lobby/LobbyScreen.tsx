@@ -91,6 +91,7 @@ export function LobbyScreen({ lobby }: LobbyScreenProps) {
         notReadyCount={notReadyCount}
         issueCount={issues.length}
         ready={ready}
+        shortcutDisabled={editingProfile || confirmingClose}
         onStart={actions.start}
         onToggleReady={() => actions.setReady(!ready)}
       />

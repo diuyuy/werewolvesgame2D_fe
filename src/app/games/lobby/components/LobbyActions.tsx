@@ -1,6 +1,8 @@
 import { Button } from '@/components/Button';
 import { cn } from '@/lib/cn';
 import { Check, Play, X } from 'lucide-react';
+import { SpaceHint } from '../../controls/SpaceHint';
+import { useSpaceShortcut } from '../../hooks/useSpaceShortcut';
 
 interface LobbyActionsProps {
   isHost: boolean;
@@ -14,6 +16,8 @@ interface LobbyActionsProps {
   issueCount: number;
   /** 내가 준비했는지. 방장은 쓰지 않는다. */
   ready: boolean;
+  /** 대화상자가 떠 있는 동안 등 스페이스바로 누르지 않아야 할 때. */
+  shortcutDisabled?: boolean;
   onStart: () => void;
   onToggleReady: () => void;
   className?: string;
@@ -31,10 +35,20 @@ export function LobbyActions({
   notReadyCount,
   issueCount,
   ready,
+  shortcutDisabled = false,
   onStart,
   onToggleReady,
   className,
 }: LobbyActionsProps) {
+  // 스페이스바로도 시작·준비 버튼을 누를 수 있다.
+  useSpaceShortcut(
+    shortcutDisabled || (isHost && !canStart)
+      ? null
+      : isHost
+        ? onStart
+        : onToggleReady,
+  );
+
   const status = isHost
     ? unsaved
       ? '바꾼 설정을 먼저 저장해 주세요'
@@ -64,17 +78,22 @@ export function LobbyActions({
         <Button
           variant="primary"
           fullWidth
+          className="relative"
           disabled={!canStart}
+          aria-keyshortcuts="Space"
           onClick={onStart}
         >
           <Play className="size-5" aria-hidden />
           게임 시작
+          <SpaceHint />
         </Button>
       ) : (
         <Button
           variant={ready ? 'light' : 'primary'}
           fullWidth
+          className="relative"
           aria-pressed={ready}
+          aria-keyshortcuts="Space"
           onClick={onToggleReady}
         >
           {ready ? (
@@ -83,6 +102,7 @@ export function LobbyActions({
             <Check className="size-5" aria-hidden />
           )}
           {ready ? '준비 취소' : '준비'}
+          <SpaceHint />
         </Button>
       )}
     </section>
