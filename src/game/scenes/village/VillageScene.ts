@@ -293,6 +293,7 @@ export class VillageScene extends Phaser.Scene {
       if (key === REGISTRY_KEYS.players) {
         this.updateDevices(false);
         void this.playMayorResult();
+        void this.playMayorSuccessionResult();
         this.playRoleReveal();
       }
     } else if (key === REGISTRY_KEYS.phase) {
@@ -319,6 +320,7 @@ export class VillageScene extends Phaser.Scene {
       this.playRoleReveal();
       this.playPhaseStart();
       void this.playMayorResult();
+      void this.playMayorSuccessionResult();
       void this.playNightResult();
       void this.playVoteResult();
       void this.playShotResult();
@@ -336,6 +338,8 @@ export class VillageScene extends Phaser.Scene {
       void this.playVoteResult();
     } else if (key === REGISTRY_KEYS.lastShotResult) {
       void this.playShotResult();
+    } else if (key === REGISTRY_KEYS.mayorSuccessorId) {
+      void this.playMayorSuccessionResult();
     } else if (key === REGISTRY_KEYS.engineerDetections) {
       void this.playDayAnnounce();
       this.updateDevices(true);
@@ -415,6 +419,28 @@ export class VillageScene extends Phaser.Scene {
     await this.runSequence(async () => {
       await this.step(
         this.announce({ title: `${mayor.nickname}님이 시장이 되었습니다.` }),
+      );
+    });
+  }
+
+  /**
+   * MAYOR_SUCCESSION_RESULT 페이즈에 이전 시장이 지명한 새 시장을 알린다.
+   * 직접 지명했는지 랜덤 지명인지는 구분하지 않는다.
+   * 페이즈와 지명 결과 중 어느 쪽이 먼저 들어와도 둘 다 갖춰지면 한 번만 시작한다.
+   */
+  private async playMayorSuccessionResult() {
+    const { phase, players, mayorSuccessorId } = readVillageState(
+      this.registry,
+    );
+    const successor = players.find(({ id }) => id === mayorSuccessorId);
+    if (phase !== 'MAYOR_SUCCESSION_RESULT' || !successor || this.resultPlayed)
+      return;
+
+    await this.runSequence(async () => {
+      await this.step(
+        this.announce({
+          title: `${successor.nickname}님이 새 시장이 되었습니다.`,
+        }),
       );
     });
   }
@@ -941,7 +967,7 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /**
-   * 직업 공개·시장 발표·밤 능력·밤 결과·사격·사격 결과·낮 공개 페이즈에는 득표 수를 숨기고, 늑대 투표는 늑대 진영에게만 보여 준다.
+   * 직업 공개·시장 발표·시장 승계·밤 능력·밤 결과·사격·사격 결과·낮 공개 페이즈에는 득표 수를 숨기고, 늑대 투표는 늑대 진영에게만 보여 준다.
    * 고를 대상이 있을 때만 고를 수 없는 좌석을 흐리게 한다. 아무도 고를 수 없으면(능력 없음·제출 완료 등) 흐리게 하지 않는다.
    */
   private updateSeats() {
@@ -978,6 +1004,8 @@ export class VillageScene extends Phaser.Scene {
           phase !== 'NIGHT_RESULT' &&
           phase !== 'ROLE_REVEAL' &&
           phase !== 'MAYOR_RESULT' &&
+          phase !== 'MAYOR_SUCCESSION' &&
+          phase !== 'MAYOR_SUCCESSION_RESULT' &&
           phase !== 'DAY_ANNOUNCE' &&
           !(phase && (SHOOTING_WEAPONS[phase] || SHOT_RESULT_WEAPONS[phase])),
         selected: playerId === selectedTargetId,

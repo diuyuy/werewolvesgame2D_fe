@@ -28,6 +28,8 @@ export type Phase =
   | 'ROLE_REVEAL'
   | 'MAYOR_ELECTION'
   | 'MAYOR_RESULT'
+  | 'MAYOR_SUCCESSION'
+  | 'MAYOR_SUCCESSION_RESULT'
   | 'WOLF_VOTE'
   | 'NIGHT_ABILITY'
   | 'NIGHT_RESULT'
@@ -43,7 +45,7 @@ export type Phase =
 /** 타이머가 있는 페이즈 (방장이 시간 설정 가능). */
 export type TimedPhase = Extract<
   Phase,
-  'MAYOR_ELECTION' | 'WOLF_VOTE' | 'NIGHT_ABILITY' | 'DAY'
+  'MAYOR_ELECTION' | 'MAYOR_SUCCESSION' | 'WOLF_VOTE' | 'NIGHT_ABILITY' | 'DAY'
 >;
 export type Team = 'CITIZEN' | 'WEREWOLF' | 'INDEPENDENT';
 /** 시민 전용. */
@@ -264,6 +266,11 @@ export interface PublicGameState {
   mayorId: PlayerId | null;
   /** WOLF_VOTE / NIGHT_ABILITY 중 이번 밤 마취된 사용자. 그 외에는 빈 배열. */
   sedatedIds: PlayerId[];
+  /** 승계 진행·결과 페이즈에서만 공개. 지명 대상(successorId)은 결과 페이즈에서만 공개한다. */
+  mayorSuccession: {
+    previousMayorId: PlayerId;
+    successorId: PlayerId | null;
+  } | null;
   /** MAYOR_ELECTION 중 투표 완료자. */
   mayorElectionVotedIds: PlayerId[] | null;
   /** DAY 페이즈 중에만 값 존재. */
@@ -323,6 +330,11 @@ export interface PrivatePlayerState {
   night: PrivateNightView | null;
   myDayVote: VoteChoice | null;
   myMayorVote: PlayerId | null;
+  /** MAYOR_SUCCESSION 중 지명 권한자(사망한 이전 시장)에게만 제공. */
+  mayorNomination: {
+    submitted: boolean;
+    targetId: PlayerId | null;
+  } | null;
   /** 이번 밤 마취 상태. 낮 투표·사냥꾼 사격에는 영향 없음. */
   sedated: boolean;
   /** 기본 1 × 시장 가중치. */

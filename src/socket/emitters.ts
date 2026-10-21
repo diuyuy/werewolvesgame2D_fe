@@ -56,6 +56,8 @@ export const gameEmit = {
   sync: () => withAck<GameSyncPayload>(emit().emitWithAck('game:sync')),
   mayorVote: (targetId: PlayerId) =>
     withAck<void>(emit().emitWithAck('mayor:vote', { targetId })),
+  mayorNominate: (targetId: PlayerId) =>
+    withAck<void>(emit().emitWithAck('mayor:nominate', { targetId })),
   submitNightAction: (action: NightAction) =>
     withAck<NightSubmitActionAckData | undefined>(
       emit().emitWithAck('night:submitAction', { action }),

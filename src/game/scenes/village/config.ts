@@ -264,6 +264,8 @@ export const PHASE_NAMES: Record<Phase, string> = {
   ROLE_REVEAL: '직업 확인',
   MAYOR_ELECTION: '시장 선거',
   MAYOR_RESULT: '시장 발표',
+  MAYOR_SUCCESSION: '시장 승계',
+  MAYOR_SUCCESSION_RESULT: '시장 승계',
   WOLF_VOTE: '늑대 투표',
   NIGHT_ABILITY: '능력 사용',
   NIGHT_RESULT: '밤 결과',
@@ -279,6 +281,7 @@ export const PHASE_NAMES: Record<Phase, string> = {
 /** 결과를 보여 주는 페이즈. 연출이 끝난 뒤에도 페이즈가 끝날 때까지 타이머를 숨긴다. */
 export const CLOCK_HIDDEN_PHASES: ReadonlySet<Phase> = new Set([
   'MAYOR_RESULT',
+  'MAYOR_SUCCESSION_RESULT',
   'NIGHT_RESULT',
   'HUNTER_RESULT',
   'DICTATOR_RESULT',
@@ -287,6 +290,7 @@ export const CLOCK_HIDDEN_PHASES: ReadonlySet<Phase> = new Set([
 /** 페이즈가 시작될 때 알림창으로 띄우는 문구. */
 export const PHASE_START_TITLES: Partial<Record<Phase, string>> = {
   MAYOR_ELECTION: '시장 선거',
+  MAYOR_SUCCESSION: '시장 승계',
   DAY: '낮 투표 시작',
   WOLF_VOTE: '늑대인간 투표',
   NIGHT_ABILITY: '능력 사용',

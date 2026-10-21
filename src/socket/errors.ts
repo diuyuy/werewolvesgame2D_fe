@@ -35,6 +35,7 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
   ABILITY_UNAVAILABLE: '지금은 능력을 쓸 수 없어요',
   TARGET_BLOCKED: '이번에는 이 대상을 고를 수 없어요',
   NOT_SHOOTER: '사격할 수 있는 사람이 아니에요',
+  NOT_NOMINATOR: '시장을 지명할 수 있는 사람이 아니에요',
   CHAT_NOT_ALLOWED: '지금은 채팅할 수 없어요',
   CHAT_TOO_LONG: `채팅은 ${CHAT_MAX_LENGTH}자까지 쓸 수 있어요`,
   INTERNAL: '마을과 연락이 닿지 않아요. 잠시 후 다시 시도해 주세요',

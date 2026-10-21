@@ -47,6 +47,7 @@ export type ErrorCode =
   | 'ABILITY_UNAVAILABLE'
   | 'TARGET_BLOCKED'
   | 'NOT_SHOOTER'
+  | 'NOT_NOMINATOR'
   | 'CHAT_NOT_ALLOWED'
   | 'CHAT_TOO_LONG'
   | 'INTERNAL';
@@ -164,6 +165,11 @@ export interface MayorVotePayload {
   targetId: PlayerId;
 }
 
+export interface MayorNominatePayload {
+  /** 생존자만 가능. 첫 유효 제출 이후 변경 불가. */
+  targetId: PlayerId;
+}
+
 export interface NightSubmitActionPayload {
   /** null이면 능력 미사용 선택. 첫 성공 제출로 확정되며 변경 불가. */
   action: NightAction | null;
@@ -220,6 +226,8 @@ export interface ClientToServerEvents {
   /** 재접속/새로고침 시 전체 상태 재요청. */
   'game:sync': (ack: AckCallback<GameSyncPayload>) => void;
   'mayor:vote': (p: MayorVotePayload, ack: AckCallback) => void;
+  /** MAYOR_SUCCESSION에서 사망한 이전 시장만 허용. */
+  'mayor:nominate': (p: MayorNominatePayload, ack: AckCallback) => void;
   /** NIGHT_ABILITY에서만 허용. */
   'night:submitAction': (
     p: NightSubmitActionPayload,

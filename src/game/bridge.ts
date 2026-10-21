@@ -33,6 +33,8 @@ export interface VillageRegistry {
    * 사격자 사망(사냥꾼, 독재자 역효과) 후 진영 알림 순으로 보여 준다.
    */
   lastShotResult: PublicShotResult | null;
+  /** 시장 승계로 지명된 새 시장. MAYOR_SUCCESSION_RESULT 페이즈가 되면 새 시장을 알린다. */
+  mayorSuccessorId: PlayerId | null;
   /** HUNTER / DICTATOR 페이즈 사격자. 서 있는 모습(사냥꾼은 사망했어도)으로 무기를 들고, 고른 대상을 겨눈다. */
   shooterId: PlayerId | null;
   /**
@@ -100,6 +102,7 @@ export const REGISTRY_KEYS = {
   lastNightResult: 'lastNightResult',
   lastVoteResult: 'lastVoteResult',
   lastShotResult: 'lastShotResult',
+  mayorSuccessorId: 'mayorSuccessorId',
   shooterId: 'shooterId',
   aimTargetId: 'aimTargetId',
   sedatedIds: 'sedatedIds',

@@ -27,6 +27,8 @@ export interface GameActions {
   /** 시장 선거·늑대 투표·낮 투표 중 현재 페이즈에 맞는 투표를 보낸다. */
   vote: (vote: VoteChoice) => Promise<void>;
   submitNightAction: (action: NightAction) => Promise<void>;
+  /** 시장 승계 페이즈에 사망한 이전 시장이 후임 시장을 지명한다. */
+  nominate: (targetId: PlayerId) => Promise<void>;
   /** 사냥꾼·독재자 페이즈에 맞는 사격을 보낸다. */
   shoot: (targetId: PlayerId) => Promise<void>;
   /** 사냥꾼·독재자 페이즈에 지금 겨누는 대상을 다른 플레이어에게 알린다. 선택을 해제하면 null. */
@@ -60,6 +62,10 @@ const actions: GameActions = {
     if ('data' in res && res.data?.type === 'INVESTIGATION') {
       useGameStore.getState().addInvestigation(res.data.result);
     }
+  },
+
+  nominate: async (targetId) => {
+    await gameEmit.mayorNominate(targetId).then(toastAckError);
   },
 
   shoot: async (targetId) => {
@@ -180,6 +186,10 @@ export function useGame() {
     /** 늑대 진영(하얀 늑대 포함)이면서 마취되지 않았을 때만 늑대 투표를 할 수 있다. */
     canWolfVote: me.knownWolfIds !== null && !me.sedated,
     isShooter: me.isShooter,
+    /** 시장 승계 페이즈의 지명 권한자(사망한 이전 시장)에게만 값이 있다. */
+    mayorNomination: me.mayorNomination,
+    /** 시장 승계 결과 페이즈에 공개되는 새 시장. */
+    mayorSuccessorId: game.mayorSuccession?.successorId ?? null,
     lastNightResult: game.lastNightResult,
     lastVoteResult: game.lastVoteResult,
     lastShotResult: game.lastShotResult,
