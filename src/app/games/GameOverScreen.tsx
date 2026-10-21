@@ -109,7 +109,7 @@ export function GameOverScreen({
           </p>
         </header>
 
-        <ul className="-mx-1 flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-1 py-1 short:gap-1">
+        <ul className="-mx-1 flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto scrollbar-chunky px-1 py-1 short:gap-1">
           {rows.map(({ player, reveal, won }) => (
             <ResultRow
               key={player.id}

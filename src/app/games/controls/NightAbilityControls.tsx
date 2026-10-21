@@ -182,7 +182,7 @@ export function NightAbilityControls({
           role="dialog"
           aria-modal="true"
           aria-labelledby="wizard-guess-title"
-          className="flex max-h-full short:max-h-[85%] w-full max-w-md flex-col overflow-y-auto p-4 sm:p-5"
+          className="flex max-h-full short:max-h-[85%] w-full max-w-md flex-col overflow-y-auto scrollbar-chunky p-4 sm:p-5"
         >
           <CardHeader>
             <CardTitle id="wizard-guess-title">

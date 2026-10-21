@@ -85,7 +85,7 @@ export function ProfileDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/40 p-4"
+      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto scrollbar-chunky bg-ink/40 p-4"
       onClick={onClose}
     >
       <Card
