@@ -127,6 +127,7 @@ export const TEAM_COLORS: Record<Team, string> = {
 export const INDEPENDENT_ROLE_COLORS = {
   WHITE_WOLF: '--cloak-blue',
   WIZARD: '--arcane',
+  ASSASSIN: '--cloak-blue',
 } as const satisfies Partial<Record<RoleId, string>>;
 export function isIndependentRole(
   role: RoleId,
@@ -448,6 +449,27 @@ export const CLAW = {
   holdMs: 300,
   fadeMs: 300,
 };
+/**
+ * 암살자 단검: 회색 칼날 자국 하나가 캐릭터를 길고 가늘게 빠르게 가르고, 잿빛 파편이 흩날린다.
+ * 크기는 월드 px.
+ */
+export const DAGGER = {
+  length: 120,
+  width: 6,
+  outline: 2.5,
+  slashMs: 90,
+  shakeIntensity: 0.003,
+  particles: {
+    count: 14,
+    speed: { min: 60, max: 180 },
+    scale: { start: 0.16, end: 0.04 },
+    alpha: { start: 1, end: 0 },
+    lifespan: { min: 300, max: 550 },
+    gravityY: 220,
+  },
+  holdMs: 350,
+  fadeMs: 300,
+};
 /** 죽음의 물약: 캐릭터 몸에서 독 거품이 피어오른다. */
 export const BUBBLES = {
   /** 거품 텍스처 반지름 (원본 px). 확대해도 흐려지지 않도록 크게 그리고 줄여서 쓴다. */
@@ -616,6 +638,8 @@ export function deathEffectMs(cause: DeathCause) {
         CLAW.holdMs +
         CLAW.fadeMs
       );
+    case 'ASSASSIN_ATTACK':
+      return DAGGER.slashMs + DAGGER.holdMs + DAGGER.fadeMs;
     case 'DEATH_POTION':
       return BUBBLES.durationMs + BUBBLES.lifespan.max;
     case 'DAY_VOTE':

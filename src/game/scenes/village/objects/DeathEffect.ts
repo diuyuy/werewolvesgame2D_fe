@@ -5,6 +5,7 @@ import {
   BACKFIRE,
   BUBBLES,
   CLAW,
+  DAGGER,
   GUNSHOT,
   LIGHTNING,
   VERDICT,
@@ -31,6 +32,8 @@ export function playDeathEffect(
       return playClaw(layer, target, cssColor('--blood'));
     case 'WHITE_WOLF_ATTACK':
       return playClaw(layer, target, cssColor('--cloak-white'));
+    case 'ASSASSIN_ATTACK':
+      return playDagger(layer, target);
     case 'DEATH_POTION':
       return playBubbles(layer, target);
     case 'WIZARD_GUESS':
@@ -85,7 +88,7 @@ async function playClaw(
             delay: i * CLAW.staggerMs,
             ease: 'Quad.easeOut',
             onUpdate: (tween) =>
-              drawSlash(graphics, start, tween.getValue() ?? 0, color),
+              drawSlash(graphics, start, tween.getValue() ?? 0, color, CLAW),
             onComplete: () => resolve(),
           });
         }),
@@ -99,12 +102,71 @@ async function playClaw(
   );
 }
 
+/** 오른쪽 위에서 왼쪽 아래로 회색 칼날 자국 하나가 빠르게 그어지고, 잿빛 파편이 튄다. */
+async function playDagger(layer: Phaser.GameObjects.Container, target: Rect) {
+  const { scene } = layer;
+  const origin = center(target);
+  // 파편은 독 거품과 같은 잉크 외곽선 원에 색을 입혀 쓴다.
+  ensureBubbleTexture(scene);
+
+  const graphics = new Phaser.GameObjects.Graphics(scene);
+  const start = {
+    x: origin.x + (DAGGER.length / 2) * Math.SQRT1_2,
+    y: origin.y - (DAGGER.length / 2) * Math.SQRT1_2,
+  };
+
+  const { particles } = DAGGER;
+  const emitter = new Phaser.GameObjects.Particles.ParticleEmitter(
+    scene,
+    origin.x,
+    origin.y,
+    BUBBLE_TEXTURE,
+    {
+      emitting: false,
+      speed: particles.speed,
+      angle: { min: 0, max: 360 },
+      gravityY: particles.gravityY,
+      lifespan: particles.lifespan,
+      scale: particles.scale,
+      alpha: particles.alpha,
+      tint: [cssColor('--cloak-gray'), cssColor('--cloak-black')],
+    },
+  );
+  // 파편이 자국 뒤로 튀어 나가도록 먼저 넣는다.
+  layer.add([emitter, graphics]);
+
+  await new Promise<void>((resolve) => {
+    scene.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: DAGGER.slashMs,
+      ease: 'Quad.easeOut',
+      onUpdate: (tween) =>
+        drawSlash(
+          graphics,
+          start,
+          tween.getValue() ?? 0,
+          cssColor('--cloak-gray'),
+          DAGGER,
+        ),
+      onComplete: () => resolve(),
+    });
+  });
+  emitter.explode(particles.count);
+  scene.cameras.main.shake(DAGGER.holdMs, DAGGER.shakeIntensity);
+
+  await wait(scene, DAGGER.holdMs);
+  await fadeOut([graphics], DAGGER.fadeMs);
+  emitter.destroy();
+}
+
 /** 가운데가 가장 굵고 양 끝이 뾰족한 자국을 progress(0~1)만큼만 그린다. */
 function drawSlash(
   graphics: Phaser.GameObjects.Graphics,
   start: Point,
   progress: number,
   color: number,
+  shape: { length: number; width: number; outline: number },
 ) {
   const steps = 16;
   const left: Phaser.Math.Vector2[] = [];
@@ -112,8 +174,8 @@ function drawSlash(
 
   for (let step = 0; step <= steps; step++) {
     const t = (progress * step) / steps;
-    const along = CLAW.length * t * Math.SQRT1_2;
-    const half = (CLAW.width / 2) * Math.sin(Math.PI * t);
+    const along = shape.length * t * Math.SQRT1_2;
+    const half = (shape.width / 2) * Math.sin(Math.PI * t);
     const x = start.x - along;
     const y = start.y + along;
     // 진행 방향 (-1, 1)에 수직인 (1, 1) 방향으로 폭을 준다.
@@ -128,7 +190,7 @@ function drawSlash(
   const outline = [...left, ...right.reverse()];
   graphics.clear();
   graphics.fillStyle(color);
-  graphics.lineStyle(CLAW.outline, cssColor('--ink'));
+  graphics.lineStyle(shape.outline, cssColor('--ink'));
   graphics.fillPoints(outline, true);
   graphics.strokePoints(outline, true, true);
 }

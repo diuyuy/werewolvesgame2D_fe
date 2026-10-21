@@ -45,6 +45,7 @@ const SYNC_ORDER = syncOrder([
   'aimTargetId',
   'sedatedIds',
   'investigations',
+  'assassinations',
   'gameRoles',
   'teamCounts',
   'isHost',

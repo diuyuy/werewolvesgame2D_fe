@@ -1054,16 +1054,19 @@ export class VillageScene extends Phaser.Scene {
       sedatedIds,
       knownWolfIds,
       investigations,
+      assassinations,
       informantReveals,
     } = readVillageState(this.registry);
     const choosing = !!targetIds && targetIds.length > 0;
     // 같은 대상을 여러 번 조사했으면 뒤에 쌓인(마지막) 결과가 남는다.
+    // 암살 결과는 사망 당시 정보라 그 전의 조사 결과보다 최신이다.
     // 밀고자 공개는 모두가 아는 최신 정보이므로 조사 결과보다 우선하되, 공개 연출 차례가 온 뒤에만 띄운다.
     const investigated = new Map<
       PlayerId,
       Pick<InvestigationResult, 'team' | 'role'>
     >([
       ...investigations.map((result) => [result.targetId, result] as const),
+      ...assassinations.map((result) => [result.targetId, result] as const),
       ...informantReveals
         .filter(({ targetId }) => !this.unrevealedInformantIds.has(targetId))
         .map((reveal) => [reveal.targetId, reveal] as const),

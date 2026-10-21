@@ -21,6 +21,7 @@ export const ROLE_LABELS: Record<RoleId, string> = {
   ENGINEER: '엔지니어',
   WHITE_WOLF: '하얀 늑대',
   WIZARD: '마법사',
+  ASSASSIN: '암살자',
 };
 
 export const TEAM_LABELS: Record<Team, string> = {
@@ -52,6 +53,7 @@ export const SHARED_ROLES = [
 export const INDEPENDENT_ROLES = [
   'WHITE_WOLF',
   'WIZARD',
+  'ASSASSIN',
 ] as const satisfies readonly IndependentRole[];
 
 /** 진영 구분별 직업 목록. 직업 선택 화면에서 같은 순서로 보여 준다. key는 RoleSettings의 키와 같다. */
@@ -77,6 +79,7 @@ export const ROLE_ICON_URLS: Record<RoleId, string> = {
   ENGINEER: '/images/icons/engineer.svg',
   WHITE_WOLF: '/images/icons/werewolf.svg',
   WIZARD: '/images/icons/wizard.svg',
+  ASSASSIN: '/images/icons/assassin.svg',
 };
 
 export const ROLE_DESCRIPTIONS: Record<RoleId, string> = {
@@ -103,6 +106,8 @@ export const ROLE_DESCRIPTIONS: Record<RoleId, string> = {
     '늑대인간에게는 같은 편으로 보이지만 홀로 살아남아야 합니다. 2일차 밤부터 1명을 제거할 수 있고, 쓴 뒤 이틀 뒤에 다시 쓸 수 있습니다.',
   WIZARD:
     '매일 밤 자기 보호나, 1명의 진영 또는 직업 추측 중 하나를 씁니다. 추측이 맞으면 대상이, 틀리면 내가 죽습니다.',
+  ASSASSIN:
+    '홀로 살아남아야 합니다. 매일 밤 1명을 암살하고, 성공하면 다음 낮에 그 대상의 직업을 알게 됩니다. 치료나 보호에 막힐 수 있습니다.',
 };
 
 export const TEAM_DESCRIPTIONS: Record<Team, string> = {

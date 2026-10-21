@@ -203,6 +203,7 @@ export function useGame() {
     infectionNotice: game.infectionNotice,
     informantReveals: game.informantReveals,
     investigations: me.investigations,
+    assassinations: me.assassinations,
     gameOver: game.gameOver,
     myId: me.playerId,
     myTeam: me.team,

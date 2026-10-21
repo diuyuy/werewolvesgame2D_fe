@@ -56,13 +56,14 @@ export type WerewolfRole = 'BLACK_WOLF';
 export type SharedRole =
   'ANESTHETIST' | 'GRAVEKEEPER' | 'AGITATOR' | 'INFORMANT' | 'ENGINEER';
 /** 독립 진영 고유 능력. 직업과 같은 슬롯으로 취급. */
-export type IndependentRole = 'WHITE_WOLF' | 'WIZARD';
+export type IndependentRole = 'WHITE_WOLF' | 'WIZARD' | 'ASSASSIN';
 export type RoleId = CitizenRole | WerewolfRole | SharedRole | IndependentRole;
 export type GameMode = 'BLIND';
 export type VoteChoice = PlayerId | 'SKIP';
 export type DeathCause =
   | 'WOLF_ATTACK'
   | 'WHITE_WOLF_ATTACK'
+  | 'ASSASSIN_ATTACK'
   | 'DEATH_POTION'
   | 'DAY_VOTE'
   | 'HUNTER_SHOT'
@@ -127,6 +128,7 @@ export type NightAction =
   | { type: 'INFORMANT_REVEAL'; targetId: PlayerId }
   | { type: 'ENGINEER_INSTALL'; targetId: PlayerId }
   | { type: 'WHITE_WOLF_KILL'; targetId: PlayerId }
+  | { type: 'ASSASSIN_KILL'; targetId: PlayerId }
   | { type: 'WIZARD_PROTECT' }
   | { type: 'WIZARD_GUESS'; targetId: PlayerId; guess: WizardGuess };
 
@@ -167,6 +169,14 @@ export type InvestigationResult = {
   team: Team;
   role: RoleId | null;
 };
+
+/** 성공한 암살의 사망 당시 진영·직업. */
+export interface AssassinationResult {
+  day: number;
+  targetId: PlayerId;
+  team: Team;
+  role: RoleId | null;
+}
 
 /** 밤 능력 제출 ack로 반환하는 즉시 결과. 별도 개인 알림 이벤트는 없다. */
 export type NightActionResult = {
@@ -342,4 +352,6 @@ export interface PrivatePlayerState {
   isShooter: boolean;
   /** 경비병/묘지기 조사 결과 누적. */
   investigations: InvestigationResult[];
+  /** 성공한 암살 결과 누적. DAY 진입부터 공개하며, 바로 게임 종료 시에도 제공. */
+  assassinations: AssassinationResult[];
 }
