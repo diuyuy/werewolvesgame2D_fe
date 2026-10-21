@@ -195,6 +195,7 @@ export default function GameScreen({
         myVote={myVote}
         selectedTargetId={selectedTargetId}
         pending={submitting}
+        shortcutDisabled={confirmingReturn}
         onVote={submitVote}
       />
 
@@ -206,6 +207,7 @@ export default function GameScreen({
         hidden={!isShooter}
         disabled={selectedTargetId === null}
         pending={submitting}
+        shortcutDisabled={confirmingReturn}
         onShoot={shoot}
       />
 
@@ -221,6 +223,7 @@ export default function GameScreen({
           gameRoles={gameRoles}
           teamCounts={teamCounts}
           pending={submitting}
+          shortcutDisabled={confirmingReturn}
           onSubmit={submitNightAction}
         />
       )}
