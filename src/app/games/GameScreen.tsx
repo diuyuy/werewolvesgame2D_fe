@@ -218,6 +218,8 @@ export default function GameScreen({
           night={nightInput}
           players={players}
           selectedTargetId={selectedTargetId}
+          gameRoles={gameRoles}
+          teamCounts={teamCounts}
           pending={submitting}
           onSubmit={submitNightAction}
         />

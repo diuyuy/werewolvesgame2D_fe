@@ -1,13 +1,19 @@
 import { Button } from '@/components/Button';
 import { Card, CardFooter, CardHeader, CardTitle } from '@/components/Card';
 import { cn } from '@/lib/cn';
-import { ROLE_GROUPS, ROLE_LABELS, TEAM_LABELS } from '@/lib/roles';
+import {
+  INDEPENDENT_ROLES,
+  ROLE_GROUPS,
+  ROLE_LABELS,
+  TEAM_LABELS,
+} from '@/lib/roles';
 import type {
   NightAction,
   PlayerId,
   PrivateAbilityView,
   PrivateNightView,
   PublicPlayer,
+  RoleId,
   Team,
   WizardGuess,
 } from '@/types/types';
@@ -27,6 +33,10 @@ interface NightAbilityControlsProps {
   night: Pick<PrivateNightView, 'ready' | 'submittedAction'>;
   players: PublicPlayer[];
   selectedTargetId: PlayerId | null;
+  /** 이번 게임에 포함된 직업. 마법사 추측 창에서 고를 수 있는 직업을 거른다. */
+  gameRoles: RoleId[];
+  /** 진영별 인원 수. 마법사 추측 창에서 고를 수 있는 진영을 거른다. 모르면 null. */
+  teamCounts: Record<Team, number> | null;
   /** 제출한 능력의 응답을 기다리는 중. 버튼 모습은 그대로 두고 누르지 못하게 한다. */
   pending: boolean;
   onSubmit: (action: NightAction) => void;
@@ -45,6 +55,27 @@ const ABILITY_VARIANTS: Partial<
   WHITE_WOLF_KILL: 'danger',
 };
 
+/**
+ * 마법사가 추측할 수 있는 진영과 직업. 이번 게임에 없는 진영·직업은 뺀다.
+ * 직업은 게임당 1명이므로 마법사는 빼고, 독립 진영도 마법사 말고 독립 직업이 있을 때만 남긴다.
+ */
+function guessChoices(
+  gameRoles: RoleId[],
+  teamCounts: Record<Team, number> | null,
+) {
+  const roles: RoleId[] = gameRoles.filter((role) => role !== 'WIZARD');
+  const roleGroups = ROLE_GROUPS.map(({ label, roles: groupRoles }) => ({
+    label,
+    roles: groupRoles.filter((role) => roles.includes(role)),
+  })).filter(({ roles }) => roles.length > 0);
+  const teams = GUESS_TEAMS.filter((team) =>
+    team === 'INDEPENDENT'
+      ? INDEPENDENT_ROLES.some((role) => roles.includes(role))
+      : (teamCounts?.[team] ?? 1) > 0,
+  );
+  return { teams, roleGroups };
+}
+
 function guessLabel(guess: WizardGuess) {
   return guess.kind === 'TEAM'
     ? TEAM_LABELS[guess.team]
@@ -62,6 +93,8 @@ export function NightAbilityControls({
   night,
   players,
   selectedTargetId,
+  gameRoles,
+  teamCounts,
   pending,
   onSubmit,
 }: NightAbilityControlsProps) {
@@ -106,6 +139,7 @@ export function NightAbilityControls({
   };
 
   if (guessTargetId) {
+    const { teams, roleGroups } = guessChoices(gameRoles, teamCounts);
     return (
       <div className="absolute inset-0 grid place-items-center bg-ink/40 p-4">
         <Card
@@ -125,14 +159,14 @@ export function NightAbilityControls({
           <div className="flex flex-col gap-3">
             <GuessChips
               label="진영"
-              items={GUESS_TEAMS.map((team) => ({
+              items={teams.map((team) => ({
                 key: team,
                 text: TEAM_LABELS[team],
                 selected: guess?.kind === 'TEAM' && guess.team === team,
                 onSelect: () => setGuess({ kind: 'TEAM', team }),
               }))}
             />
-            {ROLE_GROUPS.map(({ label, roles }) => (
+            {roleGroups.map(({ label, roles }) => (
               <GuessChips
                 key={label}
                 label={`직업 · ${label}`}
