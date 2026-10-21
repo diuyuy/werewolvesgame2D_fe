@@ -178,7 +178,7 @@ export class SeatView {
       '-',
       {
         fontFamily: cssVar('--typeface-display'),
-        fontSize: '20px',
+        fontSize: '23px',
         color: cssVar('--blood-deep'),
         // 나이테 선과 겹쳐도 숫자가 묻히지 않도록 밝은 외곽선을 두른다.
         stroke: cssVar('--parchment'),
