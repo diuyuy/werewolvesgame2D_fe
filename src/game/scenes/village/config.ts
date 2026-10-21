@@ -284,6 +284,14 @@ export const PHASE_NAMES: Record<Phase, string> = {
   VOTE_RESULT: '투표 결과',
   GAME_OVER: '게임 종료',
 };
+/** 결과를 보여 주는 페이즈. 연출이 끝난 뒤에도 페이즈가 끝날 때까지 타이머를 숨긴다. */
+export const CLOCK_HIDDEN_PHASES: ReadonlySet<Phase> = new Set([
+  'MAYOR_RESULT',
+  'NIGHT_RESULT',
+  'HUNTER_RESULT',
+  'DICTATOR_RESULT',
+  'VOTE_RESULT',
+]);
 /** 페이즈가 시작될 때 알림창으로 띄우는 문구. */
 export const PHASE_START_TITLES: Partial<Record<Phase, string>> = {
   MAYOR_ELECTION: '시장 선거',

@@ -639,6 +639,7 @@ export class VillageScene extends Phaser.Scene {
 
   /**
    * 결과 연출을 이번 페이즈에 한 번만 시작하고, 끝날 때까지(진영 알림 포함) 타이머를 숨긴다.
+   * (결과 페이즈에는 연출이 끝나도 PhaseClock이 페이즈 내내 타이머를 숨긴다.)
    * 도중에 페이즈가 바뀌면 남은 단계를 건너뛴다. 연출이 남긴 상태는 cancelSequence가 되돌린다.
    */
   private async runSequence(sequence: () => Promise<void>) {

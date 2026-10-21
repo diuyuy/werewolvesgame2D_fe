@@ -3,7 +3,7 @@ import { cssColor, cssVar } from '@/game/theme';
 import { formatSeconds } from '@/lib/time';
 import type { Phase, Timestamp } from '@/types/types';
 import Phaser from 'phaser';
-import { PHASE_CLOCK, PHASE_NAMES } from '../config';
+import { CLOCK_HIDDEN_PHASES, PHASE_CLOCK, PHASE_NAMES } from '../config';
 
 /**
  * 페이즈 이름 + 시계 아이콘 + 남은 시간이 적힌 양피지 판. 생성 시 씬에 추가되며 끝나는 시각이 없으면 숨긴다.
@@ -22,6 +22,8 @@ export class PhaseClock extends Phaser.GameObjects.Container {
   private urgent = false;
   /** 연출 중이라 끝나는 시각이 있어도 잠시 숨겨 둔 상태인지. */
   private suppressed = false;
+  /** 결과 페이즈라 페이즈 내내 숨겨 두는 상태인지. */
+  private hiddenPhase = false;
 
   constructor(scene: Phaser.Scene) {
     super(scene, 0, 0);
@@ -87,9 +89,11 @@ export class PhaseClock extends Phaser.GameObjects.Container {
     scene.add.existing(this);
   }
 
-  /** 시계 왼쪽에 현재 페이즈 이름을 적는다. */
+  /** 시계 왼쪽에 현재 페이즈 이름을 적는다. 결과 페이즈에는 시계를 숨긴다. */
   setPhase(phase: Phase | null) {
     this.phaseLabel.setText(phase ? PHASE_NAMES[phase] : '');
+    this.hiddenPhase = !!phase && CLOCK_HIDDEN_PHASES.has(phase);
+    this.refreshVisibility();
   }
 
   /** 페이즈가 끝나는 시각. null이면 숨긴다. */
@@ -107,7 +111,9 @@ export class PhaseClock extends Phaser.GameObjects.Container {
   }
 
   private refreshVisibility() {
-    this.setVisible(this.endsAt !== null && !this.suppressed);
+    this.setVisible(
+      this.endsAt !== null && !this.suppressed && !this.hiddenPhase,
+    );
   }
 
   /** 남은 초가 바뀌었으면 숫자와 색을 다시 그린다. 매 프레임 불러도 된다. */
