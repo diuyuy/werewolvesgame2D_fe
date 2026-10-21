@@ -17,7 +17,6 @@ import {
   CHARACTER_SCALE,
   INDEPENDENT_ROLE_COLORS,
   isIndependentRole,
-  SEAT_CLOAKS,
   TEAM_COLORS,
 } from '../config';
 
@@ -86,7 +85,7 @@ function playerCharacter(
   player: PublicPlayer,
 ): NonNullable<AnnouncementContent['character']> {
   return {
-    cloak: SEAT_CLOAKS[player.seatIndex % SEAT_CLOAKS.length],
+    cloak: player.color,
     dead: !player.alive,
   };
 }
@@ -160,10 +159,7 @@ export function teamRevealContent(
 ): AnnouncementContent {
   return {
     title: `${player.nickname}의 진영은`,
-    character: {
-      cloak: SEAT_CLOAKS[player.seatIndex % SEAT_CLOAKS.length],
-      dead: true,
-    },
+    character: { cloak: player.color, dead: true },
     label: independentRole
       ? independentRoleLabel(independentRole)
       : TEAM_LABELS[team],
@@ -195,9 +191,7 @@ export function roleRevealContent({
     message: hasWolfAllies
       ? `${description}\n이름이 붉은 플레이어가 늑대인간 진영입니다.`
       : description,
-    character: player && {
-      cloak: SEAT_CLOAKS[player.seatIndex % SEAT_CLOAKS.length],
-    },
+    character: player && { cloak: player.color },
     label: roleLabel(team, role),
     autoCloseMs: null,
   };

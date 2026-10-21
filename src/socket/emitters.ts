@@ -8,6 +8,7 @@ import type {
 import type {
   GameSettings,
   NightAction,
+  PlayerColor,
   PlayerId,
   VoteChoice,
 } from '@/types/types';
@@ -37,6 +38,12 @@ export const roomEmit = {
   close: () => withAck<void>(emit().emitWithAck('room:close')),
   kick: (targetId: PlayerId) =>
     withAck<void>(emit().emitWithAck('room:kick', { targetId })),
+  setReady: (ready: boolean) =>
+    withAck<void>(emit().emitWithAck('room:setReady', { ready })),
+  setNickname: (nickname: string) =>
+    withAck<void>(emit().emitWithAck('room:setNickname', { nickname })),
+  setColor: (color: PlayerColor) =>
+    withAck<void>(emit().emitWithAck('room:setColor', { color })),
   updateSettings: (settings: GameSettings) =>
     withAck<RoomUpdateSettingsAckData>(
       emit().emitWithAck('room:updateSettings', { settings }),

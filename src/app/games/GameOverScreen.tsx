@@ -1,6 +1,5 @@
 import { Button } from '@/components/Button';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
-import { SEAT_CLOAKS } from '@/game/scenes/village/config';
 import { cn } from '@/lib/cn';
 import { ROLE_ICON_URLS, ROLE_LABELS, TEAM_LABELS } from '@/lib/roles';
 import type {
@@ -150,7 +149,7 @@ interface ResultRowProps {
 }
 
 function ResultRow({ player, reveal, won, isMe }: ResultRowProps) {
-  const cloak = SEAT_CLOAKS[player.seatIndex % SEAT_CLOAKS.length];
+  const cloak = player.color;
   const team = reveal?.team ?? 'CITIZEN';
   const role = reveal?.role ?? null;
   const tone = TEAM_TONES[team];

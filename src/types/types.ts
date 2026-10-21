@@ -6,6 +6,22 @@
 export type PlayerId = string;
 export type RoomId = string;
 export type Timestamp = number;
+/** 플레이어가 로비에서 고르는 망토 색. 방 안에서 중복 불가. */
+export type PlayerColor =
+  | 'red'
+  | 'blue'
+  | 'green'
+  | 'yellow'
+  | 'purple'
+  | 'orange'
+  | 'pink'
+  | 'sky'
+  | 'teal'
+  | 'lime'
+  | 'brown'
+  | 'gray'
+  | 'black'
+  | 'white';
 
 export type Phase =
   | 'LOBBY'
@@ -166,6 +182,8 @@ export type Winner =
 export interface PublicPlayer {
   id: PlayerId;
   nickname: string;
+  /** 로비에서 고른 망토 색. 게임 중에는 바뀌지 않는다. */
+  color: PlayerColor;
   seatIndex: number;
   connected: boolean;
   alive: boolean;

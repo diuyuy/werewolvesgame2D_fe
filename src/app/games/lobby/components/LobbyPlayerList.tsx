@@ -1,9 +1,8 @@
 import { PlayerAvatar } from '@/components/PlayerAvatar';
-import { SEAT_CLOAKS } from '@/game/scenes/village/config';
 import { cn } from '@/lib/cn';
 import type { LobbyPlayer } from '@/types/socket';
 import type { PlayerId } from '@/types/types';
-import { Check, Crown, UserX, WifiOff } from 'lucide-react';
+import { Check, Crown, Pencil, UserX, WifiOff } from 'lucide-react';
 import { LobbyColumn } from './LobbyColumn';
 
 interface LobbyPlayerListProps {
@@ -13,6 +12,8 @@ interface LobbyPlayerListProps {
   /** 방장이면 다른 참가자를 내보낼 수 있다. */
   canKick: boolean;
   onKick: (targetId: PlayerId) => void;
+  /** 내 이름·색 바꾸기 창을 연다. */
+  onEditProfile: () => void;
   className?: string;
 }
 
@@ -22,6 +23,7 @@ export function LobbyPlayerList({
   myId,
   canKick,
   onKick,
+  onEditProfile,
   className,
 }: LobbyPlayerListProps) {
   const emptySeats = Math.max(0, maxPlayers - players.length);
@@ -34,14 +36,18 @@ export function LobbyPlayerList({
       className={className}
     >
       <ul className="flex flex-col gap-1.5">
-        {players.map((player, index) => (
+        {players.map((player) => (
           <PlayerRow
             key={player.id}
             player={player}
-            // TODO: 서버 연동 후 게임 화면과 같은 망토 색이 되도록 좌석 번호를 따른다.
-            cloak={SEAT_CLOAKS[index % SEAT_CLOAKS.length]}
             isMe={player.id === myId}
             onKick={canKick && !player.isHost ? onKick : undefined}
+            // 서버는 준비 중에도 바꿀 수 있게 허용하지만, 화면에서는 준비를 풀어야 바꿀 수 있게 한다.
+            onEditProfile={
+              player.id === myId && (player.isHost || !player.ready)
+                ? onEditProfile
+                : undefined
+            }
           />
         ))}
         {Array.from({ length: emptySeats }, (_, i) => (
@@ -59,13 +65,13 @@ export function LobbyPlayerList({
 
 interface PlayerRowProps {
   player: LobbyPlayer;
-  cloak: (typeof SEAT_CLOAKS)[number];
   isMe: boolean;
   onKick?: (targetId: PlayerId) => void;
+  onEditProfile?: () => void;
 }
 
-function PlayerRow({ player, cloak, isMe, onKick }: PlayerRowProps) {
-  const { id, nickname, isHost, ready, connected } = player;
+function PlayerRow({ player, isMe, onKick, onEditProfile }: PlayerRowProps) {
+  const { id, nickname, color, isHost, ready, connected } = player;
 
   return (
     <li
@@ -74,10 +80,10 @@ function PlayerRow({ player, cloak, isMe, onKick }: PlayerRowProps) {
         isMe ? 'bg-surface shadow-chunky-sm' : 'bg-surface-sunken',
       )}
       // 왼쪽 굵은 띠를 망토 색으로 칠해 게임 화면의 캐릭터와 이어지게 한다.
-      style={{ borderLeftColor: `var(--cloak-${cloak})` }}
+      style={{ borderLeftColor: `var(--cloak-${color})` }}
     >
       <PlayerAvatar
-        cloak={cloak}
+        cloak={color}
         size="xs"
         className={cn('shrink-0 short:scale-90', !connected && 'opacity-45')}
       />
@@ -91,6 +97,17 @@ function PlayerRow({ player, cloak, isMe, onKick }: PlayerRowProps) {
         {isMe && <span className="ml-1 text-caption text-pond">(나)</span>}
       </span>
       <PlayerStatus isHost={isHost} ready={ready} connected={connected} />
+      {onEditProfile && (
+        <button
+          type="button"
+          aria-label="내 이름·색 바꾸기"
+          title="이름·색 바꾸기"
+          onClick={onEditProfile}
+          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-control text-text-muted transition-colors hover:bg-pond hover:text-parchment"
+        >
+          <Pencil className="size-4" aria-hidden />
+        </button>
+      )}
       {onKick && (
         <button
           type="button"

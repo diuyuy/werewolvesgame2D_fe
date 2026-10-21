@@ -16,7 +16,6 @@ import {
   IDLE_BOB,
   NAME_PLATE_GAP,
   ROLE_BADGE,
-  SEAT_CLOAKS,
   SEAT_DIM,
   SEDATED_BADGE,
   SELECTION_RING,
@@ -534,8 +533,7 @@ function createCharacterImages(
   player: PublicPlayer,
   facingLeft: boolean,
 ) {
-  const cloak = SEAT_CLOAKS[player.seatIndex % SEAT_CLOAKS.length];
-  const cloakColor = cssColor(`--cloak-${cloak}`);
+  const cloakColor = cssColor(`--cloak-${player.color}`);
 
   const body = new Phaser.GameObjects.Image(
     scene,

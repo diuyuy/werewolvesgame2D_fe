@@ -4,6 +4,7 @@ import type {
   NightAction,
   NightActionResult,
   Phase,
+  PlayerColor,
   PlayerId,
   PrivatePlayerState,
   PublicDayVote,
@@ -22,6 +23,7 @@ export type ErrorCode =
   | 'INVALID_SESSION'
   | 'NICKNAME_TAKEN'
   | 'NICKNAME_INVALID'
+  | 'COLOR_TAKEN'
   | 'ROOM_NOT_FOUND'
   | 'ROOM_FULL'
   | 'ROOM_IN_GAME'
@@ -92,7 +94,10 @@ export interface RoomSummary {
 export interface LobbyPlayer {
   id: PlayerId;
   nickname: string;
+  /** 입장 시 서버가 남은 색 중 하나를 정해 주고, 로비에서 바꿀 수 있다. */
+  color: PlayerColor;
   isHost: boolean;
+  /** 방장은 준비 없이 시작하므로 방장의 값은 쓰지 않는다. 설정이 바뀌어도 풀리지 않는다. */
   ready: boolean;
   connected: boolean;
 }
@@ -135,6 +140,14 @@ export interface RoomKickPayload {
 
 export interface RoomSetReadyPayload {
   ready: boolean;
+}
+
+export interface RoomSetNicknamePayload {
+  nickname: string;
+}
+
+export interface RoomSetColorPayload {
+  color: PlayerColor;
 }
 
 export interface RoomUpdateSettingsPayload {
@@ -192,6 +205,12 @@ export interface ClientToServerEvents {
   'room:close': (ack: AckCallback) => void;
   /** 방장이 지정한 플레이어를 강퇴한다. */
   'room:kick': (p: RoomKickPayload, ack: AckCallback) => void;
+  /** 방장이 아닌 플레이어만, 로비에서만 허용. */
+  'room:setReady': (p: RoomSetReadyPayload, ack: AckCallback) => void;
+  /** 로비에서만 허용. 준비한 상태에서도 바꿀 수 있다. 방 안에서 겹치면 NICKNAME_TAKEN. */
+  'room:setNickname': (p: RoomSetNicknamePayload, ack: AckCallback) => void;
+  /** 로비에서만 허용. 준비한 상태에서도 바꿀 수 있다. 다른 플레이어가 쓰는 색이면 COLOR_TAKEN. */
+  'room:setColor': (p: RoomSetColorPayload, ack: AckCallback) => void;
   'room:updateSettings': (
     p: RoomUpdateSettingsPayload,
     ack: AckCallback<RoomUpdateSettingsAckData>,

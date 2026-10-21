@@ -1,8 +1,10 @@
+import { PLAYER_COLORS } from '@/lib/player-colors';
 import { z } from 'zod';
 
-// 최대 인원 범위는 서버 검증 기준이 정해지면 맞춘다.
+// 최소 인원은 서버 검증 기준이 정해지면 맞춘다.
 export const MIN_PLAYERS = 4;
-export const MAX_PLAYERS = 16;
+/** 플레이어마다 다른 망토 색을 쓰므로 색 개수(14)까지만 모일 수 있다. */
+export const MAX_PLAYERS = PLAYER_COLORS.length;
 
 export const nicknameSchema = z
   .string()

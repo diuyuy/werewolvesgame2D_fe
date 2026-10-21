@@ -1,4 +1,3 @@
-import type { CloakColor } from '@/components/PlayerAvatar';
 import type {
   DeathCause,
   EngineerDetection,
@@ -13,24 +12,6 @@ import type {
 } from '@/types/types';
 import Phaser from 'phaser';
 import type { Rect } from './layout';
-
-/** 좌석 번호별 망토 색. */
-export const SEAT_CLOAKS: CloakColor[] = [
-  'red',
-  'blue',
-  'green',
-  'yellow',
-  'purple',
-  'orange',
-  'pink',
-  'sky',
-  'teal',
-  'lime',
-  'brown',
-  'gray',
-  'black',
-  'white',
-];
 
 /** 공터(흙바닥) 중심과 캐릭터가 놓이는 타원 반지름 (월드 좌표). */
 export const CLEARING = { x: 830, y: 500 };

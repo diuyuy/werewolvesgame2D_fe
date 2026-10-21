@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CloseRoomDialog } from './components/CloseRoomDialog';
 import { LobbyActions } from './components/LobbyActions';
 import { LobbyPlayerList } from './components/LobbyPlayerList';
 import { LobbyRoleLineup } from './components/LobbyRoleLineup';
 import { LobbyRolePool } from './components/LobbyRolePool';
 import { LobbySettings } from './components/LobbySettings';
+import { ProfileDialog } from './components/ProfileDialog';
 import type { RoomController } from './hooks/useRoom';
 import { useSettingsForm } from './hooks/useSettingsForm';
 
@@ -17,9 +18,11 @@ export function LobbyScreen({ lobby }: LobbyScreenProps) {
     room,
     roomCode,
     myId,
+    me,
     isHost,
     issues,
     waitingCount,
+    notReadyCount,
     canStart,
     actions,
   } = lobby;
@@ -29,6 +32,17 @@ export function LobbyScreen({ lobby }: LobbyScreenProps) {
     onSave: actions.updateSettings,
   });
   const [confirmingClose, setConfirmingClose] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const ready = me?.ready ?? false;
+  const takenColors = useMemo(
+    () =>
+      new Set(
+        room.players
+          .filter((player) => player.id !== myId)
+          .map((player) => player.color),
+      ),
+    [room.players, myId],
+  );
 
   return (
     // 세로 화면은 열을 위아래로 쌓고(태블릿은 2열), 가로 화면·데스크톱은
@@ -42,6 +56,7 @@ export function LobbyScreen({ lobby }: LobbyScreenProps) {
         myId={myId}
         canKick={isHost}
         onKick={actions.kick}
+        onEditProfile={() => setEditingProfile(true)}
       />
       <LobbyRolePool
         className="panels:row-span-2"
@@ -73,9 +88,22 @@ export function LobbyScreen({ lobby }: LobbyScreenProps) {
         canStart={canStart && !settingsForm.isDirty}
         unsaved={settingsForm.isDirty}
         waitingCount={waitingCount}
+        notReadyCount={notReadyCount}
         issueCount={issues.length}
+        ready={ready}
         onStart={actions.start}
+        onToggleReady={() => actions.setReady(!ready)}
       />
+
+      {editingProfile && me && (
+        <ProfileDialog
+          me={me}
+          takenColors={takenColors}
+          onRename={actions.setNickname}
+          onColorChange={actions.setColor}
+          onClose={() => setEditingProfile(false)}
+        />
+      )}
 
       {confirmingClose && (
         <CloseRoomDialog
