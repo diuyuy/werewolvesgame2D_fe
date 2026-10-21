@@ -24,8 +24,10 @@ import {
   findAbilityOption,
   type AbilityOption,
 } from '../nightAbility';
+import { useSpaceShortcut } from '../hooks/useSpaceShortcut';
 import { BOTTOM_ACTION_ICON, BOTTOM_ACTION_ROW } from './bottomAction';
 import { BottomNotice } from './BottomNotice';
+import { SpaceHint } from './SpaceHint';
 
 interface NightAbilityControlsProps {
   ability: PrivateAbilityView | null;
@@ -39,6 +41,8 @@ interface NightAbilityControlsProps {
   teamCounts: Record<Team, number> | null;
   /** 제출한 능력의 응답을 기다리는 중. 버튼 모습은 그대로 두고 누르지 못하게 한다. */
   pending: boolean;
+  /** 확인 창이 떠 있는 동안 등 스페이스바로 능력을 쓰지 않아야 할 때. */
+  shortcutDisabled?: boolean;
   onSubmit: (action: NightAction) => void;
 }
 
@@ -96,6 +100,7 @@ export function NightAbilityControls({
   gameRoles,
   teamCounts,
   pending,
+  shortcutDisabled = false,
   onSubmit,
 }: NightAbilityControlsProps) {
   /** 마법사 추측 대상. 값이 있으면 진영·직업 추측 창을 띄운다. */
@@ -103,6 +108,37 @@ export function NightAbilityControls({
   const [guess, setGuess] = useState<WizardGuess | null>(null);
 
   const options = abilityOptions(ability);
+  // 능력이 하나면 주요 행동으로, 마녀·마법사처럼 둘이면 대상을 고르는 능력을 주요 행동으로 둔다.
+  const isPrimary = (option: AbilityOption) =>
+    'targets' in option || options.length === 1;
+  const submitOption = (option: AbilityOption) => {
+    if (!('targets' in option)) {
+      onSubmit({ type: option.type });
+    } else if (selectedTargetId) {
+      if (option.type === 'WIZARD_GUESS') {
+        setGuessTargetId(selectedTargetId);
+      } else {
+        onSubmit({ type: option.type, targetId: selectedTargetId });
+      }
+    }
+  };
+
+  // 스페이스바로도 주요 능력 버튼을 누를 수 있다. 대상이 필요한 능력은 대상을 골랐을 때만 누른다.
+  const primaryOption = options.find(isPrimary);
+  const canPressPrimary =
+    !!ability?.availableTonight &&
+    !sedated &&
+    !night.ready &&
+    guessTargetId === null &&
+    !pending &&
+    !shortcutDisabled &&
+    (!primaryOption ||
+      !('targets' in primaryOption) ||
+      selectedTargetId !== null);
+  useSpaceShortcut(
+    primaryOption && canPressPrimary ? () => submitOption(primaryOption) : null,
+  );
+
   if (!ability || options.length === 0) return null;
 
   const nickname = (playerId: PlayerId) =>
@@ -222,19 +258,7 @@ export function NightAbilityControls({
       </Button>
       {options.map((option) => {
         const targeted = 'targets' in option;
-        // 능력이 하나면 주요 행동으로, 마녀·마법사처럼 둘이면 대상을 고르는 능력을 주요 행동으로 둔다.
-        const primary = targeted || options.length === 1;
-        const submit = () => {
-          if (!('targets' in option)) {
-            onSubmit({ type: option.type });
-          } else if (selectedTargetId) {
-            if (option.type === 'WIZARD_GUESS') {
-              setGuessTargetId(selectedTargetId);
-            } else {
-              onSubmit({ type: option.type, targetId: selectedTargetId });
-            }
-          }
-        };
+        const primary = isPrimary(option);
         return (
           <Button
             key={option.type}
@@ -243,13 +267,15 @@ export function NightAbilityControls({
               (primary ? 'primary' : 'secondary')
             }
             size="sm"
-            className="min-w-28 roomy:min-h-11 roomy:min-w-40 roomy:px-5 roomy:text-lead"
+            className="relative min-w-28 roomy:min-h-11 roomy:min-w-40 roomy:px-5 roomy:text-lead"
             disabled={targeted && selectedTargetId === null}
             pending={pending}
-            onClick={submit}
+            aria-keyshortcuts={option === primaryOption ? 'Space' : undefined}
+            onClick={() => submitOption(option)}
           >
             <option.Icon className={BOTTOM_ACTION_ICON} aria-hidden />
             {option.label}
+            {option === primaryOption && <SpaceHint />}
           </Button>
         );
       })}

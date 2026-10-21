@@ -33,7 +33,7 @@ type AdminKeyFormValues = z.infer<typeof adminKeySchema>;
 
 export default function AdminPage() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-4xl flex-col gap-6 px-4 py-6 sm:gap-8 sm:px-6 sm:py-10">
+    <main className="mx-auto flex min-h-dvh w-full max-w-4xl flex-col gap-6 px-safe-4 py-safe-6 sm:gap-8 sm:px-safe-6 sm:py-safe-10">
       <header className="flex items-center gap-3">
         <span className="grid size-12 shrink-0 place-items-center rounded-full border-3 border-line bg-blood text-parchment shadow-chunky sm:size-14">
           <ShieldAlert aria-hidden="true" className="size-6 sm:size-7" />

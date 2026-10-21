@@ -5,6 +5,7 @@ import {
   listRooms,
   type RoomSession,
 } from '@/apis/room.api';
+import { enterFullscreen, isTouchDevice } from '@/lib/display-mode';
 import { useSessionStore } from '@/stores/session.store';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
@@ -28,7 +29,9 @@ function useEnterRoom() {
   const setSession = useSessionStore((state) => state.setSession);
 
   // 세션은 sessionStorage에 남아 새로고침해도 같은 방에 다시 접속한다.
+  // 모바일은 주소창을 숨기려고 전체화면으로 바꾼다. 입장 버튼을 누른 직후라 브라우저가 허용한다.
   return (session: RoomSession) => {
+    if (isTouchDevice()) enterFullscreen();
     void queryClient.invalidateQueries({ queryKey: roomKeys.list });
     setSession(session);
     navigate('/games');

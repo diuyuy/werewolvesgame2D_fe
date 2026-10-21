@@ -2,11 +2,13 @@ import { Button } from '@/components/Button';
 import { cn } from '@/lib/cn';
 import type { PlayerId, VoteChoice } from '@/types/types';
 import { SkipForward, Vote } from 'lucide-react';
+import { useSpaceShortcut } from '../hooks/useSpaceShortcut';
 import {
   BOTTOM_ACTION_BUTTON,
   BOTTOM_ACTION_ICON,
   BOTTOM_ACTION_ROW,
 } from './bottomAction';
+import { SpaceHint } from './SpaceHint';
 
 interface VoteControlsProps {
   hidden: boolean;
@@ -16,6 +18,8 @@ interface VoteControlsProps {
   selectedTargetId: PlayerId | null;
   /** 제출한 투표의 응답을 기다리는 중. 버튼 모습은 그대로 두고 누르지 못하게 한다. */
   pending: boolean;
+  /** 확인 창이 떠 있는 동안 등 스페이스바로 투표하지 않아야 할 때. */
+  shortcutDisabled?: boolean;
   onVote: (vote: VoteChoice) => void;
 }
 
@@ -27,8 +31,16 @@ export function VoteControls({
   myVote,
   selectedTargetId,
   pending,
+  shortcutDisabled = false,
   onVote,
 }: VoteControlsProps) {
+  // 스페이스바로도 투표하기를 누를 수 있다.
+  useSpaceShortcut(
+    hidden || shortcutDisabled || pending || selectedTargetId === null
+      ? null
+      : () => onVote(selectedTargetId),
+  );
+
   return (
     <div className={BOTTOM_ACTION_ROW} hidden={hidden}>
       <Button
@@ -52,13 +64,15 @@ export function VoteControls({
       <Button
         variant="primary"
         size="sm"
-        className={BOTTOM_ACTION_BUTTON}
+        className={cn('relative', BOTTOM_ACTION_BUTTON)}
         disabled={selectedTargetId === null}
         pending={pending}
+        aria-keyshortcuts="Space"
         onClick={() => selectedTargetId && onVote(selectedTargetId)}
       >
         <Vote className={BOTTOM_ACTION_ICON} aria-hidden />
         투표하기
+        <SpaceHint />
       </Button>
     </div>
   );

@@ -41,7 +41,7 @@ function RoomConnecting() {
   const clearSession = useSessionStore((state) => state.clearSession);
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center gap-4 px-safe-4 py-safe-0 text-center">
       <p aria-live="polite" className="font-display text-lead">
         {failed ? '마을에 들어가지 못했어요' : '마을로 가는 중이에요…'}
       </p>

@@ -5,6 +5,7 @@ import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from '@/game/bridge';
+import { readSafeAreaInsets } from '@/lib/safe-area';
 import type {
   EngineerDetection,
   InformantReveal,
@@ -190,22 +191,25 @@ export class VillageScene extends Phaser.Scene {
    * 방장의 "로비로" 버튼은 타이머 왼쪽에 둔다. 타이머가 숨어도 자리가 흔들리지 않도록 타이머 자리를 비워 둔다.
    * 진영 목록은 같은 이유로 보이는 영역의 왼쪽 위 끝에 놓는다.
    * 직업 목록은 보이는 영역의 왼쪽 끝, 세로 가운데에 놓되 진영 목록과 겹치지 않게 그 아래로 민다.
+   * 노치·상태바에 가려지는 가장자리(safe-area)는 보이지 않는 영역으로 친다.
    */
   private layoutHud() {
     const { displaySize, parentSize } = this.scale;
+    const safe = readSafeAreaInsets();
     const croppedHeight = Math.max(0, displaySize.height - parentSize.height);
     const croppedWidth = Math.max(0, displaySize.width - parentSize.width);
     const visibleTop =
       displaySize.height > 0
-        ? (croppedHeight / 2 / displaySize.height) * WORLD_HEIGHT
+        ? ((croppedHeight / 2 + safe.top) / displaySize.height) * WORLD_HEIGHT
         : 0;
     const visibleLeft =
       displaySize.width > 0
-        ? (croppedWidth / 2 / displaySize.width) * WORLD_WIDTH
+        ? ((croppedWidth / 2 + safe.left) / displaySize.width) * WORLD_WIDTH
         : 0;
     const visibleRight =
       displaySize.width > 0
-        ? WORLD_WIDTH - (croppedWidth / 2 / displaySize.width) * WORLD_WIDTH
+        ? WORLD_WIDTH -
+          ((croppedWidth / 2 + safe.right) / displaySize.width) * WORLD_WIDTH
         : WORLD_WIDTH;
 
     const clockLeft =
