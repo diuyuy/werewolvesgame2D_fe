@@ -369,6 +369,35 @@ export const SHOT_SCENE = {
   /** 쓰러진 뒤 다음 동작까지 머무는 시간. */
   holdMs: 400,
 };
+/**
+ * 독재자 시장 취임: 사격을 마치고 잠시 뒤 독재자 주위에 금빛이 차오르고 별가루가 솟으며,
+ * 빛이 다 차오르면 이름표에 시장 별이 튀어나오듯 뜬다. 크기는 월드 px.
+ */
+export const MAYOR_INAUGURATION = {
+  /** 사격 연출을 마친 뒤 효과를 시작하기까지 더 기다리는 시간. */
+  delayMs: 500,
+  glow: { width: 170, height: 210, alpha: 0.09, steps: 8 },
+  glowInMs: 400,
+  /** 빛이 밝아졌다 어두워지기를 반복하는 주기와 최저 밝기. */
+  pulseMs: 500,
+  pulseAlpha: 0.65,
+  /** 효과를 시작하고 이름표에 별을 띄우기까지의 시간. */
+  starAtMs: 900,
+  durationMs: 1500,
+  glowOutMs: 400,
+  /** 별 텍스처 한 변 (원본 px). 확대해도 흐려지지 않도록 크게 그리고 줄여서 쓴다. */
+  textureSize: 64,
+  frequency: 60,
+  lifespan: { min: 700, max: 1100 },
+  scale: { start: 0.32, end: 0.1 },
+  speedY: { min: -120, max: -50 },
+  speedX: { min: -20, max: 20 },
+  /** 캐릭터 몸통 기준 별가루가 생기는 영역. */
+  zone: { width: 90, height: 100 },
+  /** 이름표 별이 뜰 때 커졌다 돌아오는 배율과 시간. */
+  starPopScale: 1.8,
+  starPopMs: 400,
+};
 /** 총상: 몸에 번쩍이는 피격 자국이 터지고 핏방울이 튀며 화면이 흔들린다. */
 export const GUNSHOT = {
   /** 별 모양 피격 자국의 꼭짓점 수와 바깥·안쪽 반지름. */
@@ -662,9 +691,17 @@ export function voteResultSceneMs({ killed }: PublicVoteResult) {
   return killed ? deathSceneMs(killed) : ANNOUNCEMENT_TOTAL_MS;
 }
 
+/** 독재자 시장 취임 연출 시간. 잠시 기다린 뒤 금빛 효과(도중에 이름표 별이 뜬다)가 끝나고 머문다. */
+export const MAYOR_INAUGURATION_SCENE_MS =
+  MAYOR_INAUGURATION.delayMs +
+  MAYOR_INAUGURATION.durationMs +
+  Math.max(MAYOR_INAUGURATION.lifespan.max, MAYOR_INAUGURATION.glowOutMs) +
+  SHOT_SCENE.holdMs;
+
 /**
  * HUNTER_RESULT / DICTATOR_RESULT 연출 전체 시간(playShotResult).
- * 겨눔 → 발사와 피격(동시) → 머무름 → 사격자 정리 → 머무름 → 사망자 진영 알림 순서다. 사격하지 않았으면 발사와 피격은 없다.
+ * 겨눔 → 발사와 피격(동시) → 머무름 → 사격자 정리 → 머무름 → (독재자 사격 성공 시) 시장 취임 → 사망자 진영 알림 순서다.
+ * 사격하지 않았으면 발사와 피격은 없다.
  * 사격자 정리는 역효과면 총이 터지고 쓰러지며, 아니면 총을 내려놓고 사냥꾼만 쓰러진다(독재자는 살아 있다).
  * 진영 알림은 블라인드 모드(team이 null)와 사격자 본인(역효과), 독재자에게 맞은 사냥꾼에게는 없다.
  * reducedMotion이면 사격 연출을 건너뛰므로 이보다 짧다.
@@ -693,6 +730,11 @@ export function shotResultSceneMs(
     ? deathEffectMs(backfire.cause) + collapseMs
     : SHOT_SCENE.weaponFadeMs +
       (SHOT_RESULT_WEAPONS[phase] === 'hunterGun' ? collapseMs : 0);
+  // 독재자가 시민이 아닌 대상을 쏘면(역효과 없음) 시장이 된다.
+  const inaugurationMs =
+    phase === 'DICTATOR_RESULT' && targetId && !backfire
+      ? MAYOR_INAUGURATION_SCENE_MS
+      : 0;
   const announceMs =
     hits.filter(({ team, isHunter }) => team && !isHunter).length *
     ANNOUNCEMENT_TOTAL_MS;
@@ -703,6 +745,7 @@ export function shotResultSceneMs(
     SHOT_SCENE.holdMs +
     shooterMs +
     SHOT_SCENE.holdMs +
+    inaugurationMs +
     announceMs
   );
 }

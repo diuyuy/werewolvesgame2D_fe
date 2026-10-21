@@ -84,6 +84,8 @@ export class SeatView {
   /** 사격 페이즈에 든 무기. */
   private weapon: HeldWeapon | null = null;
   private facingLeft: boolean;
+  /** 지금 캐릭터 그림이 바라보는 방향. 등 뒤의 대상을 겨누면 좌석 방향(facingLeft)과 달라진다. */
+  private currentFacingLeft: boolean;
   private dead: boolean;
   private bobPhase: number;
   private ring: Phaser.GameObjects.Graphics;
@@ -113,6 +115,7 @@ export class SeatView {
     );
     this.bobPhase = player.seatIndex * IDLE_BOB.seatPhase;
     this.facingLeft = facingLeft;
+    this.currentFacingLeft = facingLeft;
     this.dead = !player.alive;
 
     // 정렬 기준인 character.y(발 위치)는 고정하고, 안쪽 그림만 들썩이게 한다.
@@ -363,6 +366,21 @@ export class SeatView {
     this.weapon.rotation = rotation;
   }
 
+  /** 지금 캐릭터가 왼쪽을 바라보는지. 등 뒤의 대상을 겨누면 좌석 방향과 다를 수 있다. */
+  get isFacingLeft(): boolean {
+    return this.currentFacingLeft;
+  }
+
+  /** 다시 만든 좌석이 앞 좌석이 바라보던 방향을 이어 가도록 캐릭터(와 든 무기)의 방향을 바꾼다. */
+  setFacing(left: boolean) {
+    this.face(left);
+  }
+
+  /** 이름표의 시장 별을 튀어나오듯 띄운다. 시장 취임 연출에서 쓴다. */
+  popMayorStar() {
+    this.namePlate.popStar();
+  }
+
   /** 든 무기의 손 위치(월드 좌표). 무기를 들지 않았으면 null. */
   get handPoint(): { x: number; y: number } | null {
     if (!this.weapon) return null;
@@ -375,7 +393,7 @@ export class SeatView {
   /** 바라보는 쪽으로 기울어지다 쓰러진 모습으로 바뀌고, 바닥에 닿으며 출렁인다. 끝나면 resolve된다. */
   collapse(): Promise<void> {
     const { scene } = this.character;
-    const direction = this.facingLeft ? -1 : 1;
+    const direction = this.currentFacingLeft ? -1 : 1;
 
     scene.tweens.killTweensOf(this.sprite);
     this.sprite.setY(0);
@@ -425,7 +443,10 @@ export class SeatView {
       -IDLE_BOB.amplitude * (0.5 - 0.5 * Math.cos(t + this.bobPhase));
   }
 
-  /** 무기를 들거나(null이면) 내려놓는다. 손은 망토색으로 칠하고 캐릭터 그림 앞에 그린다. */
+  /**
+   * 무기를 들거나(null이면) 내려놓는다. 손은 망토색으로 칠하고 캐릭터 그림 앞에 그린다.
+   * 몸 방향은 그대로 두어, 등 뒤를 겨눈 채 총을 내려놓아도 그 방향을 바라본다.
+   */
   setArmed(weapon: Weapon | null) {
     if (weapon === (this.weapon?.kind ?? null)) return;
 
@@ -439,7 +460,7 @@ export class SeatView {
       );
       this.sprite.add(this.weapon);
     }
-    this.face(this.facingLeft);
+    this.face(this.currentFacingLeft);
   }
 
   /**
@@ -476,6 +497,7 @@ export class SeatView {
 
   /** 캐릭터 그림과 총이 바라보는 방향을 바꾼다. 좌석 배치(그루터기 위치)는 그대로 둔다. */
   private face(left: boolean) {
+    this.currentFacingLeft = left;
     this.body.setFlipX(left);
     this.detail.setFlipX(left);
     this.weapon?.face(left);
