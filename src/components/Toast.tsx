@@ -30,7 +30,7 @@ export function Toaster() {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 top-3 z-50 flex flex-col items-center gap-2 px-4 short:top-2"
+      className="pointer-events-none fixed inset-x-0 top-safe-3 z-50 flex flex-col items-center gap-2 px-safe-4 short:top-safe-2"
     >
       {toasts.map((item) => (
         <Toast key={item.id} toast={item} />

@@ -72,7 +72,62 @@
   --typeface-display: 'Jua', 'IBM Plex Sans KR', system-ui, sans-serif;
   --typeface-body: 'IBM Plex Sans KR', system-ui, sans-serif;
 
+  /* 노치·홈 인디케이터에 가려지지 않는 여백 (viewport-fit=cover). Phaser HUD도 이 값을 읽는다. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
   color-scheme: light;
+}
+
+/*
+ * 기본 여백과 safe-area 중 큰 값을 쓰는 padding. p-safe-4는 p-4와 같되 노치 쪽은 노치만큼 띄운다.
+ */
+@utility p-safe-* {
+  padding-top: max(calc(var(--spacing) * --value(integer)), var(--safe-top));
+  padding-right: max(
+    calc(var(--spacing) * --value(integer)),
+    var(--safe-right)
+  );
+  padding-bottom: max(
+    calc(var(--spacing) * --value(integer)),
+    var(--safe-bottom)
+  );
+  padding-left: max(calc(var(--spacing) * --value(integer)), var(--safe-left));
+}
+
+@utility px-safe-* {
+  padding-right: max(
+    calc(var(--spacing) * --value(integer)),
+    var(--safe-right)
+  );
+  padding-left: max(calc(var(--spacing) * --value(integer)), var(--safe-left));
+}
+
+@utility py-safe-* {
+  padding-top: max(calc(var(--spacing) * --value(integer)), var(--safe-top));
+  padding-bottom: max(
+    calc(var(--spacing) * --value(integer)),
+    var(--safe-bottom)
+  );
+}
+
+/* 화면 가장자리에 붙는 absolute/fixed 요소를 노치·홈 인디케이터 안쪽으로 민다. */
+@utility top-safe-* {
+  top: calc(var(--spacing) * --value(integer) + var(--safe-top));
+}
+
+@utility right-safe-* {
+  right: calc(var(--spacing) * --value(integer) + var(--safe-right));
+}
+
+@utility bottom-safe-* {
+  bottom: calc(var(--spacing) * --value(integer) + var(--safe-bottom));
+}
+
+@utility left-safe-* {
+  left: calc(var(--spacing) * --value(integer) + var(--safe-left));
 }
 
 /* 의미 토큰: 밤 — 밤 페이즈 진입 시 컨테이너에 data-time="night" 지정 */

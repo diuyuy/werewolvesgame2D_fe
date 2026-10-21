@@ -84,7 +84,7 @@ export function GameOverScreen({
 
   return (
     // 마을 배경을 어둡게 깔고 그 위에 결과판을 놓는다.
-    <main className="flex h-dvh w-full items-center justify-center bg-ink bg-[linear-gradient(rgb(27_29_46/0.55),rgb(27_29_46/0.55)),url(/images/background.webp)] bg-cover bg-center p-4 short:p-2">
+    <main className="flex h-dvh w-full items-center justify-center bg-ink bg-[linear-gradient(rgb(27_29_46/0.55),rgb(27_29_46/0.55)),url(/images/background.webp)] bg-cover bg-center p-safe-4 short:p-safe-2">
       <section
         aria-labelledby="game-over-title"
         aria-describedby="game-over-summary"

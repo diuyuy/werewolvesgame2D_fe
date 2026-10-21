@@ -1,5 +1,6 @@
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
+import { FullscreenToggle } from '@/components/FullscreenToggle';
 import { Switch } from '@/components/Switch';
 import { formatSeconds } from '@/lib/time';
 import type { SettingsIssue } from '@/types/socket';
@@ -62,6 +63,7 @@ export function LobbySettings({
       actions={
         <>
           {isDirty && <Badge tone="mayor">저장 안 됨</Badge>}
+          <FullscreenToggle variant="plain" />
           <button
             type="button"
             title="나가기"

@@ -34,7 +34,7 @@ export function LobbyScreen({ lobby }: LobbyScreenProps) {
     // 세로 화면은 열을 위아래로 쌓고(태블릿은 2열), 가로 화면·데스크톱은
     // 플레이어 | 모든 역할 | 역할 | 설정 네 열을 화면 높이에 맞춰 나란히 놓는다.
     // 시작 안내와 버튼은 세로 화면에선 아래에 붙어 있고, 가로 화면에선 설정 열 아래에 놓인다.
-    <main className="mx-auto grid w-full max-w-7xl gap-3 px-4 py-4 sm:grid-cols-2 panels:h-dvh panels:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.2fr)] panels:grid-rows-[minmax(0,1fr)_auto] short:gap-2 short:px-2 short:py-2">
+    <main className="mx-auto grid w-full max-w-7xl gap-3 px-safe-4 py-safe-4 sm:grid-cols-2 panels:h-dvh panels:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.2fr)] panels:grid-rows-[minmax(0,1fr)_auto] short:gap-2 short:px-safe-2 short:py-safe-2">
       <LobbyPlayerList
         className="panels:row-span-2"
         players={room.players}
@@ -67,7 +67,7 @@ export function LobbyScreen({ lobby }: LobbyScreenProps) {
       />
 
       <LobbyActions
-        className="sticky bottom-3 z-10 sm:col-span-2 panels:static panels:col-span-1"
+        className="sticky bottom-safe-3 z-10 sm:col-span-2 panels:static panels:col-span-1"
         isHost={isHost}
         // 시작은 저장된 설정으로 하므로, 저장하지 않은 변경이 있으면 먼저 저장하게 한다.
         canStart={canStart && !settingsForm.isDirty}

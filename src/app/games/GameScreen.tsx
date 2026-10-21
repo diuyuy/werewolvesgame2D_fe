@@ -1,3 +1,4 @@
+import { FullscreenToggle } from '@/components/FullscreenToggle';
 import { GAME_EVENTS } from '@/game/bridge';
 import type { NightAction, PlayerId, VoteChoice } from '@/types/types';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -186,6 +187,9 @@ export default function GameScreen({
       data-time={isNight ? 'night' : 'day'}
     >
       <div ref={containerRef} className="size-full" />
+
+      {/* 위 모서리는 타이머·진영 목록, 아래 가운데·오른쪽은 행동 버튼이 쓰므로 왼쪽 아래에 둔다. */}
+      <FullscreenToggle className="absolute bottom-safe-4 left-safe-4 roomy:bottom-safe-6" />
 
       {/* 투표는 시장 선거·늑대 투표(늑대 진영만)·DAY 페이즈에만 가능. */}
       <VoteControls
