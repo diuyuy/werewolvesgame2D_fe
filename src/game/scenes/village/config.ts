@@ -1,4 +1,3 @@
-import type { CloakColor } from '@/components/PlayerAvatar';
 import type {
   DeathCause,
   EngineerDetection,
@@ -14,30 +13,12 @@ import type {
 import Phaser from 'phaser';
 import type { Rect } from './layout';
 
-/** 좌석 번호별 망토 색. */
-export const SEAT_CLOAKS: CloakColor[] = [
-  'red',
-  'blue',
-  'green',
-  'yellow',
-  'purple',
-  'orange',
-  'pink',
-  'sky',
-  'teal',
-  'lime',
-  'brown',
-  'gray',
-  'black',
-  'white',
-];
-
 /** 공터(흙바닥) 중심과 캐릭터가 놓이는 타원 반지름 (월드 좌표). */
 export const CLEARING = { x: 830, y: 500 };
 export const CHARACTER_RING = { rx: 440, ry: 165 };
 
 export const CHARACTER_SCALE = 0.5;
-export const STUMP_SCALE = 0.6;
+export const STUMP_SCALE = 0.5;
 /** 그루터기 이미지에서 바닥(원점)부터 윗면 중앙까지의 거리 (원본 px). */
 export const STUMP_TOP_OFFSET = 70;
 
@@ -57,8 +38,19 @@ export const STUMP_BOUNDS: Rect = {
 };
 /** 그루터기 클릭 영역 = 불투명 영역 (원본 텍스처 px). */
 export const STUMP_HIT_AREA = new Phaser.Geom.Rectangle(23, 30, 167, 114);
+/**
+ * 캐릭터·그루터기 발밑에 깔리는 그림자 타원 (월드 px, 중심은 각 원점 기준).
+ * 배경의 나무·바위처럼 바닥에 붙어 보이게 한다. 쓰러진 캐릭터는 옆으로 누워 더 넓게 깐다.
+ */
+export const GROUND_SHADOW = {
+  color: '--bark',
+  alpha: 0.3,
+  character: { y: 0, width: 44, height: 12 },
+  deadCharacter: { y: -2, width: 72, height: 14 },
+  stump: { y: -2, width: 86, height: 18 },
+};
 /** 선택된 그루터기 바닥에 깔리는 불빛 타원 (월드 px). */
-export const SELECTION_RING = { width: 120, height: 36 };
+export const SELECTION_RING = { width: 100, height: 30 };
 /** 대상을 고르는 중에 고를 수 없는 좌석(캐릭터·그루터기·이름표)의 투명도. */
 export const SEAT_DIM = { alpha: 0.4 };
 /** 사격 페이즈에 사격자가 드는 무기. */
@@ -135,6 +127,7 @@ export const TEAM_COLORS: Record<Team, string> = {
 export const INDEPENDENT_ROLE_COLORS = {
   WHITE_WOLF: '--cloak-blue',
   WIZARD: '--arcane',
+  ASSASSIN: '--cloak-blue',
 } as const satisfies Partial<Record<RoleId, string>>;
 export function isIndependentRole(
   role: RoleId,
@@ -210,7 +203,7 @@ export const ENGINEER_DEVICE = {
   /** 렌즈 중심 (원본 px). 불빛을 렌즈에 맞춰 키운다. */
   lens: { x: 288, y: 331 },
   /** 그루터기 원점 기준. 득표 수·이름표를 가리지 않도록 오른쪽 아래 옆면에 반쯤 걸친다. */
-  stumpAnchor: { x: STUMP_BOUNDS.right - 10, y: STUMP_BOUNDS.bottom },
+  stumpAnchor: { x: STUMP_BOUNDS.right - 8, y: STUMP_BOUNDS.bottom },
   /** 캐릭터 발 기준. 바라보는 쪽 발치 옆. */
   avatarAnchor: { x: CHARACTER_BOUNDS.right + 6, y: 2 },
   /** 좌석 번호별 추가 오프셋 (월드 px, 뒤집지 않음). */
@@ -237,7 +230,7 @@ export const NIGHT = {
   glowSteps: 8,
 };
 /** 캐릭터와 그루터기(이름표 포함) 사이 최소 간격. */
-export const SEAT_GAP = 10;
+export const SEAT_GAP = 16;
 /** 그루터기 윗부분과 이름표 사이 간격. */
 export const NAME_PLATE_GAP = 4;
 export const NAME_PLATE_SHADOW = 3;
@@ -272,6 +265,8 @@ export const PHASE_NAMES: Record<Phase, string> = {
   ROLE_REVEAL: '직업 확인',
   MAYOR_ELECTION: '시장 선거',
   MAYOR_RESULT: '시장 발표',
+  MAYOR_SUCCESSION: '시장 승계',
+  MAYOR_SUCCESSION_RESULT: '시장 승계',
   WOLF_VOTE: '늑대 투표',
   NIGHT_ABILITY: '능력 사용',
   NIGHT_RESULT: '밤 결과',
@@ -287,6 +282,7 @@ export const PHASE_NAMES: Record<Phase, string> = {
 /** 결과를 보여 주는 페이즈. 연출이 끝난 뒤에도 페이즈가 끝날 때까지 타이머를 숨긴다. */
 export const CLOCK_HIDDEN_PHASES: ReadonlySet<Phase> = new Set([
   'MAYOR_RESULT',
+  'MAYOR_SUCCESSION_RESULT',
   'NIGHT_RESULT',
   'HUNTER_RESULT',
   'DICTATOR_RESULT',
@@ -295,6 +291,7 @@ export const CLOCK_HIDDEN_PHASES: ReadonlySet<Phase> = new Set([
 /** 페이즈가 시작될 때 알림창으로 띄우는 문구. */
 export const PHASE_START_TITLES: Partial<Record<Phase, string>> = {
   MAYOR_ELECTION: '시장 선거',
+  MAYOR_SUCCESSION: '시장 승계',
   DAY: '낮 투표 시작',
   WOLF_VOTE: '늑대인간 투표',
   NIGHT_ABILITY: '능력 사용',
@@ -373,6 +370,35 @@ export const SHOT_SCENE = {
   /** 쓰러진 뒤 다음 동작까지 머무는 시간. */
   holdMs: 400,
 };
+/**
+ * 독재자 시장 취임: 사격을 마치고 잠시 뒤 독재자 주위에 금빛이 차오르고 별가루가 솟으며,
+ * 빛이 다 차오르면 이름표에 시장 별이 튀어나오듯 뜬다. 크기는 월드 px.
+ */
+export const MAYOR_INAUGURATION = {
+  /** 사격 연출을 마친 뒤 효과를 시작하기까지 더 기다리는 시간. */
+  delayMs: 500,
+  glow: { width: 170, height: 210, alpha: 0.09, steps: 8 },
+  glowInMs: 400,
+  /** 빛이 밝아졌다 어두워지기를 반복하는 주기와 최저 밝기. */
+  pulseMs: 500,
+  pulseAlpha: 0.65,
+  /** 효과를 시작하고 이름표에 별을 띄우기까지의 시간. */
+  starAtMs: 900,
+  durationMs: 1500,
+  glowOutMs: 400,
+  /** 별 텍스처 한 변 (원본 px). 확대해도 흐려지지 않도록 크게 그리고 줄여서 쓴다. */
+  textureSize: 64,
+  frequency: 60,
+  lifespan: { min: 700, max: 1100 },
+  scale: { start: 0.32, end: 0.1 },
+  speedY: { min: -120, max: -50 },
+  speedX: { min: -20, max: 20 },
+  /** 캐릭터 몸통 기준 별가루가 생기는 영역. */
+  zone: { width: 90, height: 100 },
+  /** 이름표 별이 뜰 때 커졌다 돌아오는 배율과 시간. */
+  starPopScale: 1.8,
+  starPopMs: 400,
+};
 /** 총상: 몸에 번쩍이는 피격 자국이 터지고 핏방울이 튀며 화면이 흔들린다. */
 export const GUNSHOT = {
   /** 별 모양 피격 자국의 꼭짓점 수와 바깥·안쪽 반지름. */
@@ -421,6 +447,27 @@ export const CLAW = {
   slashMs: 110,
   staggerMs: 70,
   holdMs: 300,
+  fadeMs: 300,
+};
+/**
+ * 암살자 단검: 회색 칼날 자국 하나가 캐릭터를 길고 가늘게 빠르게 가르고, 잿빛 파편이 흩날린다.
+ * 크기는 월드 px.
+ */
+export const DAGGER = {
+  length: 120,
+  width: 6,
+  outline: 2.5,
+  slashMs: 90,
+  shakeIntensity: 0.003,
+  particles: {
+    count: 14,
+    speed: { min: 60, max: 180 },
+    scale: { start: 0.16, end: 0.04 },
+    alpha: { start: 1, end: 0 },
+    lifespan: { min: 300, max: 550 },
+    gravityY: 220,
+  },
+  holdMs: 350,
   fadeMs: 300,
 };
 /** 죽음의 물약: 캐릭터 몸에서 독 거품이 피어오른다. */
@@ -591,6 +638,8 @@ export function deathEffectMs(cause: DeathCause) {
         CLAW.holdMs +
         CLAW.fadeMs
       );
+    case 'ASSASSIN_ATTACK':
+      return DAGGER.slashMs + DAGGER.holdMs + DAGGER.fadeMs;
     case 'DEATH_POTION':
       return BUBBLES.durationMs + BUBBLES.lifespan.max;
     case 'DAY_VOTE':
@@ -666,9 +715,17 @@ export function voteResultSceneMs({ killed }: PublicVoteResult) {
   return killed ? deathSceneMs(killed) : ANNOUNCEMENT_TOTAL_MS;
 }
 
+/** 독재자 시장 취임 연출 시간. 잠시 기다린 뒤 금빛 효과(도중에 이름표 별이 뜬다)가 끝나고 머문다. */
+export const MAYOR_INAUGURATION_SCENE_MS =
+  MAYOR_INAUGURATION.delayMs +
+  MAYOR_INAUGURATION.durationMs +
+  Math.max(MAYOR_INAUGURATION.lifespan.max, MAYOR_INAUGURATION.glowOutMs) +
+  SHOT_SCENE.holdMs;
+
 /**
  * HUNTER_RESULT / DICTATOR_RESULT 연출 전체 시간(playShotResult).
- * 겨눔 → 발사와 피격(동시) → 머무름 → 사격자 정리 → 머무름 → 사망자 진영 알림 순서다. 사격하지 않았으면 발사와 피격은 없다.
+ * 겨눔 → 발사와 피격(동시) → 머무름 → 사격자 정리 → 머무름 → (독재자 사격 성공 시) 시장 취임 → 사망자 진영 알림 순서다.
+ * 사격하지 않았으면 발사와 피격은 없다.
  * 사격자 정리는 역효과면 총이 터지고 쓰러지며, 아니면 총을 내려놓고 사냥꾼만 쓰러진다(독재자는 살아 있다).
  * 진영 알림은 블라인드 모드(team이 null)와 사격자 본인(역효과), 독재자에게 맞은 사냥꾼에게는 없다.
  * reducedMotion이면 사격 연출을 건너뛰므로 이보다 짧다.
@@ -697,6 +754,11 @@ export function shotResultSceneMs(
     ? deathEffectMs(backfire.cause) + collapseMs
     : SHOT_SCENE.weaponFadeMs +
       (SHOT_RESULT_WEAPONS[phase] === 'hunterGun' ? collapseMs : 0);
+  // 독재자가 시민이 아닌 대상을 쏘면(역효과 없음) 시장이 된다.
+  const inaugurationMs =
+    phase === 'DICTATOR_RESULT' && targetId && !backfire
+      ? MAYOR_INAUGURATION_SCENE_MS
+      : 0;
   const announceMs =
     hits.filter(({ team, isHunter }) => team && !isHunter).length *
     ANNOUNCEMENT_TOTAL_MS;
@@ -707,6 +769,7 @@ export function shotResultSceneMs(
     SHOT_SCENE.holdMs +
     shooterMs +
     SHOT_SCENE.holdMs +
+    inaugurationMs +
     announceMs
   );
 }

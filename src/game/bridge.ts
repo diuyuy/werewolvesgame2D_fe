@@ -1,4 +1,5 @@
 import type {
+  AssassinationResult,
   EngineerDetection,
   InformantReveal,
   InvestigationResult,
@@ -33,6 +34,8 @@ export interface VillageRegistry {
    * 사격자 사망(사냥꾼, 독재자 역효과) 후 진영 알림 순으로 보여 준다.
    */
   lastShotResult: PublicShotResult | null;
+  /** 시장 승계로 지명된 새 시장. MAYOR_SUCCESSION_RESULT 페이즈가 되면 새 시장을 알린다. */
+  mayorSuccessorId: PlayerId | null;
   /** HUNTER / DICTATOR 페이즈 사격자. 서 있는 모습(사냥꾼은 사망했어도)으로 무기를 들고, 고른 대상을 겨눈다. */
   shooterId: PlayerId | null;
   /**
@@ -76,6 +79,11 @@ export interface VillageRegistry {
    * 같은 대상을 여러 번 조사했으면 마지막 결과를 보여 준다.
    */
   investigations: InvestigationResult[];
+  /**
+   * 내가 암살자로 암살에 성공한 대상의 사망 당시 진영·직업 누적. DAY부터 받는다.
+   * 조사 결과와 같은 모양으로 대상 머리 위에 띄운다.
+   */
+  assassinations: AssassinationResult[];
   /** 이번 게임에 포함된 직업. 왼쪽 목록에 진영과 함께 직업 아이콘으로 보여 준다. */
   gameRoles: RoleId[];
   /** 진영별 인원 수. 직업 목록의 진영 아이콘 모서리에 뱃지로 보여 준다. null이면 뱃지를 숨긴다. */
@@ -100,6 +108,7 @@ export const REGISTRY_KEYS = {
   lastNightResult: 'lastNightResult',
   lastVoteResult: 'lastVoteResult',
   lastShotResult: 'lastShotResult',
+  mayorSuccessorId: 'mayorSuccessorId',
   shooterId: 'shooterId',
   aimTargetId: 'aimTargetId',
   sedatedIds: 'sedatedIds',
@@ -111,6 +120,7 @@ export const REGISTRY_KEYS = {
   knownWolfIds: 'knownWolfIds',
   targetIds: 'targetIds',
   investigations: 'investigations',
+  assassinations: 'assassinations',
   gameRoles: 'gameRoles',
   teamCounts: 'teamCounts',
   isHost: 'isHost',

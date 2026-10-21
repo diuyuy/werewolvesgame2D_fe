@@ -19,6 +19,7 @@ export const PHASE_DURATION_LIMITS = { min: 10, max: 600, step: 10 };
 
 export const PHASE_DURATION_LABELS: Record<TimedPhase, string> = {
   MAYOR_ELECTION: '시장 선거',
+  MAYOR_SUCCESSION: '시장 승계',
   WOLF_VOTE: '늑대 투표',
   NIGHT_ABILITY: '능력 사용',
   DAY: '낮 (토론·투표)',
@@ -170,6 +171,7 @@ export function gameSettingsSchema(playerCount: number) {
       modes: z.object({ blind: z.boolean() }),
       phaseDurations: z.object({
         MAYOR_ELECTION: duration,
+        MAYOR_SUCCESSION: duration,
         WOLF_VOTE: duration,
         NIGHT_ABILITY: duration,
         DAY: duration,

@@ -6,12 +6,30 @@
 export type PlayerId = string;
 export type RoomId = string;
 export type Timestamp = number;
+/** 플레이어가 로비에서 고르는 망토 색. 방 안에서 중복 불가. */
+export type PlayerColor =
+  | 'red'
+  | 'blue'
+  | 'green'
+  | 'yellow'
+  | 'purple'
+  | 'orange'
+  | 'pink'
+  | 'sky'
+  | 'teal'
+  | 'lime'
+  | 'brown'
+  | 'gray'
+  | 'black'
+  | 'white';
 
 export type Phase =
   | 'LOBBY'
   | 'ROLE_REVEAL'
   | 'MAYOR_ELECTION'
   | 'MAYOR_RESULT'
+  | 'MAYOR_SUCCESSION'
+  | 'MAYOR_SUCCESSION_RESULT'
   | 'WOLF_VOTE'
   | 'NIGHT_ABILITY'
   | 'NIGHT_RESULT'
@@ -27,7 +45,7 @@ export type Phase =
 /** 타이머가 있는 페이즈 (방장이 시간 설정 가능). */
 export type TimedPhase = Extract<
   Phase,
-  'MAYOR_ELECTION' | 'WOLF_VOTE' | 'NIGHT_ABILITY' | 'DAY'
+  'MAYOR_ELECTION' | 'MAYOR_SUCCESSION' | 'WOLF_VOTE' | 'NIGHT_ABILITY' | 'DAY'
 >;
 export type Team = 'CITIZEN' | 'WEREWOLF' | 'INDEPENDENT';
 /** 시민 전용. */
@@ -38,13 +56,14 @@ export type WerewolfRole = 'BLACK_WOLF';
 export type SharedRole =
   'ANESTHETIST' | 'GRAVEKEEPER' | 'AGITATOR' | 'INFORMANT' | 'ENGINEER';
 /** 독립 진영 고유 능력. 직업과 같은 슬롯으로 취급. */
-export type IndependentRole = 'WHITE_WOLF' | 'WIZARD';
+export type IndependentRole = 'WHITE_WOLF' | 'WIZARD' | 'ASSASSIN';
 export type RoleId = CitizenRole | WerewolfRole | SharedRole | IndependentRole;
 export type GameMode = 'BLIND';
 export type VoteChoice = PlayerId | 'SKIP';
 export type DeathCause =
   | 'WOLF_ATTACK'
   | 'WHITE_WOLF_ATTACK'
+  | 'ASSASSIN_ATTACK'
   | 'DEATH_POTION'
   | 'DAY_VOTE'
   | 'HUNTER_SHOT'
@@ -109,6 +128,7 @@ export type NightAction =
   | { type: 'INFORMANT_REVEAL'; targetId: PlayerId }
   | { type: 'ENGINEER_INSTALL'; targetId: PlayerId }
   | { type: 'WHITE_WOLF_KILL'; targetId: PlayerId }
+  | { type: 'ASSASSIN_KILL'; targetId: PlayerId }
   | { type: 'WIZARD_PROTECT' }
   | { type: 'WIZARD_GUESS'; targetId: PlayerId; guess: WizardGuess };
 
@@ -150,6 +170,14 @@ export type InvestigationResult = {
   role: RoleId | null;
 };
 
+/** 성공한 암살의 사망 당시 진영·직업. */
+export interface AssassinationResult {
+  day: number;
+  targetId: PlayerId;
+  team: Team;
+  role: RoleId | null;
+}
+
 /** 밤 능력 제출 ack로 반환하는 즉시 결과. 별도 개인 알림 이벤트는 없다. */
 export type NightActionResult = {
   type: 'INVESTIGATION';
@@ -166,6 +194,8 @@ export type Winner =
 export interface PublicPlayer {
   id: PlayerId;
   nickname: string;
+  /** 로비에서 고른 망토 색. 게임 중에는 바뀌지 않는다. */
+  color: PlayerColor;
   seatIndex: number;
   connected: boolean;
   alive: boolean;
@@ -246,6 +276,11 @@ export interface PublicGameState {
   mayorId: PlayerId | null;
   /** WOLF_VOTE / NIGHT_ABILITY 중 이번 밤 마취된 사용자. 그 외에는 빈 배열. */
   sedatedIds: PlayerId[];
+  /** 승계 진행·결과 페이즈에서만 공개. 지명 대상(successorId)은 결과 페이즈에서만 공개한다. */
+  mayorSuccession: {
+    previousMayorId: PlayerId;
+    successorId: PlayerId | null;
+  } | null;
   /** MAYOR_ELECTION 중 투표 완료자. */
   mayorElectionVotedIds: PlayerId[] | null;
   /** DAY 페이즈 중에만 값 존재. */
@@ -305,6 +340,11 @@ export interface PrivatePlayerState {
   night: PrivateNightView | null;
   myDayVote: VoteChoice | null;
   myMayorVote: PlayerId | null;
+  /** MAYOR_SUCCESSION 중 지명 권한자(사망한 이전 시장)에게만 제공. */
+  mayorNomination: {
+    submitted: boolean;
+    targetId: PlayerId | null;
+  } | null;
   /** 이번 밤 마취 상태. 낮 투표·사냥꾼 사격에는 영향 없음. */
   sedated: boolean;
   /** 기본 1 × 시장 가중치. */
@@ -312,4 +352,6 @@ export interface PrivatePlayerState {
   isShooter: boolean;
   /** 경비병/묘지기 조사 결과 누적. */
   investigations: InvestigationResult[];
+  /** 성공한 암살 결과 누적. DAY 진입부터 공개하며, 바로 게임 종료 시에도 제공. */
+  assassinations: AssassinationResult[];
 }

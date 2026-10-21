@@ -19,7 +19,7 @@
  */
 :root {
   /* 원시 토큰: 마을의 사물 */
-  --ink: #1b1d2e; /* 에셋 외곽선과 두건 속 그림자 */
+  --ink: #1b1d2e; /* UI 외곽선과 두건 속 그림자 (씬 에셋 외곽선은 배경에 맞춰 짙은 갈색 #3b2a1f) */
   --ink-soft: #3a3d55;
   --parchment: #f6ecd2; /* 마을 게시판 종이, 기본 패널 */
   --parchment-deep: #e7d5a8; /* 눌린 종이, 입력칸 */
@@ -43,21 +43,21 @@
   --starlight: #eceeff; /* 밤 글자 */
   --mist: #a9aed6; /* 밤 보조 글자 */
 
-  /* 망토 색상 (플레이어 구분) */
-  --cloak-white: #f4f4f4;
-  --cloak-red: #d62f2f;
-  --cloak-blue: #2a5fd8;
-  --cloak-green: #27a447;
-  --cloak-yellow: #eec42c;
-  --cloak-purple: #9440c9;
-  --cloak-orange: #f07a1f;
-  --cloak-pink: #ef6fae;
-  --cloak-sky: #4cc3e8;
-  --cloak-teal: #149a8e;
-  --cloak-lime: #9ad82e;
-  --cloak-brown: #8a5a32;
-  --cloak-gray: #8d93a3;
-  --cloak-black: #3a3a46; /* 순흑은 잉크 외곽선과 구분되지 않아 살짝 띄운다 */
+  /* 망토 색상 (플레이어 구분). 배경의 차분하고 따뜻한 톤에 맞도록 채도를 낮추고 흙빛을 살짝 섞었다. */
+  --cloak-white: #eeebe7;
+  --cloak-red: #c84541;
+  --cloak-blue: #4469c2;
+  --cloak-green: #3e9b4f;
+  --cloak-yellow: #dcb840;
+  --cloak-purple: #9652b7;
+  --cloak-orange: #dc7f35;
+  --cloak-pink: #e17ca8;
+  --cloak-sky: #61b9d2;
+  --cloak-teal: #2d9184;
+  --cloak-lime: #9ac640;
+  --cloak-brown: #89613e;
+  --cloak-gray: #93949d;
+  --cloak-black: #47444a; /* 순흑은 잉크 외곽선과 구분되지 않아 살짝 띄운다 */
 
   /* 의미 토큰: 낮 */
   --canvas: var(--meadow);
@@ -128,6 +128,50 @@
 
 @utility left-safe-* {
   left: calc(var(--spacing) * --value(integer) + var(--safe-left));
+}
+
+/*
+ * 나무 막대 스크롤바: 눌린 종이 홈 위로 잉크 외곽선을 두른 나무 막대가 움직인다.
+ * Chrome 121+는 scrollbar-color가 있으면 ::-webkit-scrollbar를 무시하므로, 표준 속성은 webkit 선택자를 모르는 브라우저(Firefox)에만 준다.
+ */
+@utility scrollbar-chunky {
+  &::-webkit-scrollbar {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  &::-webkit-scrollbar-track {
+    margin-block: 0.5rem;
+    border-radius: 9999px;
+    background-color: var(--surface-sunken);
+    box-shadow: var(--shadow-sunken);
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border: 2px solid var(--line);
+    border-radius: 9999px;
+    background-color: var(--bark-light);
+    box-shadow: inset 0 -3px 0 0 var(--bark);
+  }
+
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: var(--bark);
+    box-shadow: inset 0 -3px 0 0 var(--ink-soft);
+  }
+
+  &::-webkit-scrollbar-thumb:active {
+    background-color: var(--bark);
+    box-shadow: inset 0 3px 0 0 var(--ink-soft);
+  }
+
+  &::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--bark-light) var(--surface-sunken);
+  }
 }
 
 /* 의미 토큰: 밤 — 밤 페이즈 진입 시 컨테이너에 data-time="night" 지정 */

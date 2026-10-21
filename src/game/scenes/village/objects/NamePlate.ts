@@ -1,7 +1,7 @@
 import { RENDER_SCALE } from '@/game/bridge';
 import { cssColor, cssVar } from '@/game/theme';
 import Phaser from 'phaser';
-import { MAYOR_STAR, NAME_PLATE_SHADOW } from '../config';
+import { MAYOR_INAUGURATION, MAYOR_STAR, NAME_PLATE_SHADOW } from '../config';
 import type { Rect } from '../layout';
 
 /**
@@ -13,6 +13,8 @@ export class NamePlate extends Phaser.GameObjects.Container {
   readonly bounds: Rect;
   private label: Phaser.GameObjects.Text;
   private plate: Phaser.GameObjects.Graphics;
+  /** 시장 별. 시장이 아니면 null. */
+  private star: Phaser.GameObjects.Graphics | null = null;
   private plateWidth: number;
   private plateHeight: number;
 
@@ -43,12 +45,11 @@ export class NamePlate extends Phaser.GameObjects.Container {
     // 이름과 별을 한 덩어리로 보고 판 가운데에 둔다.
     if (mayor) {
       label.setX(-starWidth / 2);
-      this.add(
-        createStar(
-          scene,
-          label.x + label.width / 2 + starWidth - MAYOR_STAR.radius,
-        ),
+      this.star = createStar(
+        scene,
+        label.x + label.width / 2 + starWidth - MAYOR_STAR.radius,
       );
+      this.add(this.star);
     }
 
     this.setY(bottom - NAME_PLATE_SHADOW - this.plateHeight / 2);
@@ -80,6 +81,20 @@ export class NamePlate extends Phaser.GameObjects.Container {
     plate.fillRoundedRect(-width / 2, -height / 2, width, height, 12);
     plate.strokeRoundedRect(-width / 2, -height / 2, width, height, 12);
     return this;
+  }
+
+  /** 시장 별이 크게 튀어나왔다가 제 크기로 돌아온다. 시장이 아니면 아무것도 하지 않는다. */
+  popStar() {
+    if (!this.star) return;
+    const { starPopScale, starPopMs } = MAYOR_INAUGURATION;
+    this.star.setScale(starPopScale).setAlpha(0);
+    this.scene.tweens.add({
+      targets: this.star,
+      scale: 1,
+      alpha: 1,
+      duration: starPopMs,
+      ease: 'Back.easeOut',
+    });
   }
 
   /** 늑대 진영이면 이름을 붉은 글자로, 아니면 잉크색으로 쓴다. */

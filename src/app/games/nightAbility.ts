@@ -18,6 +18,7 @@ import {
   Shield,
   Skull,
   Sparkles,
+  Sword,
   Syringe,
   WandSparkles,
 } from 'lucide-react';
@@ -114,6 +115,14 @@ const NIGHT_ABILITIES: Partial<Record<RoleId, AbilityOption[]>> = {
       type: 'WHITE_WOLF_KILL',
       label: '제거하기',
       Icon: Skull,
+      targets: 'ALIVE',
+    },
+  ],
+  ASSASSIN: [
+    {
+      type: 'ASSASSIN_KILL',
+      label: '암살하기',
+      Icon: Sword,
       targets: 'ALIVE',
     },
   ],

@@ -48,7 +48,7 @@ interface NightAbilityControlsProps {
 
 const GUESS_TEAMS: Team[] = ['CITIZEN', 'WEREWOLF', 'INDEPENDENT'];
 
-/** 마녀·마법사·하얀 늑대의 능력 버튼 색. 회복·보호는 초록, 죽음·공격·제거는 빨강. */
+/** 마녀·마법사·하얀 늑대·암살자의 능력 버튼 색. 회복·보호는 초록, 죽음·공격·제거는 빨강. */
 const ABILITY_VARIANTS: Partial<
   Record<AbilityOption['type'], ComponentProps<typeof Button>['variant']>
 > = {
@@ -57,6 +57,7 @@ const ABILITY_VARIANTS: Partial<
   WIZARD_PROTECT: 'success',
   WIZARD_GUESS: 'danger',
   WHITE_WOLF_KILL: 'danger',
+  ASSASSIN_KILL: 'danger',
 };
 
 /**
@@ -182,7 +183,7 @@ export function NightAbilityControls({
           role="dialog"
           aria-modal="true"
           aria-labelledby="wizard-guess-title"
-          className="flex max-h-full short:max-h-[85%] w-full max-w-md flex-col overflow-y-auto p-4 sm:p-5"
+          className="flex max-h-full short:max-h-[85%] w-full max-w-md flex-col overflow-y-auto scrollbar-chunky p-4 sm:p-5"
         >
           <CardHeader>
             <CardTitle id="wizard-guess-title">

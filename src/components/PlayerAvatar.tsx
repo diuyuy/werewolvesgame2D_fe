@@ -1,20 +1,7 @@
 import { cn } from '@/lib/cn';
+import type { PlayerColor } from '@/types/types';
 
-export type CloakColor =
-  | 'white'
-  | 'red'
-  | 'blue'
-  | 'green'
-  | 'yellow'
-  | 'purple'
-  | 'orange'
-  | 'pink'
-  | 'sky'
-  | 'teal'
-  | 'lime'
-  | 'brown'
-  | 'gray'
-  | 'black';
+export type CloakColor = PlayerColor;
 
 /** fluid: 부모 너비를 꽉 채운다 (씬 위 배치 등 반응형 크기 조절용) */
 type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'fluid';

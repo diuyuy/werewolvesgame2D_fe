@@ -20,6 +20,7 @@ import {
   ENGINEER_DEVICE,
   ENGINEER_SCENE,
   LOBBY_BUTTON,
+  MAYOR_INAUGURATION,
   PHASE_CLOCK,
   PHASE_START_TITLES,
   ROLE_LIST,
@@ -44,6 +45,7 @@ import { playDeathEffect } from './objects/DeathEffect';
 import { playHealEffect } from './objects/HealEffect';
 import { playInfectionEffect } from './objects/InfectionEffect';
 import { LobbyButton } from './objects/LobbyButton';
+import { playMayorEffect } from './objects/MayorEffect';
 import { NightOverlay } from './objects/NightOverlay';
 import { PhaseClock } from './objects/PhaseClock';
 import { playRevealEffect } from './objects/RevealEffect';
@@ -93,6 +95,18 @@ export class VillageScene extends Phaser.Scene {
    * 페이즈가 바뀌면 초기화한다.
    */
   private shotDisarmed = false;
+  /**
+   * 이번 사격 결과 페이즈에서 사격자가 마지막으로 겨눈 방향. 총을 내려놓은 뒤 좌석을 다시 만들어도
+   * 그 방향을 바라보게 한다. 페이즈가 바뀌면 초기화한다.
+   */
+  private shotFacing: { id: PlayerId; facingLeft: boolean } | null = null;
+  /** DICTATOR 페이즈에 들어설 때의 시장. 독재자 사격 결과에서 시장 취임 연출 전까지 이 시장에게 별을 띄운다. */
+  private preShotMayorId: PlayerId | null = null;
+  /**
+   * 시장 취임 연출 차례가 오기 전까지 이름표에 별을 띄울 시장(없으면 null).
+   * undefined면 서버 상태대로 띄운다. 페이즈가 바뀌면 초기화한다.
+   */
+  private heldMayorId: PlayerId | null | undefined = undefined;
   /**
    * 밀고자가 공개했지만 공개 연출 차례가 오지 않은 플레이어. 그동안은 머리 위에 직업 표시를 띄우지 않는다.
    * 페이즈가 바뀌면 비운다.
@@ -293,21 +307,31 @@ export class VillageScene extends Phaser.Scene {
       if (key === REGISTRY_KEYS.players) {
         this.updateDevices(false);
         void this.playMayorResult();
+        void this.playMayorSuccessionResult();
         this.playRoleReveal();
       }
     } else if (key === REGISTRY_KEYS.phase) {
       const hadUnrevealedDeaths = this.unrevealedDeathIds.size > 0;
+      const hadShotOverrides =
+        this.shotFacing !== null || this.heldMayorId !== undefined;
       this.roleRevealPlayed = false;
       if (this.roleRevealOpen) this.announcement.close();
       this.cancelSequence();
       this.applyTimeOfDay(true);
       this.phaseClock.setPhase(readVillageState(this.registry).phase);
       this.shotDisarmed = false;
-      // 사격자 모습이 바뀌거나 연출하지 못한 사망자를 쓰러진 모습으로 바꿔야 할 때만 좌석을 다시 만든다.
+      const { phase, players } = readVillageState(this.registry);
+      if (phase === 'DICTATOR') {
+        this.preShotMayorId =
+          players.find(({ isMayor }) => isMayor)?.id ?? null;
+      }
+      // 사격자 모습이 바뀌거나 연출하지 못한 사망자를 쓰러진 모습으로 바꿔야 할 때,
+      // 사격 결과에서 겨눈 방향을 바라보던 사격자를 좌석 방향으로 되돌리거나 미뤄 둔 시장 별을 띄워야 할 때만 좌석을 다시 만든다.
       // 진행 중인 쓰러짐 애니메이션이 끊기지 않도록 그 밖에는 기존 좌석을 갱신한다.
       const shooter = this.activeShooter();
       if (
         hadUnrevealedDeaths ||
+        hadShotOverrides ||
         shooter?.id !== this.armedShooter?.id ||
         shooter?.weapon !== this.armedShooter?.weapon
       ) {
@@ -319,6 +343,7 @@ export class VillageScene extends Phaser.Scene {
       this.playRoleReveal();
       this.playPhaseStart();
       void this.playMayorResult();
+      void this.playMayorSuccessionResult();
       void this.playNightResult();
       void this.playVoteResult();
       void this.playShotResult();
@@ -336,6 +361,8 @@ export class VillageScene extends Phaser.Scene {
       void this.playVoteResult();
     } else if (key === REGISTRY_KEYS.lastShotResult) {
       void this.playShotResult();
+    } else if (key === REGISTRY_KEYS.mayorSuccessorId) {
+      void this.playMayorSuccessionResult();
     } else if (key === REGISTRY_KEYS.engineerDetections) {
       void this.playDayAnnounce();
       this.updateDevices(true);
@@ -420,6 +447,28 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /**
+   * MAYOR_SUCCESSION_RESULT 페이즈에 이전 시장이 지명한 새 시장을 알린다.
+   * 직접 지명했는지 랜덤 지명인지는 구분하지 않는다.
+   * 페이즈와 지명 결과 중 어느 쪽이 먼저 들어와도 둘 다 갖춰지면 한 번만 시작한다.
+   */
+  private async playMayorSuccessionResult() {
+    const { phase, players, mayorSuccessorId } = readVillageState(
+      this.registry,
+    );
+    const successor = players.find(({ id }) => id === mayorSuccessorId);
+    if (phase !== 'MAYOR_SUCCESSION_RESULT' || !successor || this.resultPlayed)
+      return;
+
+    await this.runSequence(async () => {
+      await this.step(
+        this.announce({
+          title: `${successor.nickname}님이 새 시장이 되었습니다.`,
+        }),
+      );
+    });
+  }
+
+  /**
    * NIGHT_RESULT 페이즈에 지난밤 치료된 플레이어, 사망자를 차례로 한 명씩 보여 준다.
    * 사망자가 없어도 따로 알리지 않는다. 마법사 보호·감염은 DAY_ANNOUNCE에서 알린다.
    * 페이즈와 밤 결과 중 어느 쪽이 먼저 들어와도 둘 다 갖춰지면 한 번만 시작한다.
@@ -493,6 +542,12 @@ export class VillageScene extends Phaser.Scene {
     // 이미 죽은 사냥꾼, 역효과로 죽는 독재자도 쓰러질 차례까지 서 있는 모습으로 그린다.
     const revealIds = [shooterId, ...deaths.map(({ playerId }) => playerId)];
     revealIds.forEach((id) => this.unrevealedDeathIds.add(id));
+    // 사격에 성공해 시장이 된 독재자는 취임 연출 전까지 별을 띄우지 않고 이전 시장의 별을 그대로 둔다.
+    const crowned =
+      phase === 'DICTATOR_RESULT' &&
+      !deaths.some(({ playerId }) => playerId === shooterId) &&
+      !!players.find(({ id }) => id === shooterId)?.isMayor;
+    if (crowned) this.heldMayorId = this.preShotMayorId;
     this.buildSeats();
 
     await this.runSequence(async () => {
@@ -503,9 +558,19 @@ export class VillageScene extends Phaser.Scene {
         ({ playerId, isHunter }) => isHunter && playerId !== shooterId,
       );
       if (hunterHit) this.standingHunterId = hunterHit.playerId;
+      // 총을 내려놓은 사격자가 새 좌석에서도 마지막으로 겨눈 방향을 바라보게 한다.
+      const shooterSeat = this.seats.get(shooterId);
+      if (shooterSeat) {
+        this.shotFacing = {
+          id: shooterId,
+          facingLeft: shooterSeat.isFacingLeft,
+        };
+      }
       this.shotDisarmed = true;
       revealIds.forEach((id) => this.unrevealedDeathIds.delete(id));
       this.buildSeats();
+
+      if (crowned) await this.playMayorInauguration(shooterId);
 
       // 블라인드 모드면 진영을 알 수 없으므로 알리지 않는다.
       // 역효과로 죽은 독재자는 사격 페이즈에서 이미 정체가 드러났으므로 알리지 않는다.
@@ -679,6 +744,8 @@ export class VillageScene extends Phaser.Scene {
     this.unrevealedInformantIds.clear();
     this.devicesRevealed = false;
     this.standingHunterId = null;
+    this.shotFacing = null;
+    this.heldMayorId = undefined;
     this.phaseClock.setSuppressed(false);
 
     const camera = this.cameras.main;
@@ -750,6 +817,30 @@ export class VillageScene extends Phaser.Scene {
       }
     }
     await this.step(this.wait(SHOT_SCENE.holdMs));
+  }
+
+  /**
+   * 사격을 마친 독재자에게 잠시 뒤 금빛 효과를 보여 주고, 빛이 다 차오르면 이름표에 시장 별을 띄운다.
+   * 이전 시장의 별은 이때 함께 사라진다. 카메라는 사격 연출처럼 당기지 않는다.
+   */
+  private async playMayorInauguration(dictatorId: PlayerId) {
+    const crown = () => {
+      // 효과 도중 페이즈가 바뀌었으면 좌석은 이미 서버 상태대로 다시 만들어졌다.
+      if (this.heldMayorId === undefined) return;
+      this.heldMayorId = undefined;
+      this.buildSeats();
+      if (!this.reducedMotion) this.seats.get(dictatorId)?.popMayorStar();
+    };
+
+    const seat = this.seats.get(dictatorId);
+    if (seat && !this.reducedMotion) {
+      await this.step(this.wait(MAYOR_INAUGURATION.delayMs));
+      await this.step(
+        playMayorEffect(this.effectLayer, seat.characterBounds, crown),
+      );
+      await this.step(this.wait(SHOT_SCENE.holdMs));
+    }
+    crown();
   }
 
   /** 치료된 플레이어에게 카메라를 당겨 초록빛 치료 효과를 보여 주고 카메라를 되돌린다. 알림창은 띄우지 않는다. */
@@ -911,10 +1002,16 @@ export class VillageScene extends Phaser.Scene {
           ? 'hunterGun'
           : null;
       // 연출 차례가 오지 않은 사망자와 총을 든 사냥꾼(이미 사망)은 살아 있는 것처럼 그린다.
-      const shown =
-        this.unrevealedDeathIds.has(player.id) || weapon
-          ? { ...player, alive: true }
-          : player;
+      // 시장 취임 연출 전이면 미뤄 둔 시장에게만 별을 띄운다.
+      const shown = {
+        ...player,
+        alive:
+          this.unrevealedDeathIds.has(player.id) || !!weapon || player.alive,
+        isMayor:
+          this.heldMayorId === undefined
+            ? player.isMayor
+            : player.id === this.heldMayorId,
+      };
       // 고를 수 있는 대상이 정해져 있으면(능력 사용) 그 대상만, 아니면 살아 있는 플레이어를 누를 수 있다.
       // 사격자는 자기 자신을 쏠 수 없다.
       const targetable = targetIds
@@ -928,6 +1025,9 @@ export class VillageScene extends Phaser.Scene {
       const seat = new SeatView(this, shown, players.length, onStumpClick);
       seat.setArmed(weapon);
       if (shooting && keepAim) seat.setAim(keepAim);
+      if (this.shotFacing?.id === player.id) {
+        seat.setFacing(this.shotFacing.facingLeft);
+      }
       const device = devices.get(player.id);
       if (device) seat.attachDevice(device);
       this.seatLayer.add([seat.character, seat.stump]);
@@ -941,7 +1041,7 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /**
-   * 직업 공개·시장 발표·밤 능력·밤 결과·사격·사격 결과·낮 공개 페이즈에는 득표 수를 숨기고, 늑대 투표는 늑대 진영에게만 보여 준다.
+   * 직업 공개·시장 발표·시장 승계·밤 능력·밤 결과·사격·사격 결과·낮 공개 페이즈에는 득표 수를 숨기고, 늑대 투표는 늑대 진영에게만 보여 준다.
    * 고를 대상이 있을 때만 고를 수 없는 좌석을 흐리게 한다. 아무도 고를 수 없으면(능력 없음·제출 완료 등) 흐리게 하지 않는다.
    */
   private updateSeats() {
@@ -954,16 +1054,19 @@ export class VillageScene extends Phaser.Scene {
       sedatedIds,
       knownWolfIds,
       investigations,
+      assassinations,
       informantReveals,
     } = readVillageState(this.registry);
     const choosing = !!targetIds && targetIds.length > 0;
     // 같은 대상을 여러 번 조사했으면 뒤에 쌓인(마지막) 결과가 남는다.
+    // 암살 결과는 사망 당시 정보라 그 전의 조사 결과보다 최신이다.
     // 밀고자 공개는 모두가 아는 최신 정보이므로 조사 결과보다 우선하되, 공개 연출 차례가 온 뒤에만 띄운다.
     const investigated = new Map<
       PlayerId,
       Pick<InvestigationResult, 'team' | 'role'>
     >([
       ...investigations.map((result) => [result.targetId, result] as const),
+      ...assassinations.map((result) => [result.targetId, result] as const),
       ...informantReveals
         .filter(({ targetId }) => !this.unrevealedInformantIds.has(targetId))
         .map((reveal) => [reveal.targetId, reveal] as const),
@@ -978,6 +1081,8 @@ export class VillageScene extends Phaser.Scene {
           phase !== 'NIGHT_RESULT' &&
           phase !== 'ROLE_REVEAL' &&
           phase !== 'MAYOR_RESULT' &&
+          phase !== 'MAYOR_SUCCESSION' &&
+          phase !== 'MAYOR_SUCCESSION_RESULT' &&
           phase !== 'DAY_ANNOUNCE' &&
           !(phase && (SHOOTING_WEAPONS[phase] || SHOT_RESULT_WEAPONS[phase])),
         selected: playerId === selectedTargetId,
@@ -996,6 +1101,7 @@ export class VillageScene extends Phaser.Scene {
    * 엔지니어 감지 대상(사망자 포함) 좌석에 장비를 달고, DAY가 끝나면 뗀다.
    * DAY_ANNOUNCE에는 연출에서 장비를 보여 줄 차례가 온 뒤부터 단다.
    * animate면 위에서 떨어지며 달리고 서서히 사라지며, 아니면(재접속 등으로 다시 그릴 때) 바로 최종 상태로 보여 준다.
+   * 떨어지는 연출은 DAY_ANNOUNCE에서만 보여 주고, DAY에 처음 다는 장비(공개 연출이 끊겼거나 늦게 들어온 경우)는 바로 놓는다.
    */
   private updateDevices(animate: boolean) {
     const { phase, engineerDetections } = readVillageState(this.registry);
@@ -1003,7 +1109,7 @@ export class VillageScene extends Phaser.Scene {
       phase === 'DAY' || (phase === 'DAY_ANNOUNCE' && this.devicesRevealed);
     const detections = shown ? engineerDetections : [];
     const motion = {
-      animate: animate && !this.reducedMotion,
+      animate: animate && !this.reducedMotion && phase !== 'DAY',
       blink: !this.reducedMotion,
     };
 

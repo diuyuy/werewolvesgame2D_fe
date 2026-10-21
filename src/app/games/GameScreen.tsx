@@ -6,6 +6,7 @@ import { highlightedVote } from './derive';
 import { abilityOptions, abilityTargetIds } from './nightAbility';
 import { BottomNotice } from './controls/BottomNotice';
 import { NightAbilityControls } from './controls/NightAbilityControls';
+import { NominateControl } from './controls/NominateControl';
 import { ReturnToLobbyDialog } from './controls/ReturnToLobbyDialog';
 import { ShootControl } from './controls/ShootControl';
 import type { GameController } from './hooks/useGame';
@@ -43,6 +44,8 @@ export default function GameScreen({
     isWolfVoter,
     canWolfVote,
     isShooter,
+    mayorNomination,
+    mayorSuccessorId,
     shooterId,
     shooterAimTargetId,
     actions,
@@ -57,6 +60,7 @@ export default function GameScreen({
     infectionNotice,
     informantReveals,
     investigations,
+    assassinations,
     gameRoles,
     teamCounts,
     myId,
@@ -65,9 +69,19 @@ export default function GameScreen({
   } = state;
   // 능력 사용 페이즈에는 내 능력의 대상만 고를 수 있고, 쓸 수 없거나 이미 제출했으면 아무도 고를 수 없다.
   // 사격 페이즈에는 사격자만 고를 수 있다.
+  // 시장 승계 페이즈에는 아직 지명하지 않은 지명 권한자(사망한 이전 시장)만 생존자를 고를 수 있다.
+  const canNominate =
+    phase === 'MAYOR_SUCCESSION' &&
+    mayorNomination !== null &&
+    !mayorNomination.submitted;
   const targetIds = useMemo(() => {
     if (phase === 'HUNTER' || phase === 'DICTATOR') {
       return isShooter ? null : NO_TARGETS;
+    }
+    if (phase === 'MAYOR_SUCCESSION') {
+      return canNominate
+        ? players.filter(({ alive }) => alive).map(({ id }) => id)
+        : NO_TARGETS;
     }
     if (phase !== 'NIGHT_ABILITY') return null;
     if (!ability?.availableTonight || sedated || nightInput.ready) {
@@ -78,7 +92,15 @@ export default function GameScreen({
       players,
       ability.blockedTargetIds,
     );
-  }, [phase, isShooter, ability, sedated, nightInput.ready, players]);
+  }, [
+    phase,
+    isShooter,
+    canNominate,
+    ability,
+    sedated,
+    nightInput.ready,
+    players,
+  ]);
   const { selectedTargetId, clearSelection } = useStumpSelection(
     game,
     targetIds,
@@ -107,6 +129,7 @@ export default function GameScreen({
     lastNightResult,
     lastVoteResult,
     lastShotResult,
+    mayorSuccessorId,
     shooterId,
     aimTargetId,
     sedatedIds,
@@ -116,10 +139,16 @@ export default function GameScreen({
     infectionNotice,
     informantReveals,
     investigations,
+    assassinations,
     gameRoles,
     teamCounts,
     selectedTargetId,
-    myVote: highlightedVote(phase, { myVote, myWolfVote, nightInput }),
+    myVote: highlightedVote(phase, {
+      myVote,
+      myWolfVote,
+      nightInput,
+      myNomination: mayorNomination?.targetId ?? null,
+    }),
     targetIds,
     isHost,
     myId,
@@ -174,6 +203,21 @@ export default function GameScreen({
   const submitNightAction = (action: NightAction) =>
     submit(actions.submitNightAction(action));
 
+  const nominate = () => {
+    if (!selectedTargetId) return;
+    submit(actions.nominate(selectedTargetId));
+  };
+
+  // 시장 승계 중 지명 권한자가 아니면 지명을 기다린다는 안내를 본다.
+  const nominationNotice =
+    phase !== 'MAYOR_SUCCESSION'
+      ? null
+      : mayorNomination === null
+        ? '이전 시장이 후임 시장을 지명하고 있습니다.'
+        : mayorNomination.submitted
+          ? '후임 시장을 지명했습니다.'
+          : null;
+
   // 사격하면 결과 페이즈로 넘어갈 때까지 쏜 대상을 계속 겨누도록 고른 대상을 지우지 않는다.
   // 지우면 조준이 풀려 사격자가 원래 방향으로 돌아섰다가 결과 연출에서 다시 대상 쪽으로 돈다.
   const shoot = () => {
@@ -206,6 +250,16 @@ export default function GameScreen({
       {isWolfVoteSedated && (
         <BottomNotice>마취되어 오늘 밤에는 투표할 수 없습니다.</BottomNotice>
       )}
+
+      <NominateControl
+        hidden={!canNominate}
+        disabled={selectedTargetId === null}
+        pending={submitting}
+        shortcutDisabled={confirmingReturn}
+        onNominate={nominate}
+      />
+
+      {nominationNotice && <BottomNotice>{nominationNotice}</BottomNotice>}
 
       <ShootControl
         hidden={!isShooter}

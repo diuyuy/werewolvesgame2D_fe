@@ -12,10 +12,10 @@ import {
   CHARACTER_SCALE,
   DEATH_SCENE,
   ENGINEER_DEVICE,
+  GROUND_SHADOW,
   IDLE_BOB,
   NAME_PLATE_GAP,
   ROLE_BADGE,
-  SEAT_CLOAKS,
   SEAT_DIM,
   SEDATED_BADGE,
   SELECTION_RING,
@@ -75,12 +75,17 @@ export class SeatView {
 
   /** 들썩임을 적용할 캐릭터 그림. */
   private sprite: Phaser.GameObjects.Container;
+  /** 캐릭터 발밑 그림자. 들썩이지 않도록 캐릭터 그림이 아닌 캐릭터 컨테이너에 둔다. */
+  private characterShadow: Phaser.GameObjects.Graphics;
+  private stumpShadow: Phaser.GameObjects.Graphics;
   private body: Phaser.GameObjects.Image;
   private detail: Phaser.GameObjects.Image;
   private cloakColor: number;
   /** 사격 페이즈에 든 무기. */
   private weapon: HeldWeapon | null = null;
   private facingLeft: boolean;
+  /** 지금 캐릭터 그림이 바라보는 방향. 등 뒤의 대상을 겨누면 좌석 방향(facingLeft)과 달라진다. */
+  private currentFacingLeft: boolean;
   private dead: boolean;
   private bobPhase: number;
   private ring: Phaser.GameObjects.Graphics;
@@ -110,6 +115,7 @@ export class SeatView {
     );
     this.bobPhase = player.seatIndex * IDLE_BOB.seatPhase;
     this.facingLeft = facingLeft;
+    this.currentFacingLeft = facingLeft;
     this.dead = !player.alive;
 
     // 정렬 기준인 character.y(발 위치)는 고정하고, 안쪽 그림만 들썩이게 한다.
@@ -122,6 +128,7 @@ export class SeatView {
     this.detail = detail;
     this.cloakColor = cloakColor;
     this.sprite = new Phaser.GameObjects.Container(scene, 0, 0, [body, detail]);
+    this.characterShadow = new Phaser.GameObjects.Graphics(scene);
     this.setDead(this.dead);
     const { offset, scale } = SEDATED_BADGE;
     this.sedatedBadge = new Phaser.GameObjects.Image(
@@ -134,6 +141,7 @@ export class SeatView {
       .setScale(scale)
       .setVisible(false);
     this.character = new Phaser.GameObjects.Container(scene, x, y, [
+      this.characterShadow,
       this.sprite,
       this.sedatedBadge,
     ]);
@@ -154,6 +162,9 @@ export class SeatView {
         });
     }
 
+    this.stumpShadow = new Phaser.GameObjects.Graphics(scene);
+    drawGroundShadow(this.stumpShadow, GROUND_SHADOW.stump);
+
     // 선택 불빛은 미리 그려 두고 표시 여부만 바꾼다.
     this.ring = new Phaser.GameObjects.Graphics(scene).setVisible(false);
     this.ring.fillStyle(cssColor('--blood'), 0.45);
@@ -169,8 +180,11 @@ export class SeatView {
       '-',
       {
         fontFamily: cssVar('--typeface-display'),
-        fontSize: '24px',
+        fontSize: '23px',
         color: cssVar('--blood-deep'),
+        // 나이테 선과 겹쳐도 숫자가 묻히지 않도록 밝은 외곽선을 두른다.
+        stroke: cssVar('--parchment'),
+        strokeThickness: 3,
         resolution: RENDER_SCALE,
       },
     ).setOrigin(0.5);
@@ -193,7 +207,7 @@ export class SeatView {
       scene,
       x + distance * cos,
       y + distance * sin,
-      [this.ring, stumpImage, this.count, this.namePlate],
+      [this.stumpShadow, this.ring, stumpImage, this.count, this.namePlate],
     );
     this.stumpImage = stumpImage;
     this.deviceAnchor = deviceAnchor(player.seatIndex, facingLeft);
@@ -217,6 +231,8 @@ export class SeatView {
     // 마취 아이콘·직업 표시는 고를 수 없어도 읽을 수 있도록 흐리게 하지 않는다.
     const alpha = dimmed ? SEAT_DIM.alpha : 1;
     this.sprite.setAlpha(alpha);
+    this.characterShadow.setAlpha(alpha);
+    this.stumpShadow.setAlpha(alpha);
     this.stumpImage.setAlpha(alpha);
     this.namePlate.setAlpha(alpha);
     this.namePlate.setHighlighted(voted).setWolf(wolf);
@@ -350,6 +366,21 @@ export class SeatView {
     this.weapon.rotation = rotation;
   }
 
+  /** 지금 캐릭터가 왼쪽을 바라보는지. 등 뒤의 대상을 겨누면 좌석 방향과 다를 수 있다. */
+  get isFacingLeft(): boolean {
+    return this.currentFacingLeft;
+  }
+
+  /** 다시 만든 좌석이 앞 좌석이 바라보던 방향을 이어 가도록 캐릭터(와 든 무기)의 방향을 바꾼다. */
+  setFacing(left: boolean) {
+    this.face(left);
+  }
+
+  /** 이름표의 시장 별을 튀어나오듯 띄운다. 시장 취임 연출에서 쓴다. */
+  popMayorStar() {
+    this.namePlate.popStar();
+  }
+
   /** 든 무기의 손 위치(월드 좌표). 무기를 들지 않았으면 null. */
   get handPoint(): { x: number; y: number } | null {
     if (!this.weapon) return null;
@@ -362,7 +393,7 @@ export class SeatView {
   /** 바라보는 쪽으로 기울어지다 쓰러진 모습으로 바뀌고, 바닥에 닿으며 출렁인다. 끝나면 resolve된다. */
   collapse(): Promise<void> {
     const { scene } = this.character;
-    const direction = this.facingLeft ? -1 : 1;
+    const direction = this.currentFacingLeft ? -1 : 1;
 
     scene.tweens.killTweensOf(this.sprite);
     this.sprite.setY(0);
@@ -412,7 +443,10 @@ export class SeatView {
       -IDLE_BOB.amplitude * (0.5 - 0.5 * Math.cos(t + this.bobPhase));
   }
 
-  /** 무기를 들거나(null이면) 내려놓는다. 손은 망토색으로 칠하고 캐릭터 그림 앞에 그린다. */
+  /**
+   * 무기를 들거나(null이면) 내려놓는다. 손은 망토색으로 칠하고 캐릭터 그림 앞에 그린다.
+   * 몸 방향은 그대로 두어, 등 뒤를 겨눈 채 총을 내려놓아도 그 방향을 바라본다.
+   */
   setArmed(weapon: Weapon | null) {
     if (weapon === (this.weapon?.kind ?? null)) return;
 
@@ -426,7 +460,7 @@ export class SeatView {
       );
       this.sprite.add(this.weapon);
     }
-    this.face(this.facingLeft);
+    this.face(this.currentFacingLeft);
   }
 
   /**
@@ -463,14 +497,19 @@ export class SeatView {
 
   /** 캐릭터 그림과 총이 바라보는 방향을 바꾼다. 좌석 배치(그루터기 위치)는 그대로 둔다. */
   private face(left: boolean) {
+    this.currentFacingLeft = left;
     this.body.setFlipX(left);
     this.detail.setFlipX(left);
     this.weapon?.face(left);
   }
 
-  /** 서 있는 그림과 쓰러진 그림을 바꾼다. */
+  /** 서 있는 그림과 쓰러진 그림(그림자 크기 포함)을 바꾼다. */
   private setDead(dead: boolean) {
     this.dead = dead;
+    drawGroundShadow(
+      this.characterShadow,
+      dead ? GROUND_SHADOW.deadCharacter : GROUND_SHADOW.character,
+    );
     this.body.setTexture(
       dead ? TEXTURES.villagerDeadBody : TEXTURES.villagerIdleBody,
     );
@@ -478,6 +517,17 @@ export class SeatView {
       dead ? TEXTURES.villagerDeadDetail : TEXTURES.villagerIdleDetail,
     );
   }
+}
+
+/** 원점 기준 바닥 그림자 타원을 다시 그린다. */
+function drawGroundShadow(
+  graphics: Phaser.GameObjects.Graphics,
+  { y, width, height }: { y: number; width: number; height: number },
+) {
+  graphics
+    .clear()
+    .fillStyle(cssColor(GROUND_SHADOW.color), GROUND_SHADOW.alpha)
+    .fillEllipse(0, y, width, height);
 }
 
 /** 캐릭터 발 기준의 캐릭터 영역. 왼쪽을 보면 좌우를 뒤집는다. */
@@ -505,8 +555,7 @@ function createCharacterImages(
   player: PublicPlayer,
   facingLeft: boolean,
 ) {
-  const cloak = SEAT_CLOAKS[player.seatIndex % SEAT_CLOAKS.length];
-  const cloakColor = cssColor(`--cloak-${cloak}`);
+  const cloakColor = cssColor(`--cloak-${player.color}`);
 
   const body = new Phaser.GameObjects.Image(
     scene,

@@ -4,6 +4,7 @@ import type {
   NightAction,
   NightActionResult,
   Phase,
+  PlayerColor,
   PlayerId,
   PrivatePlayerState,
   PublicDayVote,
@@ -22,6 +23,7 @@ export type ErrorCode =
   | 'INVALID_SESSION'
   | 'NICKNAME_TAKEN'
   | 'NICKNAME_INVALID'
+  | 'COLOR_TAKEN'
   | 'ROOM_NOT_FOUND'
   | 'ROOM_FULL'
   | 'ROOM_IN_GAME'
@@ -45,6 +47,7 @@ export type ErrorCode =
   | 'ABILITY_UNAVAILABLE'
   | 'TARGET_BLOCKED'
   | 'NOT_SHOOTER'
+  | 'NOT_NOMINATOR'
   | 'CHAT_NOT_ALLOWED'
   | 'CHAT_TOO_LONG'
   | 'INTERNAL';
@@ -92,7 +95,10 @@ export interface RoomSummary {
 export interface LobbyPlayer {
   id: PlayerId;
   nickname: string;
+  /** 입장 시 서버가 남은 색 중 하나를 정해 주고, 로비에서 바꿀 수 있다. */
+  color: PlayerColor;
   isHost: boolean;
+  /** 방장은 준비 없이 시작하므로 방장의 값은 쓰지 않는다. 설정이 바뀌어도 풀리지 않는다. */
   ready: boolean;
   connected: boolean;
 }
@@ -137,6 +143,14 @@ export interface RoomSetReadyPayload {
   ready: boolean;
 }
 
+export interface RoomSetNicknamePayload {
+  nickname: string;
+}
+
+export interface RoomSetColorPayload {
+  color: PlayerColor;
+}
+
 export interface RoomUpdateSettingsPayload {
   /** 전체 교체. 서버가 검증 후 반영하고 전원에게 room:state 브로드캐스트. */
   settings: GameSettings;
@@ -151,12 +165,20 @@ export interface MayorVotePayload {
   targetId: PlayerId;
 }
 
+export interface MayorNominatePayload {
+  /** 생존자만 가능. 첫 유효 제출 이후 변경 불가. */
+  targetId: PlayerId;
+}
+
 export interface NightSubmitActionPayload {
   /** null이면 능력 미사용 선택. 첫 성공 제출로 확정되며 변경 불가. */
   action: NightAction | null;
 }
 
-/** 조사·룰렛의 즉시 결과. 다른 능력이나 미사용 선택은 data 없이 성공 응답. */
+/**
+ * 조사의 즉시 결과. 암살 등 다른 능력이나 미사용 선택은 data 없이 성공 응답.
+ * 암살 성공 결과는 DAY 진입 후 game:private의 assassinations로 제공한다.
+ */
 export type NightSubmitActionAckData = NightActionResult;
 
 export interface NightWolfVotePayload {
@@ -192,6 +214,12 @@ export interface ClientToServerEvents {
   'room:close': (ack: AckCallback) => void;
   /** 방장이 지정한 플레이어를 강퇴한다. */
   'room:kick': (p: RoomKickPayload, ack: AckCallback) => void;
+  /** 방장이 아닌 플레이어만, 로비에서만 허용. */
+  'room:setReady': (p: RoomSetReadyPayload, ack: AckCallback) => void;
+  /** 로비에서만 허용. 준비한 상태에서도 바꿀 수 있다. 방 안에서 겹치면 NICKNAME_TAKEN. */
+  'room:setNickname': (p: RoomSetNicknamePayload, ack: AckCallback) => void;
+  /** 로비에서만 허용. 준비한 상태에서도 바꿀 수 있다. 다른 플레이어가 쓰는 색이면 COLOR_TAKEN. */
+  'room:setColor': (p: RoomSetColorPayload, ack: AckCallback) => void;
   'room:updateSettings': (
     p: RoomUpdateSettingsPayload,
     ack: AckCallback<RoomUpdateSettingsAckData>,
@@ -201,6 +229,8 @@ export interface ClientToServerEvents {
   /** 재접속/새로고침 시 전체 상태 재요청. */
   'game:sync': (ack: AckCallback<GameSyncPayload>) => void;
   'mayor:vote': (p: MayorVotePayload, ack: AckCallback) => void;
+  /** MAYOR_SUCCESSION에서 사망한 이전 시장만 허용. */
+  'mayor:nominate': (p: MayorNominatePayload, ack: AckCallback) => void;
   /** NIGHT_ABILITY에서만 허용. */
   'night:submitAction': (
     p: NightSubmitActionPayload,

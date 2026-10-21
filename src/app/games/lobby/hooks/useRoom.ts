@@ -2,14 +2,23 @@ import { roomEmit, gameEmit } from '@/socket/emitters';
 import { toastAckError } from '@/socket/errors';
 import { useRoomStore } from '@/stores/room.store';
 import { useSessionStore } from '@/stores/session.store';
-import type { RoomState, SettingsIssue } from '@/types/socket';
-import type { GameSettings, PlayerId } from '@/types/types';
+import type {
+  Ack,
+  LobbyPlayer,
+  RoomState,
+  SettingsIssue,
+} from '@/types/socket';
+import type { GameSettings, PlayerColor, PlayerId } from '@/types/types';
 import { useMemo } from 'react';
 import { settingsIssues } from '../settings';
 
 export interface RoomActions {
   updateSettings: (settings: GameSettings) => void;
   kick: (targetId: PlayerId) => void;
+  setReady: (ready: boolean) => void;
+  /** 이름 입력란에 실패 사유를 보여 줄 수 있도록 응답을 돌려준다. */
+  setNickname: (nickname: string) => Promise<Ack>;
+  setColor: (color: PlayerColor) => void;
   start: () => void;
   returnToLobby: () => void;
   leave: () => void;
@@ -20,10 +29,14 @@ export interface RoomController {
   room: RoomState;
   roomCode: string;
   myId: PlayerId;
+  /** 방 상태에 내가 아직 없으면(입장 직후 등) undefined. */
+  me: LobbyPlayer | undefined;
   isHost: boolean;
   issues: SettingsIssue[];
   /** 접속이 끊긴 플레이어 수. 모두 접속해 있어야 시작할 수 있다. */
   waitingCount: number;
+  /** 준비하지 않은 참가자 수 (방장 제외). 모두 준비해야 시작할 수 있다. */
+  notReadyCount: number;
   canStart: boolean;
   actions: RoomActions;
 }
@@ -32,6 +45,9 @@ const actions: RoomActions = {
   updateSettings: (settings) =>
     void roomEmit.updateSettings(settings).then(toastAckError),
   kick: (targetId) => void roomEmit.kick(targetId).then(toastAckError),
+  setReady: (ready) => void roomEmit.setReady(ready).then(toastAckError),
+  setNickname: (nickname) => roomEmit.setNickname(nickname),
+  setColor: (color) => void roomEmit.setColor(color).then(toastAckError),
   start: () => void gameEmit.start().then(toastAckError),
   returnToLobby: () => void roomEmit.returnToLobby().then(toastAckError),
   // 나가기는 실패해도(게임 중 등) 화면을 떠나는 게 사용자의 의도이므로 세션을 지운다.
@@ -60,15 +76,24 @@ export function useRoom(): RoomController | null {
   const waitingCount = room.players.filter(
     (player) => !player.connected,
   ).length;
+  const notReadyCount = room.players.filter(
+    (player) => !player.isHost && !player.ready,
+  ).length;
 
   return {
     room,
     roomCode: session.roomCode,
     myId,
+    me: room.players.find((player) => player.id === myId),
     isHost,
     issues,
     waitingCount,
-    canStart: isHost && issues.length === 0 && waitingCount === 0,
+    notReadyCount,
+    canStart:
+      isHost &&
+      issues.length === 0 &&
+      waitingCount === 0 &&
+      notReadyCount === 0,
     actions,
   };
 }

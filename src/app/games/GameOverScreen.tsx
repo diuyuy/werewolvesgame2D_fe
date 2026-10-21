@@ -1,6 +1,5 @@
 import { Button } from '@/components/Button';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
-import { SEAT_CLOAKS } from '@/game/scenes/village/config';
 import { cn } from '@/lib/cn';
 import { ROLE_ICON_URLS, ROLE_LABELS, TEAM_LABELS } from '@/lib/roles';
 import type {
@@ -110,7 +109,7 @@ export function GameOverScreen({
           </p>
         </header>
 
-        <ul className="-mx-1 flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-1 py-1 short:gap-1">
+        <ul className="-mx-1 flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto scrollbar-chunky px-1 py-1 short:gap-1">
           {rows.map(({ player, reveal, won }) => (
             <ResultRow
               key={player.id}
@@ -150,7 +149,7 @@ interface ResultRowProps {
 }
 
 function ResultRow({ player, reveal, won, isMe }: ResultRowProps) {
-  const cloak = SEAT_CLOAKS[player.seatIndex % SEAT_CLOAKS.length];
+  const cloak = player.color;
   const team = reveal?.team ?? 'CITIZEN';
   const role = reveal?.role ?? null;
   const tone = TEAM_TONES[team];

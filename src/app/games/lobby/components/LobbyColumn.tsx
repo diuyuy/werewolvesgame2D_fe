@@ -54,7 +54,7 @@ export function LobbyColumn({
         )}
         {actions}
       </header>
-      <div className="flex flex-col gap-2 rounded-panel border-3 border-line bg-surface p-2 shadow-chunky-lg panels:min-h-0 panels:flex-1 panels:overflow-y-auto short:p-1.5">
+      <div className="flex flex-col gap-2 rounded-panel border-3 border-line bg-surface p-2 shadow-chunky-lg panels:min-h-0 panels:flex-1 scrollbar-chunky panels:overflow-y-auto short:p-1.5">
         {children}
       </div>
       {footer}
