@@ -49,7 +49,7 @@ const SYNC_ORDER = syncOrder([
   'suspectIds',
   'gameRoles',
   'teamCounts',
-  'isHost',
+  'volume',
 ]);
 
 /**

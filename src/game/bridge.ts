@@ -93,8 +93,8 @@ export interface VillageRegistry {
   gameRoles: RoleId[];
   /** 진영별 인원 수. 직업 목록의 진영 아이콘 모서리에 뱃지로 보여 준다. null이면 뱃지를 숨긴다. */
   teamCounts: Record<Team, number> | null;
-  /** 내가 방장인지. 방장이면 타이머 왼쪽에 로비로 돌아가는 버튼을 보여 준다. */
-  isHost: boolean;
+  /** 사용자가 설정한 음량. 전체 음량은 사운드 매니저에, 배경음·효과음 음량은 각 소리에 곱한다. */
+  volume: SoundVolume;
   /** 내 PlayerId. ROLE_REVEAL 알림창에 내 망토색 캐릭터를 그린다. */
   myId: PlayerId | null;
   /** 내 진영. ROLE_REVEAL 페이즈가 되면 내 직업(myRole)과 함께 알림창으로 알린다. */
@@ -129,7 +129,7 @@ export const REGISTRY_KEYS = {
   suspectIds: 'suspectIds',
   gameRoles: 'gameRoles',
   teamCounts: 'teamCounts',
-  isHost: 'isHost',
+  volume: 'volume',
   myId: 'myId',
   myTeam: 'myTeam',
   myRole: 'myRole',
@@ -139,9 +139,28 @@ export const REGISTRY_KEYS = {
 export const GAME_EVENTS = {
   /** payload: 클릭한 그루터기 주인의 PlayerId */
   stumpClick: 'stump-click',
-  /** payload 없음. 방장이 "로비로" 버튼을 눌렀다. */
-  returnToLobbyClick: 'return-to-lobby-click',
+  /** payload: SettingsAnchor. 타이머 옆 설정(톱니바퀴) 버튼을 눌렀다. */
+  settingsClick: 'settings-click',
 } as const;
+
+/** 음량 설정 (각각 0~1). */
+export interface SoundVolume {
+  master: number;
+  bgm: number;
+  sfx: number;
+}
+
+/** 음량을 바꾼 적이 없을 때의 기본 음량. */
+export const DEFAULT_VOLUME: SoundVolume = { master: 0.6, bgm: 0.5, sfx: 0.5 };
+
+/**
+ * 설정 버튼의 화면 위치. 설정 창을 버튼 바로 아래에 띄우는 데 쓴다.
+ * 게임 컨테이너 기준 CSS px이며, top은 버튼 아래 끝, right는 컨테이너 오른쪽 끝에서 버튼 오른쪽 끝까지의 거리다.
+ */
+export interface SettingsAnchor {
+  top: number;
+  right: number;
+}
 
 /** 월드 크기 = 배경 이미지 원본 크기. 화면 맞춤은 Scale Manager(FIT)가 담당. */
 export const WORLD_WIDTH = 1672;
