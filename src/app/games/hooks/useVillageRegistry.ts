@@ -46,6 +46,7 @@ const SYNC_ORDER = syncOrder([
   'sedatedIds',
   'investigations',
   'assassinations',
+  'suspectIds',
   'gameRoles',
   'teamCounts',
   'isHost',

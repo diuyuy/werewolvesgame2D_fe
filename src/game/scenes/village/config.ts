@@ -151,6 +151,21 @@ export const ROLE_BADGE = {
   stackGap: 2,
 };
 /**
+ * 탐정 용의자 팻말. 캐릭터 몸통 앞에 붙인 양피지 판에 핏빛 글자로 "용의자"를 쓴다.
+ * center는 캐릭터 발 기준 판 가운데 (오른쪽을 볼 때 기준, 왼쪽을 보면 x와 기울기를 뒤집는다). 크기는 월드 px.
+ * 얼굴을 가리지 않도록 몸통 아래쪽에 둔다.
+ */
+export const SUSPECT_SIGN = {
+  center: { x: 4, y: -19 },
+  fontSize: 15,
+  paddingX: 7,
+  paddingY: 2,
+  radius: 4,
+  outline: 2.5,
+  shadow: 2,
+  angle: -6,
+};
+/**
  * 왼쪽에 2열 격자로 놓이는 진영·직업 아이콘 목록과, 아이콘을 누르면 오른쪽에 뜨는 설명 팝오버 (월드 px).
  * 열마다 위에서 아래로 최대 rows개씩 채운다.
  */

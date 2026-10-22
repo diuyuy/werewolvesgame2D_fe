@@ -13,6 +13,7 @@ export const ROLE_LABELS: Record<RoleId, string> = {
   HUNTER: '사냥꾼',
   DICTATOR: '독재자',
   WITCH: '마녀',
+  DETECTIVE: '탐정',
   BLACK_WOLF: '검은 늑대',
   ANESTHETIST: '마취사',
   GRAVEKEEPER: '묘지기',
@@ -36,6 +37,7 @@ export const CITIZEN_ROLES = [
   'HUNTER',
   'DICTATOR',
   'WITCH',
+  'DETECTIVE',
 ] as const satisfies readonly CitizenRole[];
 
 export const WEREWOLF_ROLES = [
@@ -71,6 +73,7 @@ export const ROLE_ICON_URLS: Record<RoleId, string> = {
   HUNTER: '/images/icons/hunter.svg',
   DICTATOR: '/images/icons/dictator.svg',
   WITCH: '/images/icons/witch.svg',
+  DETECTIVE: '/images/icons/detective.svg',
   BLACK_WOLF: '/images/icons/werewolf.svg',
   ANESTHETIST: '/images/icons/anesthetist.svg',
   GRAVEKEEPER: '/images/icons/grave-keeper.svg',
@@ -91,6 +94,8 @@ export const ROLE_DESCRIPTIONS: Record<RoleId, string> = {
     '단 한 번, 다음 낮 직전에 1명을 사격합니다. 대상이 시민이 아니면 대상이 죽고 내가 시장이 되지만, 시민이면 둘 다 죽습니다.',
   WITCH:
     '회복의 물약(그 밤의 모든 사망자 치료)과 죽음의 물약(1명 사망)을 각각 한 번씩 쓸 수 있고, 밤에는 하나만 쓸 수 있습니다.',
+  DETECTIVE:
+    '매일 밤 1명을 지켜봅니다. 그 대상이 밤에 죽으면 다음 낮에 범인 1명이 섞인 용의자 2명을 알게 됩니다.',
   BLACK_WOLF:
     '단 한 번, 늑대 투표로 정해진 대상을 죽이는 대신 늑대인간으로 감염시킵니다.',
   ANESTHETIST:

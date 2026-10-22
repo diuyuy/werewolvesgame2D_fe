@@ -66,6 +66,7 @@ export const ICON_TEXTURES = {
   informant: 'icon_informant',
   engineer: 'icon_engineer',
   assassin: 'icon_assassin',
+  detective: 'icon_detective',
 } as const;
 
 const ICON_URLS: Record<keyof typeof ICON_TEXTURES, string> = {
@@ -83,6 +84,7 @@ const ICON_URLS: Record<keyof typeof ICON_TEXTURES, string> = {
   informant: '/images/icons/informant.svg',
   engineer: '/images/icons/engineer.svg',
   assassin: '/images/icons/assassin.svg',
+  detective: '/images/icons/detective.svg',
 };
 
 /** 직업별 아이콘. 전용 아이콘이 없는 검은 늑대·하얀 늑대는 늑대인간 아이콘을 쓴다. */
@@ -92,6 +94,7 @@ export const ROLE_ICONS: Record<RoleId, string> = {
   HUNTER: ICON_TEXTURES.hunter,
   DICTATOR: ICON_TEXTURES.dictator,
   WITCH: ICON_TEXTURES.witch,
+  DETECTIVE: ICON_TEXTURES.detective,
   BLACK_WOLF: ICON_TEXTURES.werewolf,
   ANESTHETIST: ICON_TEXTURES.anesthetist,
   GRAVEKEEPER: ICON_TEXTURES.graveKeeper,

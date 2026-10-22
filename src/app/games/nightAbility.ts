@@ -9,6 +9,7 @@ import type {
 import {
   Cog,
   Crown,
+  Eye,
   FlaskConical,
   HeartPulse,
   type LucideIcon,
@@ -54,6 +55,14 @@ const NIGHT_ABILITIES: Partial<Record<RoleId, AbilityOption[]>> = {
       type: 'GUARD_INVESTIGATE',
       label: '조사하기',
       Icon: Search,
+      targets: 'ALIVE',
+    },
+  ],
+  DETECTIVE: [
+    {
+      type: 'DETECTIVE_WATCH',
+      label: '지켜보기',
+      Icon: Eye,
       targets: 'ALIVE',
     },
   ],

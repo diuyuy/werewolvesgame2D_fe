@@ -1056,6 +1056,7 @@ export class VillageScene extends Phaser.Scene {
       investigations,
       assassinations,
       informantReveals,
+      suspectIds,
     } = readVillageState(this.registry);
     const choosing = !!targetIds && targetIds.length > 0;
     // 같은 대상을 여러 번 조사했으면 뒤에 쌓인(마지막) 결과가 남는다.
@@ -1091,6 +1092,7 @@ export class VillageScene extends Phaser.Scene {
         sedated: sedatedIds.includes(playerId),
         wolf: knownWolfIds.includes(playerId),
         investigation: investigated.get(playerId) ?? null,
+        suspect: suspectIds.includes(playerId),
       });
     });
 

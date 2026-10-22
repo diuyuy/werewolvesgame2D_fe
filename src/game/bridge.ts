@@ -84,6 +84,11 @@ export interface VillageRegistry {
    * 조사 결과와 같은 모양으로 대상 머리 위에 띄운다.
    */
   assassinations: AssassinationResult[];
+  /**
+   * 내가 탐정이면 DAY 동안 받는 용의자. 캐릭터 몸통에 "용의자" 팻말을 단다.
+   * 결과가 없거나 DAY가 아니면 빈 배열.
+   */
+  suspectIds: PlayerId[];
   /** 이번 게임에 포함된 직업. 왼쪽 목록에 진영과 함께 직업 아이콘으로 보여 준다. */
   gameRoles: RoleId[];
   /** 진영별 인원 수. 직업 목록의 진영 아이콘 모서리에 뱃지로 보여 준다. null이면 뱃지를 숨긴다. */
@@ -121,6 +126,7 @@ export const REGISTRY_KEYS = {
   targetIds: 'targetIds',
   investigations: 'investigations',
   assassinations: 'assassinations',
+  suspectIds: 'suspectIds',
   gameRoles: 'gameRoles',
   teamCounts: 'teamCounts',
   isHost: 'isHost',
