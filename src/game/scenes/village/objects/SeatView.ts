@@ -37,6 +37,7 @@ import { EngineerDevice } from './EngineerDevice';
 import { HeldWeapon } from './HeldWeapon';
 import { NamePlate } from './NamePlate';
 import { RoleBadge } from './RoleBadge';
+import { SuspectSign } from './SuspectSign';
 
 /** 좌석이 상태에 따라 보여 줄 값. */
 export interface SeatViewState {
@@ -55,6 +56,8 @@ export interface SeatViewState {
   wolf: boolean;
   /** 경비병·묘지기 조사로 알게 된 진영·직업. 머리 위에 직업 아이콘과 직업 이름을 띄운다. */
   investigation: Pick<InvestigationResult, 'team' | 'role'> | null;
+  /** 탐정 결과의 용의자면 몸통에 "용의자" 팻말을 단다. */
+  suspect: boolean;
 }
 
 function formatVotes(votes: number): string {
@@ -97,6 +100,8 @@ export class SeatView {
   private sedatedBadge: Phaser.GameObjects.Image;
   /** 조사로 알게 된 직업 표시. 마취 아이콘처럼 캐릭터 컨테이너에 둔다. */
   private roleBadge: RoleBadge | null = null;
+  /** 용의자 팻말. 몸통에 걸려 함께 들썩이도록 캐릭터 그림에 둔다. */
+  private suspectSign: SuspectSign | null = null;
   /** 엔지니어 장비와 그 위치. 그루터기 그림 바로 위(득표 수·이름표 아래)에 그린다. */
   private device: EngineerDevice | null = null;
   private deviceAnchor: { x: number; y: number };
@@ -213,7 +218,7 @@ export class SeatView {
     this.deviceAnchor = deviceAnchor(player.seatIndex, facingLeft);
   }
 
-  /** 득표 수, 선택 불빛, 흐림, 이름표 색, 마취 아이콘, 직업 표시를 갱신한다. */
+  /** 득표 수, 선택 불빛, 흐림, 이름표 색, 마취 아이콘, 직업 표시, 용의자 팻말을 갱신한다. */
   render({
     votes,
     showCount,
@@ -223,6 +228,7 @@ export class SeatView {
     sedated,
     wolf,
     investigation,
+    suspect,
   }: SeatViewState) {
     this.votes = votes;
     this.renderCount();
@@ -237,6 +243,7 @@ export class SeatView {
     this.namePlate.setAlpha(alpha);
     this.namePlate.setHighlighted(voted).setWolf(wolf);
     this.setRoleBadge(investigation);
+    this.setSuspectSign(suspect);
     this.sedatedBadge.setVisible(sedated).setY(this.sedatedBadgeY);
   }
 
@@ -265,6 +272,20 @@ export class SeatView {
       ROLE_BADGE.bottom,
     );
     this.character.add(this.roleBadge);
+  }
+
+  /** 용의자 팻말을 달거나 뗀다. 이미 그 상태면 다시 그리지 않는다. */
+  private setSuspectSign(suspect: boolean) {
+    if (suspect === (this.suspectSign !== null)) return;
+
+    this.suspectSign?.destroy();
+    this.suspectSign = null;
+    if (suspect) {
+      this.suspectSign = new SuspectSign(this.character.scene).face(
+        this.currentFacingLeft,
+      );
+      this.sprite.add(this.suspectSign);
+    }
   }
 
   /** 마취 아이콘 아래 끝 위치. 직업 표시가 있으면 겹치지 않도록 그 위로 올린다. */
@@ -495,12 +516,13 @@ export class SeatView {
     this.setArmed(null);
   }
 
-  /** 캐릭터 그림과 총이 바라보는 방향을 바꾼다. 좌석 배치(그루터기 위치)는 그대로 둔다. */
+  /** 캐릭터 그림과 총(과 용의자 팻말)이 바라보는 방향을 바꾼다. 좌석 배치(그루터기 위치)는 그대로 둔다. */
   private face(left: boolean) {
     this.currentFacingLeft = left;
     this.body.setFlipX(left);
     this.detail.setFlipX(left);
     this.weapon?.face(left);
+    this.suspectSign?.face(left);
   }
 
   /** 서 있는 그림과 쓰러진 그림(그림자 크기 포함)을 바꾼다. */

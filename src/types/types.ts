@@ -49,7 +49,8 @@ export type TimedPhase = Extract<
 >;
 export type Team = 'CITIZEN' | 'WEREWOLF' | 'INDEPENDENT';
 /** 시민 전용. */
-export type CitizenRole = 'DOCTOR' | 'GUARD' | 'HUNTER' | 'DICTATOR' | 'WITCH';
+export type CitizenRole =
+  'DOCTOR' | 'GUARD' | 'HUNTER' | 'DICTATOR' | 'WITCH' | 'DETECTIVE';
 /** 늑대인간 전용. */
 export type WerewolfRole = 'BLACK_WOLF';
 /** 공용 (시민·늑대인간 어느 쪽에도 배정 가능). */
@@ -116,6 +117,7 @@ export type NightAction =
   | null
   | { type: 'DOCTOR_HEAL'; targetId: PlayerId }
   | { type: 'GUARD_INVESTIGATE'; targetId: PlayerId }
+  | { type: 'DETECTIVE_WATCH'; targetId: PlayerId }
   /** 발동만 제출하고, 사격 대상은 DICTATOR 페이즈에서 선택. */
   | { type: 'DICTATOR_ACTIVATE' }
   | { type: 'WITCH_HEAL_POTION' }
@@ -176,6 +178,13 @@ export interface AssassinationResult {
   targetId: PlayerId;
   team: Team;
   role: RoleId | null;
+}
+
+/** DAY에만 탐정 본인에게 전달. 순서는 무작위이며 실제 범인을 구분하지 않는다. */
+export interface DetectiveResult {
+  day: number;
+  targetId: PlayerId;
+  suspectIds: PlayerId[];
 }
 
 /** 밤 능력 제출 ack로 반환하는 즉시 결과. 별도 개인 알림 이벤트는 없다. */
@@ -313,7 +322,7 @@ export interface PrivateAbilityView {
   remainingUses: number | null;
   /** 마녀 전용. */
   witchPotions?: { heal: boolean; death: boolean };
-  /** 의사·마취사: 연속 대상 제한 등을 반영한 선택 불가 대상. */
+  /** 의사·마취사: 연속 대상 제한 등을 반영한 선택 불가 대상. 암살자·탐정: 자기 자신. */
   blockedTargetIds?: PlayerId[];
 }
 
@@ -350,6 +359,8 @@ export interface PrivatePlayerState {
   /** 기본 1 × 시장 가중치. */
   voteWeight: number;
   isShooter: boolean;
+  /** 해당 DAY에만 제공하는 탐정 결과. 사망·직업 상실 시 또는 결과가 없으면 null. */
+  detectiveResult: DetectiveResult | null;
   /** 경비병/묘지기 조사 결과 누적. */
   investigations: InvestigationResult[];
   /** 성공한 암살 결과 누적. DAY 진입부터 공개하며, 바로 게임 종료 시에도 제공. */

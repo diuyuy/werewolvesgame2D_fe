@@ -1,13 +1,15 @@
 import { FullscreenToggle } from '@/components/FullscreenToggle';
-import { GAME_EVENTS } from '@/game/bridge';
+import { GAME_EVENTS, type SettingsAnchor } from '@/game/bridge';
+import { useSoundStore } from '@/stores/sound.store';
 import type { NightAction, PlayerId, VoteChoice } from '@/types/types';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { highlightedVote } from './derive';
 import { abilityOptions, abilityTargetIds } from './nightAbility';
 import { BottomNotice } from './controls/BottomNotice';
 import { NightAbilityControls } from './controls/NightAbilityControls';
 import { NominateControl } from './controls/NominateControl';
 import { ReturnToLobbyDialog } from './controls/ReturnToLobbyDialog';
+import { SettingsPanel } from './controls/SettingsPanel';
 import { ShootControl } from './controls/ShootControl';
 import type { GameController } from './hooks/useGame';
 import { usePhaserGame } from './hooks/usePhaserGame';
@@ -20,7 +22,7 @@ const NO_TARGETS: PlayerId[] = [];
 
 interface GameScreenProps {
   game: GameController;
-  /** 방장이면 타이머 옆에 "로비로" 버튼을 보여 준다. */
+  /** 방장이면 설정 창 맨 아래에 "로비로 이동" 버튼을 보여 준다. */
   isHost: boolean;
   onReturnToLobby: () => void;
 }
@@ -61,6 +63,7 @@ export default function GameScreen({
     informantReveals,
     investigations,
     assassinations,
+    suspectIds,
     gameRoles,
     teamCounts,
     myId,
@@ -121,6 +124,8 @@ export default function GameScreen({
     actions.aim(selectedTargetId);
   }, [isShooter, selectedTargetId, actions]);
 
+  const volume = useSoundStore(({ volume }) => volume);
+
   useVillageRegistry(game, {
     phase,
     phaseEndsAt,
@@ -140,6 +145,7 @@ export default function GameScreen({
     informantReveals,
     investigations,
     assassinations,
+    suspectIds,
     gameRoles,
     teamCounts,
     selectedTargetId,
@@ -150,29 +156,36 @@ export default function GameScreen({
       myNomination: mayorNomination?.targetId ?? null,
     }),
     targetIds,
-    isHost,
+    volume,
     myId,
     myTeam,
     myRole,
   });
 
-  // 씬의 "로비로" 버튼을 누르면 바로 돌아가지 않고 확인 창을 띄운다.
+  // 씬의 설정 버튼을 누르면 버튼 바로 아래에 설정 창을 띄운다.
+  const [settingsAnchor, setSettingsAnchor] = useState<SettingsAnchor | null>(
+    null,
+  );
+  const closeSettings = useCallback(() => setSettingsAnchor(null), []);
+
+  useEffect(() => {
+    if (!game) return;
+
+    const openSettings = (anchor: SettingsAnchor) => setSettingsAnchor(anchor);
+
+    game.events.on(GAME_EVENTS.settingsClick, openSettings);
+
+    return () => {
+      game.events.off(GAME_EVENTS.settingsClick, openSettings);
+    };
+  }, [game]);
+
+  // 설정 창의 "로비로 이동" 버튼을 누르면 바로 돌아가지 않고 확인 창을 띄운다.
   const [confirmingReturn, setConfirmingReturn] = useState(false);
   // 방장이 아니게 되면 열려 있던 확인 창도 닫는다.
   if (confirmingReturn && !isHost) setConfirmingReturn(false);
-
-  // 씬의 "로비로" 버튼은 방장에게만 보이지만, 방장이 바뀌었을 때를 대비해 여기서도 확인한다.
-  useEffect(() => {
-    if (!game || !isHost) return;
-
-    const openConfirm = () => setConfirmingReturn(true);
-
-    game.events.on(GAME_EVENTS.returnToLobbyClick, openConfirm);
-
-    return () => {
-      game.events.off(GAME_EVENTS.returnToLobbyClick, openConfirm);
-    };
-  }, [game, isHost]);
+  // 설정 창이나 확인 창이 열려 있으면 Space 단축키로 투표·제출하지 않는다.
+  const shortcutDisabled = confirmingReturn || settingsAnchor !== null;
 
   // 죽은 플레이어에게는 투표·능력 사용 버튼을 보여 주지 않는다.
   const isDead = players.find(({ id }) => id === myId)?.alive === false;
@@ -243,7 +256,7 @@ export default function GameScreen({
         myVote={myVote}
         selectedTargetId={selectedTargetId}
         pending={submitting}
-        shortcutDisabled={confirmingReturn}
+        shortcutDisabled={shortcutDisabled}
         onVote={submitVote}
       />
 
@@ -255,7 +268,7 @@ export default function GameScreen({
         hidden={!canNominate}
         disabled={selectedTargetId === null}
         pending={submitting}
-        shortcutDisabled={confirmingReturn}
+        shortcutDisabled={shortcutDisabled}
         onNominate={nominate}
       />
 
@@ -265,7 +278,7 @@ export default function GameScreen({
         hidden={!isShooter}
         disabled={selectedTargetId === null}
         pending={submitting}
-        shortcutDisabled={confirmingReturn}
+        shortcutDisabled={shortcutDisabled}
         onShoot={shoot}
       />
 
@@ -281,8 +294,20 @@ export default function GameScreen({
           gameRoles={gameRoles}
           teamCounts={teamCounts}
           pending={submitting}
-          shortcutDisabled={confirmingReturn}
+          shortcutDisabled={shortcutDisabled}
           onSubmit={submitNightAction}
+        />
+      )}
+
+      {settingsAnchor && (
+        <SettingsPanel
+          anchor={settingsAnchor}
+          isHost={isHost}
+          onClose={closeSettings}
+          onReturnToLobby={() => {
+            setSettingsAnchor(null);
+            setConfirmingReturn(true);
+          }}
         />
       )}
 

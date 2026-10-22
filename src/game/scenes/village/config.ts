@@ -151,6 +151,21 @@ export const ROLE_BADGE = {
   stackGap: 2,
 };
 /**
+ * 탐정 용의자 팻말. 캐릭터 몸통 앞에 붙인 양피지 판에 핏빛 글자로 "용의자"를 쓴다.
+ * center는 캐릭터 발 기준 판 가운데 (오른쪽을 볼 때 기준, 왼쪽을 보면 x와 기울기를 뒤집는다). 크기는 월드 px.
+ * 얼굴을 가리지 않도록 몸통 아래쪽에 둔다.
+ */
+export const SUSPECT_SIGN = {
+  center: { x: 4, y: -19 },
+  fontSize: 15,
+  paddingX: 7,
+  paddingY: 2,
+  radius: 4,
+  outline: 2.5,
+  shadow: 2,
+  angle: -6,
+};
+/**
  * 왼쪽에 2열 격자로 놓이는 진영·직업 아이콘 목록과, 아이콘을 누르면 오른쪽에 뜨는 설명 팝오버 (월드 px).
  * 열마다 위에서 아래로 최대 rows개씩 채운다.
  */
@@ -165,6 +180,8 @@ export const ROLE_LIST = {
   listGap: 16,
   /** 진영 아이콘 오른쪽 위 인원 수 뱃지. notch는 아이콘과 뱃지 사이를 파낸 테두리 두께. */
   countBadge: { radius: 12, notch: 3, fontSize: 18 },
+  /** 시민·늑대인간 전용 직업 아이콘 오른쪽 위에 진영색으로 찍는 작은 점. */
+  exclusiveMarker: { radius: 7, notch: 3 },
   /** 격자 위의 "역할 열람" 버튼. */
   toggle: {
     height: 40,
@@ -297,15 +314,20 @@ export const PHASE_START_TITLES: Partial<Record<Phase, string>> = {
   NIGHT_ABILITY: '능력 사용',
   DICTATOR: '독재자 사격',
 };
+/** 페이즈 시작 알림창은 다른 알림보다 짧게 띄운다. */
+export const PHASE_START_AUTO_CLOSE_MS = 2000;
 /**
- * 방장에게만 타이머 왼쪽에 보이는 "로비로" 버튼. 판 모양·글자 크기는 타이머(PHASE_CLOCK)를 따른다.
- * gap은 타이머 자리와의 간격이며, 타이머가 숨어 있어도 같은 자리를 지킨다.
+ * 화면 오른쪽 위 끝, 타이머 오른쪽에 놓는 설정(톱니바퀴) 버튼. 판 모양은 타이머(PHASE_CLOCK)를 따르며
+ * 타이머와 높이가 같은 정사각형이다. gap은 타이머와의 간격이며, 타이머가 숨어 있어도 같은 자리를 지킨다.
  */
-export const LOBBY_BUTTON = {
+export const SETTINGS_BUTTON = {
   gap: 12,
-  label: '로비로',
-  /** 되돌아가기 화살표 아이콘 한 변(월드 px). */
-  iconSize: 24,
+  /** 톱니바퀴 바깥 지름(월드 px). */
+  iconSize: 28,
+  /** 톱니 수와, 바깥 지름 대비 톱니 뿌리·가운데 구멍의 지름 비율. */
+  teeth: 8,
+  rootRatio: 0.74,
+  holeRatio: 0.3,
   /** 누르는 동안의 크기 배율. */
   pressedScale: 0.94,
 };
@@ -829,3 +851,6 @@ export function dayAnnounceSceneMs({
     (engineerDetections.length > 0 ? ENGINEER_SCENE_MS : 0)
   );
 }
+
+/** 배경음 음량 (0~1). 효과음(1)이 묻히지 않도록 낮춘다. */
+export const BGM_VOLUME = 0.35;

@@ -66,6 +66,7 @@ export const ICON_TEXTURES = {
   informant: 'icon_informant',
   engineer: 'icon_engineer',
   assassin: 'icon_assassin',
+  detective: 'icon_detective',
 } as const;
 
 const ICON_URLS: Record<keyof typeof ICON_TEXTURES, string> = {
@@ -83,6 +84,7 @@ const ICON_URLS: Record<keyof typeof ICON_TEXTURES, string> = {
   informant: '/images/icons/informant.svg',
   engineer: '/images/icons/engineer.svg',
   assassin: '/images/icons/assassin.svg',
+  detective: '/images/icons/detective.svg',
 };
 
 /** 직업별 아이콘. 전용 아이콘이 없는 검은 늑대·하얀 늑대는 늑대인간 아이콘을 쓴다. */
@@ -92,6 +94,7 @@ export const ROLE_ICONS: Record<RoleId, string> = {
   HUNTER: ICON_TEXTURES.hunter,
   DICTATOR: ICON_TEXTURES.dictator,
   WITCH: ICON_TEXTURES.witch,
+  DETECTIVE: ICON_TEXTURES.detective,
   BLACK_WOLF: ICON_TEXTURES.werewolf,
   ANESTHETIST: ICON_TEXTURES.anesthetist,
   GRAVEKEEPER: ICON_TEXTURES.graveKeeper,
@@ -110,10 +113,41 @@ export const TEAM_ICONS: Record<Team, string> = {
   INDEPENDENT: ICON_TEXTURES.wizard,
 };
 
+/** 결과 연출에서 쓰는 효과음 키. */
+export const SOUNDS = {
+  swordSlash: 'sfx_sword_slash',
+  potionBubbling: 'sfx_potion_bubbling',
+  lightningStrike: 'sfx_lightning_strike',
+  punch: 'sfx_punch',
+  gunshot: 'sfx_gunshot',
+  backfire: 'sfx_backfire',
+  loadAGun: 'sfx_load_a_gun',
+  heal: 'sfx_heal',
+  upgrade: 'sfx_upgrade',
+} as const;
+
+const SOUND_URLS: Record<keyof typeof SOUNDS, string> = {
+  swordSlash: '/sound/sword-slash.mp3',
+  potionBubbling: '/sound/potion-bubbling.mp3',
+  lightningStrike: '/sound/lightning-strike.mp3',
+  punch: '/sound/punch.mp3',
+  gunshot: '/sound/gunshot.mp3',
+  backfire: '/sound/backfire.mp3',
+  loadAGun: '/sound/load-a-gun.mp3',
+  heal: '/sound/heal.mp3',
+  upgrade: '/sound/upgrade.mp3',
+};
+
+/** 배경음. 용량이 커서 씬 시작을 막지 않도록 preload가 아니라 씬을 만든 뒤 따로 불러온다. */
+export const BGM = { key: 'bgm', url: '/sound/bgm.mp3' } as const;
+
 /** 아이콘 래스터화 크기 (원본 px). 고해상도 화면에서도 흐려지지 않도록 표시 크기보다 크게 잡는다. */
 const ICON_RASTER_SIZE = 256;
 
 export function preloadVillageAssets(load: Phaser.Loader.LoaderPlugin) {
+  (Object.keys(SOUNDS) as (keyof typeof SOUNDS)[]).forEach((name) => {
+    load.audio(SOUNDS[name], SOUND_URLS[name]);
+  });
   (Object.keys(TEXTURES) as (keyof typeof TEXTURES)[]).forEach((name) => {
     load.image(TEXTURES[name], TEXTURE_URLS[name]);
   });

@@ -1,6 +1,7 @@
 import {
   GAME_EVENTS,
   REGISTRY_KEYS,
+  type SettingsAnchor,
   RENDER_SCALE,
   WORLD_HEIGHT,
   WORLD_WIDTH,
@@ -14,16 +15,18 @@ import type {
   PublicDeath,
 } from '@/types/types';
 import Phaser from 'phaser';
-import { preloadVillageAssets, TEXTURES } from './assets';
+import { BGM, preloadVillageAssets, SOUNDS, TEXTURES } from './assets';
 import {
+  BGM_VOLUME,
   DEATH_SCENE,
   ENGINEER_DEVICE,
   ENGINEER_SCENE,
-  LOBBY_BUTTON,
   MAYOR_INAUGURATION,
   PHASE_CLOCK,
+  PHASE_START_AUTO_CLOSE_MS,
   PHASE_START_TITLES,
   ROLE_LIST,
+  SETTINGS_BUTTON,
   SHOOTING_WEAPONS,
   SHOT_RESULT_WEAPONS,
   SHOT_SCENE,
@@ -44,14 +47,15 @@ import {
 import { playDeathEffect } from './objects/DeathEffect';
 import { playHealEffect } from './objects/HealEffect';
 import { playInfectionEffect } from './objects/InfectionEffect';
-import { LobbyButton } from './objects/LobbyButton';
 import { playMayorEffect } from './objects/MayorEffect';
 import { NightOverlay } from './objects/NightOverlay';
 import { PhaseClock } from './objects/PhaseClock';
 import { playRevealEffect } from './objects/RevealEffect';
 import { RoleList, roleEntries, teamEntries } from './objects/RoleList';
 import { SeatView } from './objects/SeatView';
+import { SettingsButton } from './objects/SettingsButton';
 import { playWizardShieldEffect } from './objects/WizardShieldEffect';
+import { playSfx } from './sound';
 import { readVillageState } from './state';
 
 /** 사격 페이즈의 사격자와 그가 드는 무기. */
@@ -70,7 +74,13 @@ export class VillageScene extends Phaser.Scene {
   private announcement!: AnnouncementDialog;
   private aimReticle!: AimReticle;
   private phaseClock!: PhaseClock;
-  private lobbyButton!: LobbyButton;
+  private settingsButton!: SettingsButton;
+  /** 반복 재생 중인 배경음. 다 불러오기 전에는 null. */
+  private bgm:
+    | Phaser.Sound.WebAudioSound
+    | Phaser.Sound.HTML5AudioSound
+    | Phaser.Sound.NoAudioSound
+    | null = null;
   private teamList!: RoleList;
   private roleList!: RoleList;
   private seats = new Map<PlayerId, SeatView>();
@@ -153,9 +163,9 @@ export class VillageScene extends Phaser.Scene {
     this.applyTimeOfDay(false);
     this.phaseClock.setPhase(readVillageState(this.registry).phase);
     this.phaseClock.setEndsAt(readVillageState(this.registry).phaseEndsAt);
-    this.lobbyButton.setVisible(readVillageState(this.registry).isHost);
     // 게임 시작 직후 씬이 만들어지는 동안 이미 ROLE_REVEAL이 되었을 수 있다.
     this.playRoleReveal();
+    this.playBgm();
 
     // 처음 set되는 키는 setdata, 이후 값 변경은 changedata로 들어온다.
     this.registry.events.on('setdata', this.handleRegistryChange, this);
@@ -177,15 +187,19 @@ export class VillageScene extends Phaser.Scene {
   private createHud() {
     const worldObjects = [...this.children.list];
     this.phaseClock = new PhaseClock(this);
-    this.lobbyButton = new LobbyButton(this, () => {
-      this.game.events.emit(GAME_EVENTS.returnToLobbyClick);
-    });
+    this.settingsButton = new SettingsButton(
+      this,
+      this.phaseClock.plateHeight - PHASE_CLOCK.shadow,
+      () => {
+        this.game.events.emit(GAME_EVENTS.settingsClick, this.settingsAnchor());
+      },
+    );
     this.teamList = this.createTeamList();
     this.roleList = this.createRoleList();
 
     this.cameras.main.ignore([
       this.phaseClock,
-      this.lobbyButton,
+      this.settingsButton,
       this.teamList,
       this.roleList,
     ]);
@@ -202,7 +216,7 @@ export class VillageScene extends Phaser.Scene {
    * 화면 비율이 월드와 달라 가장자리가 잘려도(ENVELOP) 타이머가 보이도록,
    * 실제로 보이는 영역의 오른쪽 위 끝 기준으로 놓는다.
    * 가운데 위는 맨 위 좌석의 이름표와 겹치므로 오른쪽 모서리에 둔다.
-   * 방장의 "로비로" 버튼은 타이머 왼쪽에 둔다. 타이머가 숨어도 자리가 흔들리지 않도록 타이머 자리를 비워 둔다.
+   * 설정 버튼은 오른쪽 끝에 두고 타이머는 그 왼쪽에 둔다. 타이머가 숨어도 설정 버튼 자리는 그대로다.
    * 진영 목록은 같은 이유로 보이는 영역의 왼쪽 위 끝에 놓는다.
    * 직업 목록은 보이는 영역의 왼쪽 끝, 세로 가운데에 놓되 진영 목록과 겹치지 않게 그 아래로 민다.
    * 노치·상태바에 가려지는 가장자리(safe-area)는 보이지 않는 영역으로 친다.
@@ -226,15 +240,17 @@ export class VillageScene extends Phaser.Scene {
           ((croppedWidth / 2 + safe.right) / displaySize.width) * WORLD_WIDTH
         : WORLD_WIDTH;
 
+    const buttonLeft =
+      visibleRight - PHASE_CLOCK.right - this.settingsButton.plateWidth;
+    this.settingsButton.setPosition(
+      buttonLeft + this.settingsButton.plateWidth / 2,
+      visibleTop + PHASE_CLOCK.top + this.settingsButton.plateHeight / 2,
+    );
     const clockLeft =
-      visibleRight - PHASE_CLOCK.right - this.phaseClock.plateWidth;
+      buttonLeft - SETTINGS_BUTTON.gap - this.phaseClock.plateWidth;
     this.phaseClock.setPosition(
       clockLeft + this.phaseClock.plateWidth / 2,
       visibleTop + PHASE_CLOCK.top + this.phaseClock.plateHeight / 2,
-    );
-    this.lobbyButton.setPosition(
-      clockLeft - LOBBY_BUTTON.gap - this.lobbyButton.plateWidth / 2,
-      visibleTop + PHASE_CLOCK.top + this.lobbyButton.plateHeight / 2,
     );
     const listX = visibleLeft + ROLE_LIST.left + ROLE_LIST.size / 2;
     const teamTop = visibleTop + PHASE_CLOCK.top;
@@ -246,6 +262,28 @@ export class VillageScene extends Phaser.Scene {
         teamTop + this.teamList.listHeight + ROLE_LIST.listGap,
       ),
     );
+  }
+
+  /**
+   * 설정 버튼의 아래 끝·오른쪽 끝을 게임 컨테이너 기준 CSS px로 바꾼다.
+   * 캔버스는 컨테이너를 꽉 채우도록 확대된 뒤 가운데 맞춤으로 잘리므로 잘린 만큼 빼 준다.
+   */
+  private settingsAnchor(): SettingsAnchor {
+    const { displaySize, parentSize } = this.scale;
+    const croppedHeight = Math.max(0, displaySize.height - parentSize.height);
+    const croppedWidth = Math.max(0, displaySize.width - parentSize.width);
+    const { x, y, plateWidth, plateHeight } = this.settingsButton;
+    // 원점은 그림자를 뺀 판의 가운데이므로, 아래 끝은 그림자만큼 더 내려간다.
+    const bottom =
+      y + (plateHeight - PHASE_CLOCK.shadow) / 2 + PHASE_CLOCK.shadow;
+    const right = x + plateWidth / 2;
+
+    return {
+      top: (bottom / WORLD_HEIGHT) * displaySize.height - croppedHeight / 2,
+      right:
+        parentSize.width -
+        ((right / WORLD_WIDTH) * displaySize.width - croppedWidth / 2),
+    };
   }
 
   /**
@@ -283,6 +321,35 @@ export class VillageScene extends Phaser.Scene {
     this.roleList.setExpanded(roleExpanded);
     this.cameras.main.ignore([this.teamList, this.roleList]);
     this.layoutHud();
+  }
+
+  /**
+   * 배경음을 반복 재생한다. 용량이 커서 씬을 만든 뒤 불러오고, 다 불러오면 재생을 시작한다.
+   * 게임이 끝나 씬이 사라지면 함께 멈춘다.
+   */
+  private playBgm() {
+    const play = () => {
+      this.bgm = this.sound.add(BGM.key, { loop: true });
+      this.applyVolume();
+      this.bgm.play();
+    };
+    if (this.cache.audio.exists(BGM.key)) {
+      play();
+      return;
+    }
+    this.load.once(`filecomplete-audio-${BGM.key}`, play);
+    this.load.audio(BGM.key, BGM.url);
+    this.load.start();
+  }
+
+  /**
+   * 사용자가 설정한 음량을 적용한다. 전체 음량은 사운드 매니저에 걸어 배경음·효과음 모두에 곱해지게 한다.
+   * 효과음 음량은 재생할 때마다 playSfx가 읽는다.
+   */
+  private applyVolume() {
+    const { volume } = readVillageState(this.registry);
+    this.sound.volume = volume.master;
+    this.bgm?.setVolume(BGM_VOLUME * volume.bgm);
   }
 
   /** 화면 가운데에 알림창을 띄운다. 닫히면 resolve된다. */
@@ -381,8 +448,8 @@ export class VillageScene extends Phaser.Scene {
       this.rebuildRoleLists();
     } else if (key === REGISTRY_KEYS.phaseEndsAt) {
       this.phaseClock.setEndsAt(readVillageState(this.registry).phaseEndsAt);
-    } else if (key === REGISTRY_KEYS.isHost) {
-      this.lobbyButton.setVisible(readVillageState(this.registry).isHost);
+    } else if (key === REGISTRY_KEYS.volume) {
+      this.applyVolume();
     } else {
       this.updateSeats();
     }
@@ -427,7 +494,7 @@ export class VillageScene extends Phaser.Scene {
     const title = phase ? PHASE_START_TITLES[phase] : undefined;
     if (!title) return;
 
-    void this.announce({ title });
+    void this.announce({ title, autoCloseMs: PHASE_START_AUTO_CLOSE_MS });
   }
 
   /**
@@ -530,7 +597,8 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /**
-   * HUNTER_RESULT / DICTATOR_RESULT 페이즈에 사격 → 피격 → 사격자 사망을 보여 준 뒤 사격당한 대상의 진영을 알린다.
+   * HUNTER_RESULT 페이즈에 사격 → 피격 → 사격자 사망을 보여 준 뒤 사격당한 대상의 진영을 알린다.
+   * DICTATOR_RESULT 페이즈에는 사격 → 피격 → 사격당한 대상의 진영 공개 뒤에 역효과 또는 시장 취임을 보여 준다.
    * 페이즈와 사격 결과 중 어느 쪽이 먼저 들어와도 둘 다 갖춰지면 한 번만 시작한다.
    */
   private async playShotResult() {
@@ -539,25 +607,34 @@ export class VillageScene extends Phaser.Scene {
     if (!weapon || !lastShotResult || this.resultPlayed) return;
 
     const { shooterId, targetId, deaths } = lastShotResult;
+    const backfire = deaths.find(({ playerId }) => playerId === shooterId);
+    const hits = deaths.filter(({ playerId }) => playerId !== shooterId);
+    const revealFirst = phase === 'DICTATOR_RESULT';
     // 이미 죽은 사냥꾼, 역효과로 죽는 독재자도 쓰러질 차례까지 서 있는 모습으로 그린다.
     const revealIds = [shooterId, ...deaths.map(({ playerId }) => playerId)];
     revealIds.forEach((id) => this.unrevealedDeathIds.add(id));
     // 사격에 성공해 시장이 된 독재자는 취임 연출 전까지 별을 띄우지 않고 이전 시장의 별을 그대로 둔다.
     const crowned =
       phase === 'DICTATOR_RESULT' &&
-      !deaths.some(({ playerId }) => playerId === shooterId) &&
+      !backfire &&
       !!players.find(({ id }) => id === shooterId)?.isMayor;
     if (crowned) this.heldMayorId = this.preShotMayorId;
     this.buildSeats();
 
     await this.runSequence(async () => {
-      if (!this.reducedMotion) await this.playShot(shooterId, targetId, deaths);
+      if (!this.reducedMotion)
+        await this.playShotHits(shooterId, targetId, hits);
 
       // 독재자에게 맞은 사냥꾼은 쓰러지지 않고 총을 든 채 사냥꾼 페이즈를 기다린다.
-      const hunterHit = deaths.find(
-        ({ playerId, isHunter }) => isHunter && playerId !== shooterId,
-      );
+      const hunterHit = hits.find(({ isHunter }) => isHunter);
       if (hunterHit) this.standingHunterId = hunterHit.playerId;
+      // 진영 공개 도중 좌석을 다시 만들어도 쓰러진 피격자는 쓰러진 모습으로 그린다.
+      hits.forEach(({ playerId }) => this.unrevealedDeathIds.delete(playerId));
+
+      if (revealFirst) await this.announceShotDeaths(hits);
+      if (!this.reducedMotion) {
+        await this.playShooterAftermath(shooterId, backfire);
+      }
       // 총을 내려놓은 사격자가 새 좌석에서도 마지막으로 겨눈 방향을 바라보게 한다.
       const shooterSeat = this.seats.get(shooterId);
       if (shooterSeat) {
@@ -571,19 +648,26 @@ export class VillageScene extends Phaser.Scene {
       this.buildSeats();
 
       if (crowned) await this.playMayorInauguration(shooterId);
-
-      // 블라인드 모드면 진영을 알 수 없으므로 알리지 않는다.
-      // 역효과로 죽은 독재자는 사격 페이즈에서 이미 정체가 드러났으므로 알리지 않는다.
-      // 사냥꾼은 밤 사망과 같이 사냥꾼 페이즈를 기다리므로 알리지 않는다.
-      for (const { playerId, team, independentRole, isHunter } of deaths) {
-        const player = players.find(({ id }) => id === playerId);
-        if (player && team && !isHunter && playerId !== shooterId) {
-          await this.step(
-            this.announce(teamRevealContent(player, team, independentRole)),
-          );
-        }
-      }
+      if (!revealFirst) await this.announceShotDeaths(hits);
     });
+  }
+
+  /**
+   * 사격에 맞아 죽은 대상의 진영을 차례로 알린다.
+   * 블라인드 모드면 진영을 알 수 없으므로 알리지 않는다.
+   * 역효과로 죽은 독재자는 사격 페이즈에서 이미 정체가 드러났으므로 hits에 넣지 않는다.
+   * 사냥꾼은 밤 사망과 같이 사냥꾼 페이즈를 기다리므로 알리지 않는다.
+   */
+  private async announceShotDeaths(hits: PublicDeath[]) {
+    const { players } = readVillageState(this.registry);
+    for (const { playerId, team, independentRole, isHunter } of hits) {
+      const player = players.find(({ id }) => id === playerId);
+      if (player && team && !isHunter) {
+        await this.step(
+          this.announce(teamRevealContent(player, team, independentRole)),
+        );
+      }
+    }
   }
 
   /**
@@ -756,27 +840,20 @@ export class VillageScene extends Phaser.Scene {
 
   /**
    * 카메라를 당기지 않고 제자리에서 사격 반동과 대상의 피격 효과(화면 흔들림 포함)를 함께 보여 준다.
-   * 대상이 쓰러지면 사격자가 총을 내려놓고, 이미 죽은 사격자(사냥꾼)면 이어서 쓰러진다.
-   * 독재자가 시민을 쐈거나 시간 내 쏘지 않았으면(역효과) 총을 내려놓는 대신 손에서 총이 터지고 쓰러진다.
    * 독재자에게 맞은 사냥꾼은 쓰러지는 대신 장총을 든다.
    */
-  private async playShot(
+  private async playShotHits(
     shooterId: PlayerId,
     targetId: PlayerId | null,
-    deaths: PublicDeath[],
+    hits: PublicDeath[],
   ) {
-    const shooterAlive = readVillageState(this.registry).players.find(
-      ({ id }) => id === shooterId,
-    )?.alive;
-    const backfire = deaths.find(({ playerId }) => playerId === shooterId);
-    const hits = deaths.filter(({ playerId }) => playerId !== shooterId);
-
     // 누구를 겨눴는지 보이도록 잠시 겨눈 채 머문다.
     // 그동안 좌석이 다시 만들어질 수 있으므로 좌석은 그 뒤에 찾는다.
     await this.step(this.wait(SHOT_SCENE.aimHoldMs));
     const shooter = this.seats.get(shooterId);
 
     if (targetId) {
+      playSfx(this, SOUNDS.gunshot);
       await Promise.all([
         shooter?.fire(),
         ...hits.map(async ({ playerId, cause, isHunter }) => {
@@ -789,6 +866,7 @@ export class VillageScene extends Phaser.Scene {
             // 사격자 좌석이 바뀌지 않도록 좌석을 다시 만들지 않고 그 자리에서 총을 든다.
             this.standingHunterId = playerId;
             seat.setArmed('hunterGun');
+            playSfx(this, SOUNDS.loadAGun);
             await seat.arm();
           } else {
             await seat.collapse();
@@ -797,8 +875,24 @@ export class VillageScene extends Phaser.Scene {
       ]);
     }
 
+    if (shooter) await this.step(this.wait(SHOT_SCENE.holdMs));
+  }
+
+  /**
+   * 피격 연출을 마친 사격자가 총을 내려놓고, 이미 죽은 사격자(사냥꾼)면 이어서 쓰러진다.
+   * 독재자가 시민을 쐈거나 시간 내 쏘지 않았으면(역효과) 총을 내려놓는 대신 손에서 총이 터지고 쓰러진다.
+   */
+  private async playShooterAftermath(
+    shooterId: PlayerId,
+    backfire: PublicDeath | undefined,
+  ) {
+    // 진영 공개 도중 좌석이 다시 만들어졌을 수 있으므로 좌석은 지금 찾는다.
+    const shooter = this.seats.get(shooterId);
     if (!shooter) return;
-    await this.step(this.wait(SHOT_SCENE.holdMs));
+    const shooterAlive = readVillageState(this.registry).players.find(
+      ({ id }) => id === shooterId,
+    )?.alive;
+
     if (backfire) {
       const hand = shooter.handPoint;
       const area = hand
@@ -878,7 +972,10 @@ export class VillageScene extends Phaser.Scene {
       if (isHunter) {
         // 확대된 채로 총을 드는 모습을 보여 준 뒤 카메라를 되돌린다.
         const hunterSeat = this.standHunter(playerId);
-        if (hunterSeat) await this.step(hunterSeat.arm());
+        if (hunterSeat) {
+          playSfx(this, SOUNDS.loadAGun);
+          await this.step(hunterSeat.arm());
+        }
       } else {
         await this.step(seat.collapse());
       }
@@ -1056,6 +1153,7 @@ export class VillageScene extends Phaser.Scene {
       investigations,
       assassinations,
       informantReveals,
+      suspectIds,
     } = readVillageState(this.registry);
     const choosing = !!targetIds && targetIds.length > 0;
     // 같은 대상을 여러 번 조사했으면 뒤에 쌓인(마지막) 결과가 남는다.
@@ -1091,6 +1189,7 @@ export class VillageScene extends Phaser.Scene {
         sedated: sedatedIds.includes(playerId),
         wolf: knownWolfIds.includes(playerId),
         investigation: investigated.get(playerId) ?? null,
+        suspect: suspectIds.includes(playerId),
       });
     });
 

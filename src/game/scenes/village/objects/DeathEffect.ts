@@ -1,6 +1,7 @@
 import { cssColor } from '@/game/theme';
 import type { DeathCause } from '@/types/types';
 import Phaser from 'phaser';
+import { SOUNDS } from '../assets';
 import {
   BACKFIRE,
   BUBBLES,
@@ -11,6 +12,7 @@ import {
   VERDICT,
 } from '../config';
 import { center, type Rect } from '../layout';
+import { playSfx } from '../sound';
 
 const BUBBLE_TEXTURE = 'fx_bubble';
 const BALLOT_TEXTURE = 'fx_ballot';
@@ -76,6 +78,7 @@ async function playClaw(
     return { graphics, start };
   });
 
+  playSfx(scene, SOUNDS.punch);
   scene.cameras.main.shake(CLAW.slashMs * CLAW.count, 0.004);
   await Promise.all(
     slashes.map(
@@ -135,6 +138,7 @@ async function playDagger(layer: Phaser.GameObjects.Container, target: Rect) {
   // 파편이 자국 뒤로 튀어 나가도록 먼저 넣는다.
   layer.add([emitter, graphics]);
 
+  playSfx(scene, SOUNDS.swordSlash);
   await new Promise<void>((resolve) => {
     scene.tweens.addCounter({
       from: 0,
@@ -228,6 +232,7 @@ async function playBubbles(layer: Phaser.GameObjects.Container, target: Rect) {
     },
   );
   layer.add(emitter);
+  playSfx(scene, SOUNDS.potionBubbling);
 
   await wait(scene, BUBBLES.durationMs);
   emitter.stop();
@@ -264,6 +269,7 @@ async function playLightning(
   for (let flicker = 0; flicker < LIGHTNING.flickers; flicker++) {
     drawBolt(graphics, end);
     if (flicker === 0) {
+      playSfx(scene, SOUNDS.lightningStrike);
       camera.flash(LIGHTNING.flashMs, 255, 255, 255);
       camera.shake(LIGHTNING.shakeMs, LIGHTNING.shakeIntensity);
     }
@@ -303,7 +309,10 @@ function drawBolt(graphics: Phaser.GameObjects.Graphics, end: Point) {
   graphics.strokePoints(points);
 }
 
-/** 몸통에 별 모양 피격 자국이 번쩍 터지고, 핏방울이 사방으로 튀며 화면이 흔들린다. */
+/**
+ * 몸통에 별 모양 피격 자국이 번쩍 터지고, 핏방울이 사방으로 튀며 화면이 흔들린다.
+ * 총소리는 대상이 죽지 않아도 나야 하므로 사격자가 쏘는 쪽(VillageScene)에서 낸다.
+ */
 function playGunshot(layer: Phaser.GameObjects.Container, target: Rect) {
   return playImpact(layer, center(target), GUNSHOT, {
     outer: cssColor('--blood'),
@@ -314,6 +323,7 @@ function playGunshot(layer: Phaser.GameObjects.Container, target: Rect) {
 
 /** 손에 든 권총이 불꽃을 튀기며 터지고, 화약 연기가 피어오르며 화면이 크게 흔들린다. */
 function playBackfire(layer: Phaser.GameObjects.Container, target: Rect) {
+  playSfx(layer.scene, SOUNDS.backfire);
   return playImpact(layer, center(target), BACKFIRE, {
     outer: cssColor('--lantern'),
     inner: cssColor('--starlight'),
@@ -479,6 +489,7 @@ async function playVerdict(layer: Phaser.GameObjects.Container, target: Rect) {
       onComplete: () => resolve(),
     });
   });
+  playSfx(scene, SOUNDS.punch);
   scene.cameras.main.shake(VERDICT.shakeMs, VERDICT.shakeIntensity);
 
   await wait(scene, VERDICT.holdMs);
