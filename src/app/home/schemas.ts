@@ -9,7 +9,7 @@ export const MAX_PLAYERS = PLAYER_COLORS.length;
 export const nicknameSchema = z
   .string()
   .trim()
-  .min(2, '이름은 2글자 이상 지어 주세요')
+  .min(1, '이름은 1글자 이상 지어 주세요')
   .max(10, '이름은 10글자까지 쓸 수 있어요');
 
 export const createRoomSchema = z.object({

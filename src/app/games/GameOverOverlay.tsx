@@ -14,7 +14,7 @@ import { useMemo } from 'react';
 
 type Reveal = PublicGameOver['reveals'][number];
 
-interface GameOverScreenProps {
+interface GameOverOverlayProps {
   gameOver: PublicGameOver;
   players: PublicPlayer[];
   myId: PlayerId;
@@ -42,16 +42,16 @@ function identityLabel(role: RoleId | null, team: Team): string {
 }
 
 /**
- * GAME_OVER 페이즈에 게임 화면 대신 보여 주는 결과 화면.
+ * GAME_OVER 페이즈에 게임 화면 위에 덮어 보여 주는 결과판.
  * 내 승패를 제목으로, 전원의 진영·직업을 승리자부터 보여 준다.
  */
-export function GameOverScreen({
+export function GameOverOverlay({
   gameOver,
   players,
   myId,
   isHost,
   onReturnToLobby,
-}: GameOverScreenProps) {
+}: GameOverOverlayProps) {
   const { winner, winnerIds, reveals } = gameOver;
   const isDraw = winner.team === 'DRAW';
   const isWin = winnerIds.includes(myId);
@@ -82,8 +82,8 @@ export function GameOverScreen({
         : `${TEAM_LABELS[winner.team]} 진영 승리`;
 
   return (
-    // 마을 배경을 어둡게 깔고 그 위에 결과판을 놓는다.
-    <main className="flex h-dvh w-full items-center justify-center bg-ink bg-[linear-gradient(rgb(27_29_46/0.55),rgb(27_29_46/0.55)),url(/images/background.webp)] bg-cover bg-center p-safe-4 short:p-safe-2">
+    // 게임 화면을 어둡게 덮고 그 위에 결과판을 놓는다. 덮개가 캔버스 입력도 막는다.
+    <div className="absolute inset-0 z-20 flex items-center justify-center bg-ink/55 p-safe-4 short:p-safe-2">
       <section
         aria-labelledby="game-over-title"
         aria-describedby="game-over-summary"
@@ -137,7 +137,7 @@ export function GameOverScreen({
           )}
         </footer>
       </section>
-    </main>
+    </div>
   );
 }
 
