@@ -1,12 +1,14 @@
 import { RENDER_SCALE, type VillageRegistry } from '@/game/bridge';
 import { cssColor, cssVar } from '@/game/theme';
 import {
+  CITIZEN_ROLES,
   ROLE_DESCRIPTIONS,
   ROLE_LABELS,
   TEAM_DESCRIPTIONS,
   TEAM_LABELS,
+  WEREWOLF_ROLES,
 } from '@/lib/roles';
-import type { Team } from '@/types/types';
+import type { RoleId, Team } from '@/types/types';
 import Phaser from 'phaser';
 import { ROLE_ICONS, TEAM_ICONS } from '../assets';
 import {
@@ -28,6 +30,15 @@ export interface Entry {
   color: string | null;
   /** 진영 목록 항목의 인원 수. 직업 항목이거나 알 수 없으면 null. */
   count: number | null;
+  /** 시민·늑대인간 전용 직업이면 그 진영. 아이콘 오른쪽 위에 진영색 점으로 표시한다. */
+  exclusiveTeam: Team | null;
+}
+
+/** 시민 전용 직업이면 CITIZEN, 늑대인간 전용 직업이면 WEREWOLF, 공용·독립 직업이면 null. */
+function exclusiveTeamOf(role: RoleId): Team | null {
+  if ((CITIZEN_ROLES as readonly RoleId[]).includes(role)) return 'CITIZEN';
+  if ((WEREWOLF_ROLES as readonly RoleId[]).includes(role)) return 'WEREWOLF';
+  return null;
 }
 
 export interface RoleListOptions {
@@ -54,6 +65,7 @@ export function teamEntries({
       description: TEAM_DESCRIPTIONS[team],
       color: TEAM_COLORS[team],
       count: teamCounts?.[team] ?? null,
+      exclusiveTeam: null,
     })),
     ...gameRoles.filter(isIndependentRole).map((role): Entry => ({
       icon: ROLE_ICONS[role],
@@ -62,6 +74,7 @@ export function teamEntries({
       color: INDEPENDENT_ROLE_COLORS[role],
       // 독립 직업은 게임당 1명만 배정된다.
       count: 1,
+      exclusiveTeam: null,
     })),
   ];
 }
@@ -85,6 +98,8 @@ export function roleEntries({
         ? INDEPENDENT_ROLE_COLORS[myRole]
         : myTeam && TEAM_COLORS[myTeam],
       count: null,
+      // 내 직업은 이미 진영색 원으로 진영을 보여 주므로 점을 찍지 않는다.
+      exclusiveTeam: null,
     });
   } else if (myTeam) {
     mine.push({
@@ -93,6 +108,7 @@ export function roleEntries({
       description: TEAM_DESCRIPTIONS[myTeam],
       color: TEAM_COLORS[myTeam],
       count: null,
+      exclusiveTeam: null,
     });
   }
 
@@ -106,6 +122,7 @@ export function roleEntries({
         description: ROLE_DESCRIPTIONS[role],
         color: null,
         count: null,
+        exclusiveTeam: exclusiveTeamOf(role),
       })),
   ];
 }
@@ -193,6 +210,11 @@ export class RoleList extends Phaser.GameObjects.Container {
       this.grid.add([button, image]);
       if (entry.count !== null) {
         this.grid.add(createCountBadge(scene, entry.count, centerX, centerY));
+      }
+      if (entry.exclusiveTeam) {
+        this.grid.add(
+          createExclusiveMarker(scene, entry.exclusiveTeam, centerX, centerY),
+        );
       }
       this.grid.add(zone);
     });
@@ -459,4 +481,25 @@ function createCountBadge(
     .setOrigin(0.5)
     .setPosition(x, y);
   return [disc, label];
+}
+
+/** 아이콘 원의 오른쪽 위 모서리에 걸치는 전용 직업 표시 점. 인원 수 뱃지처럼 양피지색 테두리로 아이콘 원과 떼어 놓는다. */
+function createExclusiveMarker(
+  scene: Phaser.Scene,
+  team: Team,
+  centerX: number,
+  centerY: number,
+) {
+  const { size, exclusiveMarker } = ROLE_LIST;
+  const { radius, notch } = exclusiveMarker;
+  const offset = (size / 2) * Math.SQRT1_2;
+  const x = centerX + offset;
+  const y = centerY - offset;
+
+  const dot = new Phaser.GameObjects.Graphics(scene);
+  dot.fillStyle(cssColor('--parchment'));
+  dot.fillCircle(x, y, radius + notch);
+  dot.fillStyle(cssColor(TEAM_COLORS[team]));
+  dot.fillCircle(x, y, radius);
+  return dot;
 }
