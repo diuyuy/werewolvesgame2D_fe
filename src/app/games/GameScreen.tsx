@@ -4,6 +4,7 @@ import { useSoundStore } from '@/stores/sound.store';
 import type { NightAction, PlayerId, VoteChoice } from '@/types/types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { highlightedVote } from './derive';
+import { GameOverOverlay } from './GameOverOverlay';
 import { abilityOptions, abilityTargetIds } from './nightAbility';
 import { BottomNotice } from './controls/BottomNotice';
 import { NightAbilityControls } from './controls/NightAbilityControls';
@@ -69,6 +70,7 @@ export default function GameScreen({
     myId,
     myTeam,
     myRole,
+    gameOver,
   } = state;
   // 능력 사용 페이즈에는 내 능력의 대상만 고를 수 있고, 쓸 수 없거나 이미 제출했으면 아무도 고를 수 없다.
   // 사격 페이즈에는 사격자만 고를 수 있다.
@@ -184,6 +186,9 @@ export default function GameScreen({
   const [confirmingReturn, setConfirmingReturn] = useState(false);
   // 방장이 아니게 되면 열려 있던 확인 창도 닫는다.
   if (confirmingReturn && !isHost) setConfirmingReturn(false);
+  // 게임이 끝나면 결과판의 로비 버튼을 쓰므로 열려 있던 설정 창·확인 창을 닫는다.
+  if (gameOver && settingsAnchor) setSettingsAnchor(null);
+  if (gameOver && confirmingReturn) setConfirmingReturn(false);
   // 설정 창이나 확인 창이 열려 있으면 Space 단축키로 투표·제출하지 않는다.
   const shortcutDisabled = confirmingReturn || settingsAnchor !== null;
 
@@ -318,6 +323,16 @@ export default function GameScreen({
             setConfirmingReturn(false);
             onReturnToLobby();
           }}
+        />
+      )}
+
+      {gameOver && (
+        <GameOverOverlay
+          gameOver={gameOver}
+          players={players}
+          myId={myId}
+          isHost={isHost}
+          onReturnToLobby={onReturnToLobby}
         />
       )}
     </main>

@@ -2,7 +2,6 @@ import { Button } from '@/components/Button';
 import { useConnectionStore } from '@/stores/connection.store';
 import { useSessionStore } from '@/stores/session.store';
 import { Navigate } from 'react-router';
-import { GameOverScreen } from './GameOverScreen';
 import GameScreen from './GameScreen';
 import { useGame } from './hooks/useGame';
 import { useRoomSocket } from './hooks/useRoomSocket';
@@ -60,7 +59,7 @@ interface InGameProps {
 
 /**
  * 게임 중 화면. 로비로 돌아가면 언마운트되어 다음 게임은 새 상태로 시작한다.
- * GAME_OVER 페이즈에는 게임 화면 대신 결과 화면을 보여 주고,
+ * GAME_OVER 페이즈에는 게임 화면 위에 결과판을 덮어 보여 주고,
  * 'room:returnToLobby' 뒤 room:state의 status가 LOBBY로 돌아오면 로비를 보여 준다.
  */
 function InGame({ lobby }: InGameProps) {
@@ -68,18 +67,6 @@ function InGame({ lobby }: InGameProps) {
 
   // 게임이 막 시작됐거나 재연결 동기화 전이면 게임 상태가 올 때까지 기다린다.
   if (!game) return <RoomConnecting />;
-
-  if (game.gameOver) {
-    return (
-      <GameOverScreen
-        gameOver={game.gameOver}
-        players={game.players}
-        myId={game.myId}
-        isHost={lobby.isHost}
-        onReturnToLobby={lobby.actions.returnToLobby}
-      />
-    );
-  }
 
   return (
     <GameScreen
