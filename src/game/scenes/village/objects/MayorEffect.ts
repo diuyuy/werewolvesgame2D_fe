@@ -1,7 +1,9 @@
 import { cssColor } from '@/game/theme';
 import Phaser from 'phaser';
+import { SOUNDS } from '../assets';
 import { MAYOR_INAUGURATION } from '../config';
 import type { Rect } from '../layout';
+import { playSfx } from '../sound';
 
 const STAR_TEXTURE = 'fx_mayor_star';
 
@@ -61,6 +63,7 @@ export async function playMayorEffect(
   );
   // 빛은 가산 합성이라 캐릭터 위에 겹쳐도 캐릭터가 금빛으로 물들어 보인다.
   layer.add([glow, emitter]);
+  playSfx(scene, SOUNDS.upgrade);
 
   scene.tweens.chain({
     targets: glow,
