@@ -531,7 +531,8 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /**
-   * HUNTER_RESULT / DICTATOR_RESULT 페이즈에 사격 → 피격 → 사격자 사망을 보여 준 뒤 사격당한 대상의 진영을 알린다.
+   * HUNTER_RESULT 페이즈에 사격 → 피격 → 사격자 사망을 보여 준 뒤 사격당한 대상의 진영을 알린다.
+   * DICTATOR_RESULT 페이즈에는 사격 → 피격 → 사격당한 대상의 진영 공개 뒤에 역효과 또는 시장 취임을 보여 준다.
    * 페이즈와 사격 결과 중 어느 쪽이 먼저 들어와도 둘 다 갖춰지면 한 번만 시작한다.
    */
   private async playShotResult() {
@@ -540,25 +541,34 @@ export class VillageScene extends Phaser.Scene {
     if (!weapon || !lastShotResult || this.resultPlayed) return;
 
     const { shooterId, targetId, deaths } = lastShotResult;
+    const backfire = deaths.find(({ playerId }) => playerId === shooterId);
+    const hits = deaths.filter(({ playerId }) => playerId !== shooterId);
+    const revealFirst = phase === 'DICTATOR_RESULT';
     // 이미 죽은 사냥꾼, 역효과로 죽는 독재자도 쓰러질 차례까지 서 있는 모습으로 그린다.
     const revealIds = [shooterId, ...deaths.map(({ playerId }) => playerId)];
     revealIds.forEach((id) => this.unrevealedDeathIds.add(id));
     // 사격에 성공해 시장이 된 독재자는 취임 연출 전까지 별을 띄우지 않고 이전 시장의 별을 그대로 둔다.
     const crowned =
       phase === 'DICTATOR_RESULT' &&
-      !deaths.some(({ playerId }) => playerId === shooterId) &&
+      !backfire &&
       !!players.find(({ id }) => id === shooterId)?.isMayor;
     if (crowned) this.heldMayorId = this.preShotMayorId;
     this.buildSeats();
 
     await this.runSequence(async () => {
-      if (!this.reducedMotion) await this.playShot(shooterId, targetId, deaths);
+      if (!this.reducedMotion)
+        await this.playShotHits(shooterId, targetId, hits);
 
       // 독재자에게 맞은 사냥꾼은 쓰러지지 않고 총을 든 채 사냥꾼 페이즈를 기다린다.
-      const hunterHit = deaths.find(
-        ({ playerId, isHunter }) => isHunter && playerId !== shooterId,
-      );
+      const hunterHit = hits.find(({ isHunter }) => isHunter);
       if (hunterHit) this.standingHunterId = hunterHit.playerId;
+      // 진영 공개 도중 좌석을 다시 만들어도 쓰러진 피격자는 쓰러진 모습으로 그린다.
+      hits.forEach(({ playerId }) => this.unrevealedDeathIds.delete(playerId));
+
+      if (revealFirst) await this.announceShotDeaths(hits);
+      if (!this.reducedMotion) {
+        await this.playShooterAftermath(shooterId, backfire);
+      }
       // 총을 내려놓은 사격자가 새 좌석에서도 마지막으로 겨눈 방향을 바라보게 한다.
       const shooterSeat = this.seats.get(shooterId);
       if (shooterSeat) {
@@ -572,19 +582,26 @@ export class VillageScene extends Phaser.Scene {
       this.buildSeats();
 
       if (crowned) await this.playMayorInauguration(shooterId);
-
-      // 블라인드 모드면 진영을 알 수 없으므로 알리지 않는다.
-      // 역효과로 죽은 독재자는 사격 페이즈에서 이미 정체가 드러났으므로 알리지 않는다.
-      // 사냥꾼은 밤 사망과 같이 사냥꾼 페이즈를 기다리므로 알리지 않는다.
-      for (const { playerId, team, independentRole, isHunter } of deaths) {
-        const player = players.find(({ id }) => id === playerId);
-        if (player && team && !isHunter && playerId !== shooterId) {
-          await this.step(
-            this.announce(teamRevealContent(player, team, independentRole)),
-          );
-        }
-      }
+      if (!revealFirst) await this.announceShotDeaths(hits);
     });
+  }
+
+  /**
+   * 사격에 맞아 죽은 대상의 진영을 차례로 알린다.
+   * 블라인드 모드면 진영을 알 수 없으므로 알리지 않는다.
+   * 역효과로 죽은 독재자는 사격 페이즈에서 이미 정체가 드러났으므로 hits에 넣지 않는다.
+   * 사냥꾼은 밤 사망과 같이 사냥꾼 페이즈를 기다리므로 알리지 않는다.
+   */
+  private async announceShotDeaths(hits: PublicDeath[]) {
+    const { players } = readVillageState(this.registry);
+    for (const { playerId, team, independentRole, isHunter } of hits) {
+      const player = players.find(({ id }) => id === playerId);
+      if (player && team && !isHunter) {
+        await this.step(
+          this.announce(teamRevealContent(player, team, independentRole)),
+        );
+      }
+    }
   }
 
   /**
@@ -757,21 +774,13 @@ export class VillageScene extends Phaser.Scene {
 
   /**
    * 카메라를 당기지 않고 제자리에서 사격 반동과 대상의 피격 효과(화면 흔들림 포함)를 함께 보여 준다.
-   * 대상이 쓰러지면 사격자가 총을 내려놓고, 이미 죽은 사격자(사냥꾼)면 이어서 쓰러진다.
-   * 독재자가 시민을 쐈거나 시간 내 쏘지 않았으면(역효과) 총을 내려놓는 대신 손에서 총이 터지고 쓰러진다.
    * 독재자에게 맞은 사냥꾼은 쓰러지는 대신 장총을 든다.
    */
-  private async playShot(
+  private async playShotHits(
     shooterId: PlayerId,
     targetId: PlayerId | null,
-    deaths: PublicDeath[],
+    hits: PublicDeath[],
   ) {
-    const shooterAlive = readVillageState(this.registry).players.find(
-      ({ id }) => id === shooterId,
-    )?.alive;
-    const backfire = deaths.find(({ playerId }) => playerId === shooterId);
-    const hits = deaths.filter(({ playerId }) => playerId !== shooterId);
-
     // 누구를 겨눴는지 보이도록 잠시 겨눈 채 머문다.
     // 그동안 좌석이 다시 만들어질 수 있으므로 좌석은 그 뒤에 찾는다.
     await this.step(this.wait(SHOT_SCENE.aimHoldMs));
@@ -798,8 +807,24 @@ export class VillageScene extends Phaser.Scene {
       ]);
     }
 
+    if (shooter) await this.step(this.wait(SHOT_SCENE.holdMs));
+  }
+
+  /**
+   * 피격 연출을 마친 사격자가 총을 내려놓고, 이미 죽은 사격자(사냥꾼)면 이어서 쓰러진다.
+   * 독재자가 시민을 쐈거나 시간 내 쏘지 않았으면(역효과) 총을 내려놓는 대신 손에서 총이 터지고 쓰러진다.
+   */
+  private async playShooterAftermath(
+    shooterId: PlayerId,
+    backfire: PublicDeath | undefined,
+  ) {
+    // 진영 공개 도중 좌석이 다시 만들어졌을 수 있으므로 좌석은 지금 찾는다.
+    const shooter = this.seats.get(shooterId);
     if (!shooter) return;
-    await this.step(this.wait(SHOT_SCENE.holdMs));
+    const shooterAlive = readVillageState(this.registry).players.find(
+      ({ id }) => id === shooterId,
+    )?.alive;
+
     if (backfire) {
       const hand = shooter.handPoint;
       const area = hand
