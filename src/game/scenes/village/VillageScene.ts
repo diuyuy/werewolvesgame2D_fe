@@ -22,6 +22,7 @@ import {
   LOBBY_BUTTON,
   MAYOR_INAUGURATION,
   PHASE_CLOCK,
+  PHASE_START_AUTO_CLOSE_MS,
   PHASE_START_TITLES,
   ROLE_LIST,
   SHOOTING_WEAPONS,
@@ -427,7 +428,7 @@ export class VillageScene extends Phaser.Scene {
     const title = phase ? PHASE_START_TITLES[phase] : undefined;
     if (!title) return;
 
-    void this.announce({ title });
+    void this.announce({ title, autoCloseMs: PHASE_START_AUTO_CLOSE_MS });
   }
 
   /**

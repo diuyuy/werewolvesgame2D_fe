@@ -180,6 +180,8 @@ export const ROLE_LIST = {
   listGap: 16,
   /** 진영 아이콘 오른쪽 위 인원 수 뱃지. notch는 아이콘과 뱃지 사이를 파낸 테두리 두께. */
   countBadge: { radius: 12, notch: 3, fontSize: 18 },
+  /** 시민·늑대인간 전용 직업 아이콘 오른쪽 위에 진영색으로 찍는 작은 점. */
+  exclusiveMarker: { radius: 7, notch: 3 },
   /** 격자 위의 "역할 열람" 버튼. */
   toggle: {
     height: 40,
@@ -312,6 +314,8 @@ export const PHASE_START_TITLES: Partial<Record<Phase, string>> = {
   NIGHT_ABILITY: '능력 사용',
   DICTATOR: '독재자 사격',
 };
+/** 페이즈 시작 알림창은 다른 알림보다 짧게 띄운다. */
+export const PHASE_START_AUTO_CLOSE_MS = 2000;
 /**
  * 방장에게만 타이머 왼쪽에 보이는 "로비로" 버튼. 판 모양·글자 크기는 타이머(PHASE_CLOCK)를 따른다.
  * gap은 타이머 자리와의 간격이며, 타이머가 숨어 있어도 같은 자리를 지킨다.
