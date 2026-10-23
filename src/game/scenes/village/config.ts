@@ -166,6 +166,22 @@ export const SUSPECT_SIGN = {
   angle: -6,
 };
 /**
+ * 늑대 투표 제안 깃발. 제안받은 그루터기 윗면에 제안자 망토색 깃발을 제안 수만큼 나란히 꽂는다.
+ * base는 그루터기 원점 기준 첫 깃대 아래 끝이며 오른쪽을 볼 때 기준이다(왼쪽을 보면 x를 뒤집는다).
+ * 득표 수를 가리지 않도록 엔지니어 장비 반대편으로 gap만큼 바깥쪽에 이어 꽂는다. 크기는 월드 px.
+ * 내가 꽂은 깃발은 가로등 색 테두리(mineOutline)를 둘러 구분한다.
+ */
+export const PROPOSAL_FLAG = {
+  base: { x: STUMP_BOUNDS.left + 24, y: -STUMP_TOP_OFFSET * STUMP_SCALE + 4 },
+  gap: 12,
+  poleHeight: 24,
+  poleWidth: 2.5,
+  flagWidth: 13,
+  flagHeight: 10,
+  outline: 2,
+  mineOutline: 5,
+};
+/**
  * 왼쪽에 2열 격자로 놓이는 진영·직업 아이콘 목록과, 아이콘을 누르면 오른쪽에 뜨는 설명 팝오버 (월드 px).
  * 열마다 위에서 아래로 최대 rows개씩 채운다.
  */

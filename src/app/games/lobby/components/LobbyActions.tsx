@@ -1,8 +1,8 @@
 import { Button } from '@/components/Button';
 import { cn } from '@/lib/cn';
 import { Check, Play, X } from 'lucide-react';
-import { SpaceHint } from '../../controls/SpaceHint';
-import { useSpaceShortcut } from '../../hooks/useSpaceShortcut';
+import { SpaceHint } from '../../controls/KeyHint';
+import { useSpaceShortcut } from '../../hooks/useKeyShortcut';
 
 interface LobbyActionsProps {
   isHost: boolean;

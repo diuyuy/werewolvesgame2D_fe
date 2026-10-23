@@ -186,6 +186,11 @@ export interface NightWolfVotePayload {
   targetId: PlayerId;
 }
 
+export interface NightWolfProposePayload {
+  /** 제안자별 최신 대상 1명만 유지한다. 취소는 없고 대상 변경만 가능. */
+  targetId: PlayerId;
+}
+
 export interface DayVotePayload {
   /** 한 번 제출하면 변경 불가. */
   choice: VoteChoice;
@@ -239,6 +244,8 @@ export interface ClientToServerEvents {
   ) => void;
   /** WOLF_VOTE에서만 허용. */
   'night:wolfVote': (p: NightWolfVotePayload, ack: AckCallback) => void;
+  /** WOLF_VOTE에서 마취되지 않은 생존 늑대 진영만 허용. 실제 투표로 처리되지 않는다. */
+  'night:wolfPropose': (p: NightWolfProposePayload, ack: AckCallback) => void;
   'day:vote': (p: DayVotePayload, ack: AckCallback) => void;
   'hunter:shoot': (p: ShootPayload, ack: AckCallback) => void;
   'dictator:shoot': (p: ShootPayload, ack: AckCallback) => void;

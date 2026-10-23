@@ -21,11 +21,14 @@ export type NightInput = Pick<PrivateNightView, 'ready' | 'submittedAction'>;
 /** registry에는 바뀐 값만 넣으므로 빈 값도 참조가 유지되도록 상수로 둔다. */
 const NO_NIGHT_INPUT: NightInput = { ready: false, submittedAction: null };
 const NO_PLAYER_IDS: PlayerId[] = [];
+const NO_PROPOSALS: Record<PlayerId, PlayerId> = {};
 
 /** 제출 행동은 응답을 받으면(실패 포함) resolve되어, 그동안 버튼을 막을 수 있게 한다. */
 export interface GameActions {
   /** 시장 선거·늑대 투표·낮 투표 중 현재 페이즈에 맞는 투표를 보낸다. */
   vote: (vote: VoteChoice) => Promise<void>;
+  /** 늑대 투표 페이즈에 다른 늑대에게 투표 대상을 제안한다. 실제 투표로 처리되지 않는다. */
+  proposeWolfTarget: (targetId: PlayerId) => Promise<void>;
   submitNightAction: (action: NightAction) => Promise<void>;
   /** 시장 승계 페이즈에 사망한 이전 시장이 후임 시장을 지명한다. */
   nominate: (targetId: PlayerId) => Promise<void>;
@@ -50,6 +53,10 @@ const actions: GameActions = {
     } else if (phase === 'WOLF_VOTE') {
       await gameEmit.wolfVote(vote).then(toastAckError);
     }
+  },
+
+  proposeWolfTarget: async (targetId) => {
+    await gameEmit.wolfPropose(targetId).then(toastAckError);
   },
 
   // 경비병·묘지기 조사 결과는 ack로만 바로 오므로 받자마자 쌓는다.
@@ -178,6 +185,8 @@ export function useGame() {
     voteTally,
     myVote: isMayorPhase ? me.myMayorVote : me.myDayVote,
     myWolfVote: me.night?.wolfVotes?.[me.playerId] ?? null,
+    /** 늑대 투표 제안 현황(제안자 → 대상). 늑대 진영이 아니거나 밤이 아니면 빈 객체. */
+    wolfProposals: me.night?.wolfProposals ?? NO_PROPOSALS,
     nightInput: me.night ?? NO_NIGHT_INPUT,
     ability: me.ability,
     sedated: me.sedated,

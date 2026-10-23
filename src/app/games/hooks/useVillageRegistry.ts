@@ -44,6 +44,7 @@ const SYNC_ORDER = syncOrder([
   'shooterId',
   'aimTargetId',
   'sedatedIds',
+  'wolfProposals',
   'investigations',
   'assassinations',
   'suspectIds',

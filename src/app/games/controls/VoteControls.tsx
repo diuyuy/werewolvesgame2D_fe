@@ -1,14 +1,14 @@
 import { Button } from '@/components/Button';
 import { cn } from '@/lib/cn';
 import type { PlayerId, VoteChoice } from '@/types/types';
-import { SkipForward, Vote } from 'lucide-react';
-import { useSpaceShortcut } from '../hooks/useSpaceShortcut';
+import { Flag, SkipForward, Vote } from 'lucide-react';
+import { useKeyShortcut, useSpaceShortcut } from '../hooks/useKeyShortcut';
 import {
   BOTTOM_ACTION_BUTTON,
   BOTTOM_ACTION_ICON,
   BOTTOM_ACTION_ROW,
 } from './bottomAction';
-import { SpaceHint } from './SpaceHint';
+import { KeyHint, SpaceHint } from './KeyHint';
 
 interface VoteControlsProps {
   hidden: boolean;
@@ -21,9 +21,11 @@ interface VoteControlsProps {
   /** 확인 창이 떠 있는 동안 등 스페이스바로 투표하지 않아야 할 때. */
   shortcutDisabled?: boolean;
   onVote: (vote: VoteChoice) => void;
+  /** 늑대 투표에서 고른 대상을 다른 늑대에게 제안한다. 없으면 제안하기 버튼을 숨긴다. */
+  onPropose?: (targetId: PlayerId) => void;
 }
 
-/** 건너뛰기·투표하기 버튼. 높이가 낮으면 세로로 두고 투표하기를 위에 둔다. */
+/** 건너뛰기(또는 제안하기)·투표하기 버튼. 높이가 낮으면 세로로 두고 투표하기를 위에 둔다. */
 export function VoteControls({
   hidden,
   canSkip,
@@ -33,12 +35,24 @@ export function VoteControls({
   pending,
   shortcutDisabled = false,
   onVote,
+  onPropose,
 }: VoteControlsProps) {
   // 스페이스바로도 투표하기를 누를 수 있다.
   useSpaceShortcut(
     hidden || shortcutDisabled || pending || selectedTargetId === null
       ? null
       : () => onVote(selectedTargetId),
+  );
+  // E 키로 제안하기를 누를 수 있다.
+  useKeyShortcut(
+    'KeyE',
+    hidden ||
+      shortcutDisabled ||
+      pending ||
+      selectedTargetId === null ||
+      !onPropose
+      ? null
+      : () => onPropose(selectedTargetId),
   );
 
   return (
@@ -60,6 +74,20 @@ export function VoteControls({
         >
           {skipCount}
         </span>
+      </Button>
+      <Button
+        variant="light"
+        size="sm"
+        className={cn('relative', BOTTOM_ACTION_BUTTON)}
+        hidden={!onPropose}
+        disabled={selectedTargetId === null}
+        pending={pending}
+        aria-keyshortcuts="E"
+        onClick={() => selectedTargetId && onPropose?.(selectedTargetId)}
+      >
+        <Flag className={BOTTOM_ACTION_ICON} aria-hidden />
+        제안하기
+        <KeyHint label="E" />
       </Button>
       <Button
         variant="primary"
