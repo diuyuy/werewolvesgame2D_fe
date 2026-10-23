@@ -1,5 +1,5 @@
 import type {
-  AssassinationResult,
+  IndependentKillResult,
   EngineerDetection,
   InformantReveal,
   InvestigationResult,
@@ -85,10 +85,10 @@ export interface VillageRegistry {
    */
   investigations: InvestigationResult[];
   /**
-   * 내가 암살자로 암살에 성공한 대상의 사망 당시 진영·직업 누적. DAY부터 받는다.
+   * 내가 하얀 늑대·마법사·암살자 능력으로 처치한 대상의 사망 당시 진영·직업 누적. DAY부터 받는다.
    * 조사 결과와 같은 모양으로 대상 머리 위에 띄운다.
    */
-  assassinations: AssassinationResult[];
+  independentKills: IndependentKillResult[];
   /**
    * 내가 탐정이면 DAY 동안 받는 용의자. 캐릭터 몸통에 "용의자" 팻말을 단다.
    * 결과가 없거나 DAY가 아니면 빈 배열.
@@ -131,7 +131,7 @@ export const REGISTRY_KEYS = {
   knownWolfIds: 'knownWolfIds',
   targetIds: 'targetIds',
   investigations: 'investigations',
-  assassinations: 'assassinations',
+  independentKills: 'independentKills',
   suspectIds: 'suspectIds',
   gameRoles: 'gameRoles',
   teamCounts: 'teamCounts',

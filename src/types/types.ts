@@ -172,8 +172,8 @@ export type InvestigationResult = {
   role: RoleId | null;
 };
 
-/** 성공한 암살의 사망 당시 진영·직업. */
-export interface AssassinationResult {
+/** 하얀 늑대·마법사·암살자가 본인 능력으로 처치한 대상의 사망 당시 진영·직업. role이 null이면 직업 없음. */
+export interface IndependentKillResult {
   day: number;
   targetId: PlayerId;
   team: Team;
@@ -368,6 +368,6 @@ export interface PrivatePlayerState {
   detectiveResult: DetectiveResult | null;
   /** 경비병/묘지기 조사 결과 누적. */
   investigations: InvestigationResult[];
-  /** 성공한 암살 결과 누적. DAY 진입부터 공개하며, 바로 게임 종료 시에도 제공. */
-  assassinations: AssassinationResult[];
+  /** 독립 진영 능력 처치 결과 누적. 당일 결과는 DAY 진입부터 공개하며, 바로 게임 종료 시에도 제공. */
+  independentKills: IndependentKillResult[];
 }

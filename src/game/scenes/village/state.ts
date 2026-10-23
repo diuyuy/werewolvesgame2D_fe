@@ -31,7 +31,7 @@ export function readVillageState(
     knownWolfIds: registry.get(REGISTRY_KEYS.knownWolfIds) ?? [],
     targetIds: registry.get(REGISTRY_KEYS.targetIds) ?? null,
     investigations: registry.get(REGISTRY_KEYS.investigations) ?? [],
-    assassinations: registry.get(REGISTRY_KEYS.assassinations) ?? [],
+    independentKills: registry.get(REGISTRY_KEYS.independentKills) ?? [],
     suspectIds: registry.get(REGISTRY_KEYS.suspectIds) ?? [],
     gameRoles: registry.get(REGISTRY_KEYS.gameRoles) ?? [],
     teamCounts: registry.get(REGISTRY_KEYS.teamCounts) ?? null,
