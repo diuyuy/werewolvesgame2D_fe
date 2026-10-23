@@ -36,6 +36,7 @@ import { playTweenChain } from '../tween';
 import { EngineerDevice } from './EngineerDevice';
 import { HeldWeapon } from './HeldWeapon';
 import { NamePlate } from './NamePlate';
+import { ProposalFlags, type Proposer } from './ProposalFlags';
 import { RoleBadge } from './RoleBadge';
 import { SuspectSign } from './SuspectSign';
 
@@ -58,6 +59,8 @@ export interface SeatViewState {
   investigation: Pick<InvestigationResult, 'team' | 'role'> | null;
   /** 탐정 결과의 용의자면 몸통에 "용의자" 팻말을 단다. */
   suspect: boolean;
+  /** 이 좌석을 늑대 투표 대상으로 제안한 늑대. 그루터기에 제안자 망토색 깃발을 꽂는다. */
+  proposers: Proposer[];
 }
 
 function formatVotes(votes: number): string {
@@ -96,6 +99,8 @@ export class SeatView {
   /** 마지막으로 받은 득표 수. 쓰러질 때 글자를 다시 쓰는 데 쓴다. */
   private votes: number | null = null;
   private namePlate: NamePlate;
+  /** 늑대 투표 제안 깃발. 득표 수·이름표 아래에 그린다. */
+  private proposalFlags: ProposalFlags;
   /** 마취 아이콘. 들썩이지 않도록 캐릭터 그림이 아닌 캐릭터 컨테이너에 둔다. */
   private sedatedBadge: Phaser.GameObjects.Image;
   /** 조사로 알게 된 직업 표시. 마취 아이콘처럼 캐릭터 컨테이너에 둔다. */
@@ -201,6 +206,8 @@ export class SeatView {
       player.isMayor,
     );
 
+    this.proposalFlags = new ProposalFlags(scene, facingLeft);
+
     // 그루터기(+이름표)가 캐릭터와 겹치지 않는 가장 가까운 거리만큼 바깥쪽으로 배치
     const distance = separationDistance(
       localCharacterBounds(facingLeft),
@@ -212,13 +219,20 @@ export class SeatView {
       scene,
       x + distance * cos,
       y + distance * sin,
-      [this.stumpShadow, this.ring, stumpImage, this.count, this.namePlate],
+      [
+        this.stumpShadow,
+        this.ring,
+        stumpImage,
+        this.proposalFlags,
+        this.count,
+        this.namePlate,
+      ],
     );
     this.stumpImage = stumpImage;
     this.deviceAnchor = deviceAnchor(player.seatIndex, facingLeft);
   }
 
-  /** 득표 수, 선택 불빛, 흐림, 이름표 색, 마취 아이콘, 직업 표시, 용의자 팻말을 갱신한다. */
+  /** 득표 수, 선택 불빛, 흐림, 이름표 색, 마취 아이콘, 직업 표시, 용의자 팻말, 제안 깃발을 갱신한다. */
   render({
     votes,
     showCount,
@@ -229,6 +243,7 @@ export class SeatView {
     wolf,
     investigation,
     suspect,
+    proposers,
   }: SeatViewState) {
     this.votes = votes;
     this.renderCount();
@@ -244,6 +259,8 @@ export class SeatView {
     this.namePlate.setHighlighted(voted).setWolf(wolf);
     this.setRoleBadge(investigation);
     this.setSuspectSign(suspect);
+    // 제안 깃발도 고를 수 없어도 읽을 수 있도록 흐리게 하지 않는다.
+    this.proposalFlags.setProposers(proposers);
     this.sedatedBadge.setVisible(sedated).setY(this.sedatedBadgeY);
   }
 

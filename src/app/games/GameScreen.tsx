@@ -41,6 +41,7 @@ export default function GameScreen({
     voteTally,
     myVote,
     myWolfVote,
+    wolfProposals,
     nightInput,
     ability,
     sedated,
@@ -140,6 +141,7 @@ export default function GameScreen({
     shooterId,
     aimTargetId,
     sedatedIds,
+    wolfProposals,
     knownWolfIds,
     engineerDetections,
     wizardShieldNotice,
@@ -218,6 +220,10 @@ export default function GameScreen({
 
   const submitVote = (vote: VoteChoice) => submit(actions.vote(vote));
 
+  // 제안한 대상에게 바로 투표할 수도 있도록 고른 대상을 지우지 않는다.
+  const proposeWolfTarget = (targetId: PlayerId) =>
+    submit(actions.proposeWolfTarget(targetId), false);
+
   const submitNightAction = (action: NightAction) =>
     submit(actions.submitNightAction(action));
 
@@ -263,6 +269,8 @@ export default function GameScreen({
         pending={submitting}
         shortcutDisabled={shortcutDisabled}
         onVote={submitVote}
+        // 늑대 투표에서는 건너뛰기 대신 제안하기 버튼을 둔다.
+        onPropose={isWolfVoting ? proposeWolfTarget : undefined}
       />
 
       {isWolfVoteSedated && (

@@ -334,6 +334,11 @@ export interface PrivateNightView {
   infectionTargetId: PlayerId | null;
   /** 늑대 진영 (하얀 늑대 포함)에게만 제공. */
   wolfVotes: Record<PlayerId, PlayerId> | null;
+  /**
+   * 늑대 진영 (하얀 늑대 포함)에게만 제공. 제안자 → 제안 대상의 현재 전체 현황이며 실제 투표와 별개다.
+   * 받을 때마다 병합하지 않고 교체하며, 새 밤이 시작되면 빈 객체가 된다.
+   */
+  wolfProposals: Record<PlayerId, PlayerId> | null;
   wolfChat: ChatMessage[] | null;
 }
 

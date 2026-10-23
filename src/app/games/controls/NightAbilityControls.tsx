@@ -24,10 +24,10 @@ import {
   findAbilityOption,
   type AbilityOption,
 } from '../nightAbility';
-import { useSpaceShortcut } from '../hooks/useSpaceShortcut';
+import { useSpaceShortcut } from '../hooks/useKeyShortcut';
 import { BOTTOM_ACTION_ICON, BOTTOM_ACTION_ROW } from './bottomAction';
 import { BottomNotice } from './BottomNotice';
-import { SpaceHint } from './SpaceHint';
+import { SpaceHint } from './KeyHint';
 
 interface NightAbilityControlsProps {
   ability: PrivateAbilityView | null;

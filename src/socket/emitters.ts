@@ -64,6 +64,8 @@ export const gameEmit = {
     ),
   wolfVote: (targetId: PlayerId) =>
     withAck<void>(emit().emitWithAck('night:wolfVote', { targetId })),
+  wolfPropose: (targetId: PlayerId) =>
+    withAck<void>(emit().emitWithAck('night:wolfPropose', { targetId })),
   dayVote: (choice: VoteChoice) =>
     withAck<void>(emit().emitWithAck('day:vote', { choice })),
   hunterShoot: (targetId: PlayerId) =>

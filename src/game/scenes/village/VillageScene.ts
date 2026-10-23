@@ -50,6 +50,7 @@ import { playInfectionEffect } from './objects/InfectionEffect';
 import { playMayorEffect } from './objects/MayorEffect';
 import { NightOverlay } from './objects/NightOverlay';
 import { PhaseClock } from './objects/PhaseClock';
+import type { Proposer } from './objects/ProposalFlags';
 import { playRevealEffect } from './objects/RevealEffect';
 import { RoleList, roleEntries, teamEntries } from './objects/RoleList';
 import { SeatView } from './objects/SeatView';
@@ -63,6 +64,9 @@ interface Shooter {
   id: PlayerId;
   weapon: Weapon;
 }
+
+/** 제안받지 않은 좌석의 제안자 목록. */
+const NO_PROPOSERS: Proposer[] = [];
 
 /** 연출 도중 페이즈가 바뀌어 남은 단계를 건너뛸 때 던진다. */
 class StaleSequenceError extends Error {}
@@ -1154,8 +1158,24 @@ export class VillageScene extends Phaser.Scene {
       assassinations,
       informantReveals,
       suspectIds,
+      wolfProposals,
+      players,
+      myId,
     } = readVillageState(this.registry);
     const choosing = !!targetIds && targetIds.length > 0;
+    // 제안 대상 → 제안자. 같은 대상의 깃발 순서가 매번 같도록 좌석 순으로 꽂는다.
+    const proposersByTarget = new Map<PlayerId, Proposer[]>();
+    if (phase === 'WOLF_VOTE') {
+      for (const { id, color } of [...players].sort(
+        (a, b) => a.seatIndex - b.seatIndex,
+      )) {
+        const targetId = wolfProposals[id];
+        if (!targetId) continue;
+        const proposers = proposersByTarget.get(targetId) ?? [];
+        proposers.push({ color, mine: id === myId });
+        proposersByTarget.set(targetId, proposers);
+      }
+    }
     // 같은 대상을 여러 번 조사했으면 뒤에 쌓인(마지막) 결과가 남는다.
     // 암살 결과는 사망 당시 정보라 그 전의 조사 결과보다 최신이다.
     // 밀고자 공개는 모두가 아는 최신 정보이므로 조사 결과보다 우선하되, 공개 연출 차례가 온 뒤에만 띄운다.
@@ -1190,6 +1210,7 @@ export class VillageScene extends Phaser.Scene {
         wolf: knownWolfIds.includes(playerId),
         investigation: investigated.get(playerId) ?? null,
         suspect: suspectIds.includes(playerId),
+        proposers: proposersByTarget.get(playerId) ?? NO_PROPOSERS,
       });
     });
 

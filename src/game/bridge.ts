@@ -46,6 +46,11 @@ export interface VillageRegistry {
   /** WOLF_VOTE / NIGHT_ABILITY 중 이번 밤 마취된 플레이어. 머리 위에 마취 아이콘을 띄운다. */
   sedatedIds: PlayerId[];
   /**
+   * 내가 늑대 진영이면 받는 늑대 투표 제안 현황(제안자 → 대상). WOLF_VOTE 동안 대상 그루터기에
+   * 제안자 망토색 깃발을 꽂는다. 실제 투표(득표 수)와는 따로 그린다. 늑대 진영이 아니면 빈 객체.
+   */
+  wolfProposals: Record<PlayerId, PlayerId>;
+  /**
    * 현재 페이즈가 끝나는 시각 (클라이언트 시계 기준 epoch ms). 서버 시각과의 차이(serverNow)는
    * 넣는 쪽에서 보정한다. 타이머 없는 페이즈는 null이며 타이머를 숨긴다.
    */
@@ -117,6 +122,7 @@ export const REGISTRY_KEYS = {
   shooterId: 'shooterId',
   aimTargetId: 'aimTargetId',
   sedatedIds: 'sedatedIds',
+  wolfProposals: 'wolfProposals',
   phaseEndsAt: 'phaseEndsAt',
   engineerDetections: 'engineerDetections',
   wizardShieldNotice: 'wizardShieldNotice',

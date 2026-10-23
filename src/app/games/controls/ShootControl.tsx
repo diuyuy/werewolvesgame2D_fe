@@ -1,13 +1,13 @@
 import { Button } from '@/components/Button';
 import { cn } from '@/lib/cn';
 import { Crosshair } from 'lucide-react';
-import { useSpaceShortcut } from '../hooks/useSpaceShortcut';
+import { useSpaceShortcut } from '../hooks/useKeyShortcut';
 import {
   BOTTOM_ACTION_BUTTON,
   BOTTOM_ACTION_ICON,
   BOTTOM_ACTION_POSITION,
 } from './bottomAction';
-import { SpaceHint } from './SpaceHint';
+import { SpaceHint } from './KeyHint';
 
 interface ShootControlProps {
   hidden: boolean;
