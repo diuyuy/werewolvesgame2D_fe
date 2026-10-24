@@ -869,13 +869,12 @@ export const INFORMANT_SCENE_MS =
   REVEAL.outMs +
   ANNOUNCEMENT_TOTAL_MS;
 
-/** 엔지니어 감지 결과 연출 시간. 카메라를 당겨 장비가 떨어지는 모습을 보여 주고, 되돌린 뒤 사용 여부 알림창이 뜬다. */
+/** 엔지니어 감지 결과 연출 시간. 카메라를 당겨 장비가 떨어지는 모습을 보여 주고 되돌린다. 알림창은 띄우지 않는다. */
 export const ENGINEER_SCENE_MS =
   DEATH_SCENE.focusMs +
   ENGINEER_DEVICE.dropMs +
   ENGINEER_SCENE.holdMs +
-  DEATH_SCENE.returnMs +
-  ANNOUNCEMENT_TOTAL_MS;
+  DEATH_SCENE.returnMs;
 
 /** 용의자 1명의 연출 시간. 카메라를 옮기고 팻말이 날아와 붙은 뒤 머문다. */
 const SUSPECT_SCENE_MS =

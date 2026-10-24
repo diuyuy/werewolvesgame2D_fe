@@ -38,7 +38,6 @@ import { center, type Rect } from './layout';
 import { AimReticle } from './objects/AimReticle';
 import {
   AnnouncementDialog,
-  engineerDetectionContent,
   infectionNoticeContent,
   informantRevealContent,
   roleRevealContent,
@@ -781,17 +780,11 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /**
-   * 엔지니어 장비를 단 플레이어에게 카메라를 당겨 장비가 떨어지는 모습과 불빛을 보여 주고,
-   * 카메라를 되돌린 뒤 지난밤 능력 사용 여부를 알린다.
+   * 엔지니어 장비를 단 플레이어에게 카메라를 당겨 장비가 떨어지는 모습과 불빛을 보여 주고 카메라를 되돌린다.
+   * 알림창은 띄우지 않는다. 능력 사용 여부는 장비 불빛으로만 보여 준다.
    */
-  private async playEngineerDetection({
-    targetId,
-    usedAbility,
-  }: EngineerDetection) {
+  private async playEngineerDetection({ targetId }: EngineerDetection) {
     const seat = this.seats.get(targetId);
-    const player = readVillageState(this.registry).players.find(
-      ({ id }) => id === targetId,
-    );
 
     if (seat && !this.reducedMotion) {
       await this.step(this.focusOn(seat.seatBounds));
@@ -804,12 +797,6 @@ export class VillageScene extends Phaser.Scene {
     }
     this.devicesRevealed = true;
     this.updateDevices(true);
-
-    if (player) {
-      await this.step(
-        this.announce(engineerDetectionContent(player, usedAbility)),
-      );
-    }
   }
 
   /**
