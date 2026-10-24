@@ -6,7 +6,7 @@ import type {
   PublicPlayer,
 } from '@/types/types';
 import Phaser from 'phaser';
-import { TEXTURES } from '../assets';
+import { SOUNDS, TEXTURES } from '../assets';
 import {
   CHARACTER_BOUNDS,
   CHARACTER_SCALE,
@@ -33,6 +33,7 @@ import {
   unionRect,
   type Rect,
 } from '../layout';
+import { playSfx } from '../sound';
 import { playTweenChain } from '../tween';
 import { DetectiveMark } from './DetectiveMark';
 import { EngineerDevice } from './EngineerDevice';
@@ -337,9 +338,14 @@ export class SeatView {
     }
   }
 
-  /** 탐정 돋보기를 머리 위로 튀어나오게 한다. 탐정 공개 연출에서 쓴다. 돋보기가 없으면 바로 resolve된다. */
+  /**
+   * 탐정 돋보기를 머리 위로 튀어나오게 하며 효과음을 낸다. 탐정 공개 연출에서 쓴다.
+   * 돋보기가 없으면 소리 없이 바로 resolve된다.
+   */
   popDetectiveMark(): Promise<void> {
-    return this.detectiveMark?.pop() ?? Promise.resolve();
+    if (!this.detectiveMark) return Promise.resolve();
+    playSfx(this.character.scene, SOUNDS.detectiveFind);
+    return this.detectiveMark.pop();
   }
 
   /** 용의자 팻말이 날아와 몸통에 붙게 한다. 탐정 공개 연출에서 쓴다. 팻말이 없으면 바로 resolve된다. */
