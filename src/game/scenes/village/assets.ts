@@ -126,6 +126,7 @@ export const SOUNDS = {
   loadAGun: 'sfx_load_a_gun',
   heal: 'sfx_heal',
   upgrade: 'sfx_upgrade',
+  detectiveFind: 'sfx_detective_find',
 } as const;
 
 const SOUND_URLS: Record<keyof typeof SOUNDS, string> = {
@@ -138,6 +139,7 @@ const SOUND_URLS: Record<keyof typeof SOUNDS, string> = {
   loadAGun: '/sound/load-a-gun.mp3',
   heal: '/sound/heal.mp3',
   upgrade: '/sound/upgrade.mp3',
+  detectiveFind: '/sound/detective-find.mp3',
 };
 
 /** 배경음. 용량이 커서 씬 시작을 막지 않도록 preload가 아니라 씬을 만든 뒤 따로 불러온다. */
