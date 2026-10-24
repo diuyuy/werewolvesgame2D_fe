@@ -500,7 +500,7 @@ export class VillageScene extends Phaser.Scene {
     });
   }
 
-  /** 시장 선거·낮 투표·밤·독재자 사격 페이즈에 들어서면 페이즈가 시작되었음을 알린다. */
+  /** 시장 선거·낮 투표·밤·사냥꾼·독재자 사격 페이즈에 들어서면 페이즈가 시작되었음을 알린다. */
   private playPhaseStart() {
     const { phase } = readVillageState(this.registry);
     const title = phase ? PHASE_START_TITLES[phase] : undefined;
