@@ -176,9 +176,9 @@ export interface NightSubmitActionPayload {
 }
 
 /**
- * 조사의 즉시 결과. 암살 등 다른 능력이나 미사용 선택은 data 없이 성공 응답.
- * 암살 성공 결과는 DAY 진입 후 game:private의 assassinations로 제공한다.
- * 탐정의 대상 선택도 data 없이 성공하며, 용의자는 DAY 중 game:private의 detectiveResult로만 제공한다.
+ * 조사의 즉시 결과. 처치 등 다른 능력이나 미사용 선택은 data 없이 성공 응답.
+ * 하얀 늑대·마법사·암살자의 처치 결과는 DAY 진입 후 game:private의 independentKills로 제공한다.
+ * 탐정의 대상 선택도 data 없이 성공하며, 탐정 신원과 용의자는 DAY_ANNOUNCE부터 game:state의 detectiveReveals로 모두에게 공개한다.
  */
 export type NightSubmitActionAckData = NightActionResult;
 

@@ -1,5 +1,6 @@
 import type {
   DeathCause,
+  DetectiveReveal,
   EngineerDetection,
   InformantReveal,
   Phase,
@@ -164,6 +165,25 @@ export const SUSPECT_SIGN = {
   outline: 2.5,
   shadow: 2,
   angle: -6,
+  /** 탐정 공개 연출에서 크게 기울어진 채 날아와 몸통에 탁 붙는다. 붙는 순간 납작하게 눌렸다 돌아온다. */
+  slapFromScale: 2.4,
+  slapFromAngle: -24,
+  slapInMs: 200,
+  squash: { scaleX: 1.18, scaleY: 0.8 },
+  squashMs: 60,
+};
+/**
+ * 탐정 머리 위에 뜨는 돋보기 표시. bottom은 캐릭터 발 기준 아래 끝이며, 크기는 월드 px.
+ * 직업 표시와 함께 뜨면 stackGap만큼 띄워 그 위에 올린다.
+ * 탐정 공개 연출에서는 작게 기울어진 채 위에서 튀어나와 제자리에 선다.
+ */
+export const DETECTIVE_MARK = {
+  bottom: CHARACTER_BOUNDS.top - 2,
+  size: 40,
+  stackGap: 2,
+  popFromAngle: -40,
+  popRise: 14,
+  popMs: 500,
 };
 /**
  * 늑대 투표 제안 깃발. 제안받은 그루터기 윗면에 제안자 망토색 깃발을 제안 수만큼 나란히 꽂는다.
@@ -654,6 +674,20 @@ export const REVEAL = {
 export const ENGINEER_SCENE = {
   holdMs: 1500,
 };
+/**
+ * 탐정 공개: 탐정에게 카메라를 당겨 머리 위에 돋보기를 띄운 뒤, 용의자에게 한 명씩 카메라를 옮기며 팻말을 붙인다.
+ * 알림창은 띄우지 않는다.
+ */
+export const DETECTIVE_SCENE = {
+  /** 돋보기가 다 뜬 뒤 첫 용의자로 넘어가기 전까지 머무는 시간. */
+  markHoldMs: 600,
+  /** 확대한 채로 다음 용의자에게 카메라를 옮기는 시간. */
+  panMs: 550,
+  /** 카메라가 용의자에게 닿은 뒤 팻말이 날아오기 전까지 기다리는 시간. */
+  signDelayMs: 60,
+  /** 팻말이 붙은 뒤 다음으로 넘어가기 전까지 머무는 시간. */
+  signHoldMs: 600,
+};
 
 /** 별 모양 자국 + 파티클 효과(총상·역효과)가 끝날 때까지 걸리는 시간. */
 function impactMs({
@@ -843,8 +877,30 @@ export const ENGINEER_SCENE_MS =
   DEATH_SCENE.returnMs +
   ANNOUNCEMENT_TOTAL_MS;
 
+/** 용의자 1명의 연출 시간. 카메라를 옮기고 팻말이 날아와 붙은 뒤 머문다. */
+const SUSPECT_SCENE_MS =
+  DETECTIVE_SCENE.panMs +
+  DETECTIVE_SCENE.signDelayMs +
+  SUSPECT_SIGN.slapInMs +
+  SUSPECT_SIGN.squashMs * 2 +
+  DETECTIVE_SCENE.signHoldMs;
+
 /**
- * DAY_ANNOUNCE 연출 전체 시간. 마법사 보호 → 감염 공지 → 밀고자 공개(차례로) → 엔지니어 감지 결과 순서다.
+ * 탐정 공개 1건의 연출 시간. 탐정에게 카메라를 당겨 돋보기를 띄우고, 용의자에게 차례로 팻말을 붙인 뒤 카메라를 되돌린다.
+ * 용의자가 2명이면 5,460ms, 1명이면 3,930ms다. 서버는 용의자 수와 관계없이 1건당 5,500ms를 잡는다.
+ */
+export function detectiveSceneMs({ suspectIds }: DetectiveReveal) {
+  return (
+    DEATH_SCENE.focusMs +
+    DETECTIVE_MARK.popMs +
+    DETECTIVE_SCENE.markHoldMs +
+    suspectIds.length * SUSPECT_SCENE_MS +
+    DEATH_SCENE.returnMs
+  );
+}
+
+/**
+ * DAY_ANNOUNCE 연출 전체 시간. 마법사 보호 → 감염 공지 → 밀고자 공개(차례로) → 엔지니어 감지 결과 → 탐정 공개(차례로) 순서다.
  * 엔지니어 장비는 게임당 하나뿐이다.
  * 사용자가 알림창을 눌러 일찍 닫으면 이보다 짧아질 수 있으므로 상한으로 쓴다.
  * reducedMotion이면 카메라·효과를 건너뛰므로 이보다 짧다.
@@ -854,17 +910,20 @@ export function dayAnnounceSceneMs({
   infectionNotice,
   informantReveals,
   engineerDetections,
+  detectiveReveals,
 }: {
   wizardShieldNotice: boolean;
   infectionNotice: boolean;
   informantReveals: InformantReveal[];
   engineerDetections: EngineerDetection[];
+  detectiveReveals: DetectiveReveal[];
 }) {
   return (
     (wizardShieldNotice ? WIZARD_SHIELD_SCENE_MS : 0) +
     (infectionNotice ? INFECTION_SCENE_MS : 0) +
     informantReveals.length * INFORMANT_SCENE_MS +
-    (engineerDetections.length > 0 ? ENGINEER_SCENE_MS : 0)
+    (engineerDetections.length > 0 ? ENGINEER_SCENE_MS : 0) +
+    detectiveReveals.reduce((sum, reveal) => sum + detectiveSceneMs(reveal), 0)
   );
 }
 

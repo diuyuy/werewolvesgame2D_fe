@@ -17,7 +17,7 @@ function syncOrder<const K extends readonly (keyof VillageRegistry)[]>(
  *   좌석이 먼저 갱신되어야 총이 겨누던 방향을 이어 간다.
  * - 내 정보(myId·myTeam·myRole)와 knownWolfIds는 phase보다 먼저 넣는다. ROLE_REVEAL이 되면
  *   바로 내 직업을 알리므로, 알림이 갖춰진 정보로 한 번에 뜨게 한다.
- * - 낮 공개(마법사 보호·감염·밀고자·엔지니어)도 phase보다 먼저 넣는다. DAY_ANNOUNCE가 되면 바로 연출을 시작하므로,
+ * - 낮 공개(마법사 보호·감염·밀고자·엔지니어·탐정)도 phase보다 먼저 넣는다. DAY_ANNOUNCE가 되면 바로 연출을 시작하므로,
  *   공개할 항목이 모두 갖춰진 채로 한 번에 보여 준다.
  * - 시장 승계 결과(mayorSuccessorId)도 phase보다 먼저 넣어 MAYOR_SUCCESSION_RESULT가 되자마자 새 시장을 알린다.
  */
@@ -39,6 +39,7 @@ const SYNC_ORDER = syncOrder([
   'wizardShieldNotice',
   'infectionNotice',
   'informantReveals',
+  'detectiveReveals',
   'phase',
   'phaseEndsAt',
   'shooterId',
@@ -46,8 +47,7 @@ const SYNC_ORDER = syncOrder([
   'sedatedIds',
   'wolfProposals',
   'investigations',
-  'assassinations',
-  'suspectIds',
+  'independentKills',
   'gameRoles',
   'teamCounts',
   'volume',
