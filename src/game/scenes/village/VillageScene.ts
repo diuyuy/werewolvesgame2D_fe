@@ -8,6 +8,7 @@ import {
 } from '@/game/bridge';
 import { readSafeAreaInsets } from '@/lib/safe-area';
 import type {
+  DetectiveReveal,
   EngineerDetection,
   InformantReveal,
   InvestigationResult,
@@ -19,6 +20,7 @@ import { BGM, preloadVillageAssets, SOUNDS, TEXTURES } from './assets';
 import {
   BGM_VOLUME,
   DEATH_SCENE,
+  DETECTIVE_SCENE,
   ENGINEER_DEVICE,
   ENGINEER_SCENE,
   MAYOR_INAUGURATION,
@@ -126,6 +128,12 @@ export class VillageScene extends Phaser.Scene {
    * 페이즈가 바뀌면 비운다.
    */
   private unrevealedInformantIds = new Set<PlayerId>();
+  /**
+   * 공개 연출 차례가 오지 않은 탐정과 용의자. 그동안은 돋보기·용의자 팻말을 띄우지 않는다.
+   * 페이즈가 바뀌면 비운다.
+   */
+  private unrevealedDetectiveIds = new Set<PlayerId>();
+  private unrevealedSuspectIds = new Set<PlayerId>();
   /** 이번 DAY_ANNOUNCE 연출에서 엔지니어 장비를 보여 줄 차례가 왔는지. 페이즈가 바뀌면 초기화한다. */
   private devicesRevealed = false;
   /** 이번 ROLE_REVEAL 페이즈에 내 직업을 이미 알렸는지. 페이즈가 바뀌면 초기화한다. */
@@ -441,7 +449,8 @@ export class VillageScene extends Phaser.Scene {
       void this.playDayAnnounce();
     } else if (
       key === REGISTRY_KEYS.infectionNotice ||
-      key === REGISTRY_KEYS.informantReveals
+      key === REGISTRY_KEYS.informantReveals ||
+      key === REGISTRY_KEYS.detectiveReveals
     ) {
       void this.playDayAnnounce();
       this.updateSeats();
@@ -675,7 +684,7 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /**
-   * DAY_ANNOUNCE 페이즈에 마법사 보호 → 감염 공지 → 밀고자 공개(차례로) → 엔지니어 감지 결과를 보여 준다.
+   * DAY_ANNOUNCE 페이즈에 마법사 보호 → 감염 공지 → 밀고자 공개(차례로) → 엔지니어 감지 결과 → 탐정 공개(차례로)를 보여 준다.
    * 페이즈와 공개 내용 중 어느 쪽이 먼저 들어와도 둘 다 갖춰지면 한 번만 시작한다.
    */
   private async playDayAnnounce() {
@@ -685,17 +694,23 @@ export class VillageScene extends Phaser.Scene {
       infectionNotice,
       informantReveals,
       engineerDetections,
+      detectiveReveals,
     } = readVillageState(this.registry);
     const hasNews =
       wizardShieldNotice ||
       infectionNotice ||
       informantReveals.length > 0 ||
-      engineerDetections.length > 0;
+      engineerDetections.length > 0 ||
+      detectiveReveals.length > 0;
     if (phase !== 'DAY_ANNOUNCE' || !hasNews || this.resultPlayed) return;
 
     informantReveals.forEach(({ targetId }) =>
       this.unrevealedInformantIds.add(targetId),
     );
+    detectiveReveals.forEach(({ detectiveId, suspectIds }) => {
+      this.unrevealedDetectiveIds.add(detectiveId);
+      suspectIds.forEach((id) => this.unrevealedSuspectIds.add(id));
+    });
     this.updateSeats();
     // 엔지니어 장비는 게임당 하나뿐이다.
     const [detection] = engineerDetections;
@@ -707,6 +722,9 @@ export class VillageScene extends Phaser.Scene {
         await this.playInformantReveal(reveal);
       }
       if (detection) await this.playEngineerDetection(detection);
+      for (const reveal of detectiveReveals) {
+        await this.playDetectiveReveal(reveal);
+      }
     });
   }
 
@@ -795,6 +813,52 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /**
+   * 탐정에게 카메라를 당겨 머리 위에 돋보기를 띄운 뒤, 확대한 채로 용의자에게 한 명씩 카메라를 옮기며
+   * 몸통에 "용의자" 팻말을 붙이고 카메라를 되돌린다. 알림창은 띄우지 않는다.
+   * 용의자는 서버가 보낸 순서 그대로 보여 준다.
+   */
+  private async playDetectiveReveal({
+    detectiveId,
+    suspectIds,
+  }: DetectiveReveal) {
+    const animate = !this.reducedMotion;
+    const detective = this.seats.get(detectiveId);
+
+    if (detective && animate) {
+      await this.step(this.focusOn(detective.characterBounds));
+    }
+    this.unrevealedDetectiveIds.delete(detectiveId);
+    this.updateSeats();
+    if (detective && animate) {
+      // 돋보기를 띄우는 동안 좌석이 다시 만들어졌을 수 있으므로 좌석은 지금 찾는다.
+      await this.step(
+        this.seats.get(detectiveId)?.popDetectiveMark() ?? Promise.resolve(),
+      );
+      await this.step(this.wait(DETECTIVE_SCENE.markHoldMs));
+    }
+
+    for (const suspectId of suspectIds) {
+      const seat = this.seats.get(suspectId);
+      if (seat && animate) {
+        await this.step(
+          this.focusOn(seat.characterBounds, DETECTIVE_SCENE.panMs),
+        );
+        await this.step(this.wait(DETECTIVE_SCENE.signDelayMs));
+      }
+      this.unrevealedSuspectIds.delete(suspectId);
+      this.updateSeats();
+      if (seat && animate) {
+        await this.step(
+          this.seats.get(suspectId)?.slapSuspectSign() ?? Promise.resolve(),
+        );
+        await this.step(this.wait(DETECTIVE_SCENE.signHoldMs));
+      }
+    }
+
+    if (animate) await this.step(this.resetCamera());
+  }
+
+  /**
    * 결과 연출을 이번 페이즈에 한 번만 시작하고, 끝날 때까지(진영 알림 포함) 타이머를 숨긴다.
    * (결과 페이즈에는 연출이 끝나도 PhaseClock이 페이즈 내내 타이머를 숨긴다.)
    * 도중에 페이즈가 바뀌면 남은 단계를 건너뛴다. 연출이 남긴 상태는 cancelSequence가 되돌린다.
@@ -822,7 +886,8 @@ export class VillageScene extends Phaser.Scene {
 
   /**
    * 진행 중인 결과 연출을 멈추고 연출이 바꿔 둔 카메라·타이머를 되돌린다.
-   * 아직 연출하지 못한 사망자는 바로 쓰러진 모습으로, 밀고자 공개 대상은 바로 직업 표시를 띄운 모습으로 그리도록 목록을 비운다.
+   * 아직 연출하지 못한 사망자는 바로 쓰러진 모습으로, 밀고자 공개 대상은 바로 직업 표시를 띄운 모습으로,
+   * 탐정·용의자는 바로 돋보기·팻말을 단 모습으로 그리도록 목록을 비운다.
    * 이미 띄운 알림창은 스스로 줄을 세우므로 그대로 둔다.
    */
   private cancelSequence() {
@@ -830,6 +895,8 @@ export class VillageScene extends Phaser.Scene {
     this.resultPlayed = false;
     this.unrevealedDeathIds.clear();
     this.unrevealedInformantIds.clear();
+    this.unrevealedDetectiveIds.clear();
+    this.unrevealedSuspectIds.clear();
     this.devicesRevealed = false;
     this.standingHunterId = null;
     this.shotFacing = null;
@@ -1011,15 +1078,10 @@ export class VillageScene extends Phaser.Scene {
     return this.seats.get(playerId);
   }
 
-  /** 대상 영역 가운데로 카메라를 당겨 확대한다. */
-  private focusOn(bounds: Rect) {
+  /** 대상 영역 가운데로 카메라를 당겨 확대한다. 이미 확대했으면 확대한 채로 옮겨 간다. */
+  private focusOn(bounds: Rect, duration: number = DEATH_SCENE.focusMs) {
     const { x, y } = center(bounds);
-    return this.moveCamera(
-      x,
-      y,
-      RENDER_SCALE * DEATH_SCENE.zoom,
-      DEATH_SCENE.focusMs,
-    );
+    return this.moveCamera(x, y, RENDER_SCALE * DEATH_SCENE.zoom, duration);
   }
 
   /** 카메라를 월드 전체가 보이는 처음 상태로 되돌린다. */
@@ -1157,7 +1219,7 @@ export class VillageScene extends Phaser.Scene {
       investigations,
       independentKills,
       informantReveals,
-      suspectIds,
+      detectiveReveals,
       wolfProposals,
       players,
       myId,
@@ -1189,6 +1251,21 @@ export class VillageScene extends Phaser.Scene {
         .filter(({ targetId }) => !this.unrevealedInformantIds.has(targetId))
         .map((reveal) => [reveal.targetId, reveal] as const),
     ]);
+    // 용의자 팻말은 서버가 비울 때까지 유지하되, 공개 연출 차례가 온 뒤에만 띄운다.
+    // 탐정 돋보기는 DAY_ANNOUNCE 동안만 띄우고 이후 페이즈에서는 숨긴다.
+    // 복수 탐정이 같은 용의자를 지목했으면 팻말은 하나만 단다.
+    const detectiveIds = new Set(
+      phase === 'DAY_ANNOUNCE'
+        ? detectiveReveals
+            .map(({ detectiveId }) => detectiveId)
+            .filter((id) => !this.unrevealedDetectiveIds.has(id))
+        : [],
+    );
+    const suspectIds = new Set(
+      detectiveReveals
+        .flatMap((reveal) => reveal.suspectIds)
+        .filter((id) => !this.unrevealedSuspectIds.has(id)),
+    );
 
     this.seats.forEach((seat, playerId) => {
       seat.render({
@@ -1209,7 +1286,8 @@ export class VillageScene extends Phaser.Scene {
         sedated: sedatedIds.includes(playerId),
         wolf: knownWolfIds.includes(playerId),
         investigation: investigated.get(playerId) ?? null,
-        suspect: suspectIds.includes(playerId),
+        detective: detectiveIds.has(playerId),
+        suspect: suspectIds.has(playerId),
         proposers: proposersByTarget.get(playerId) ?? NO_PROPOSERS,
       });
     });

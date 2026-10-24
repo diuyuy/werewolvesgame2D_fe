@@ -180,9 +180,14 @@ export interface IndependentKillResult {
   role: RoleId | null;
 }
 
-/** DAY에만 탐정 본인에게 전달. 순서는 무작위이며 실제 범인을 구분하지 않는다. */
-export interface DetectiveResult {
+/**
+ * DAY_ANNOUNCE부터 모두에게 공개하는 탐정 결과. suspectIds는 서버가 섞은 순서이며 실제 범인을 구분하지 않는다.
+ * 두 번째 후보가 없으면 용의자는 1명이다. 실제 범인이 이미 사망했을 수 있으므로 사망자도 포함한다.
+ */
+export interface DetectiveReveal {
+  detectiveId: PlayerId;
   day: number;
+  /** 탐정이 관찰했고 그 밤 사망한 대상. 용의자가 아니다. */
   targetId: PlayerId;
   suspectIds: PlayerId[];
 }
@@ -305,6 +310,11 @@ export interface PublicGameState {
   informantReveals: InformantReveal[];
   /** DAY_ANNOUNCE 시작 전에는 빈 배열. 감지 대상과 사용 여부만 공개. */
   engineerDetections: EngineerDetection[];
+  /**
+   * DAY_ANNOUNCE 시작 전에는 빈 배열. 블라인드 모드에서도 공개. 탐정마다 1건이며 DAY까지 유지하고,
+   * 다음 WOLF_VOTE에서 비운다.
+   */
+  detectiveReveals: DetectiveReveal[];
   lastNightResult: PublicNightResult | null;
   lastVoteResult: PublicVoteResult | null;
   lastShotResult: PublicShotResult | null;
@@ -364,8 +374,6 @@ export interface PrivatePlayerState {
   /** 기본 1 × 시장 가중치. */
   voteWeight: number;
   isShooter: boolean;
-  /** 해당 DAY에만 제공하는 탐정 결과. 사망·직업 상실 시 또는 결과가 없으면 null. */
-  detectiveResult: DetectiveResult | null;
   /** 경비병/묘지기 조사 결과 누적. */
   investigations: InvestigationResult[];
   /** 독립 진영 능력 처치 결과 누적. 당일 결과는 DAY 진입부터 공개하며, 바로 게임 종료 시에도 제공. */

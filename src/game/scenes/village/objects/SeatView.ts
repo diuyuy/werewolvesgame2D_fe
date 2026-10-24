@@ -11,6 +11,7 @@ import {
   CHARACTER_BOUNDS,
   CHARACTER_SCALE,
   DEATH_SCENE,
+  DETECTIVE_MARK,
   ENGINEER_DEVICE,
   GROUND_SHADOW,
   IDLE_BOB,
@@ -33,6 +34,7 @@ import {
   type Rect,
 } from '../layout';
 import { playTweenChain } from '../tween';
+import { DetectiveMark } from './DetectiveMark';
 import { EngineerDevice } from './EngineerDevice';
 import { HeldWeapon } from './HeldWeapon';
 import { NamePlate } from './NamePlate';
@@ -57,6 +59,8 @@ export interface SeatViewState {
   wolf: boolean;
   /** 경비병·묘지기 조사로 알게 된 진영·직업. 머리 위에 직업 아이콘과 직업 이름을 띄운다. */
   investigation: Pick<InvestigationResult, 'team' | 'role'> | null;
+  /** 공개된 탐정이면 머리 위에 돋보기를 띄운다. */
+  detective: boolean;
   /** 탐정 결과의 용의자면 몸통에 "용의자" 팻말을 단다. */
   suspect: boolean;
   /** 이 좌석을 늑대 투표 대상으로 제안한 늑대. 그루터기에 제안자 망토색 깃발을 꽂는다. */
@@ -105,6 +109,8 @@ export class SeatView {
   private sedatedBadge: Phaser.GameObjects.Image;
   /** 조사로 알게 된 직업 표시. 마취 아이콘처럼 캐릭터 컨테이너에 둔다. */
   private roleBadge: RoleBadge | null = null;
+  /** 탐정 돋보기. 직업 표시처럼 캐릭터 컨테이너에 두고, 직업 표시가 있으면 그 위에 올린다. */
+  private detectiveMark: DetectiveMark | null = null;
   /** 용의자 팻말. 몸통에 걸려 함께 들썩이도록 캐릭터 그림에 둔다. */
   private suspectSign: SuspectSign | null = null;
   /** 엔지니어 장비와 그 위치. 그루터기 그림 바로 위(득표 수·이름표 아래)에 그린다. */
@@ -232,7 +238,7 @@ export class SeatView {
     this.deviceAnchor = deviceAnchor(player.seatIndex, facingLeft);
   }
 
-  /** 득표 수, 선택 불빛, 흐림, 이름표 색, 마취 아이콘, 직업 표시, 용의자 팻말, 제안 깃발을 갱신한다. */
+  /** 득표 수, 선택 불빛, 흐림, 이름표 색, 마취 아이콘, 직업 표시, 탐정 돋보기, 용의자 팻말, 제안 깃발을 갱신한다. */
   render({
     votes,
     showCount,
@@ -242,6 +248,7 @@ export class SeatView {
     sedated,
     wolf,
     investigation,
+    detective,
     suspect,
     proposers,
   }: SeatViewState) {
@@ -258,6 +265,7 @@ export class SeatView {
     this.namePlate.setAlpha(alpha);
     this.namePlate.setHighlighted(voted).setWolf(wolf);
     this.setRoleBadge(investigation);
+    this.setDetectiveMark(detective);
     this.setSuspectSign(suspect);
     // 제안 깃발도 고를 수 없어도 읽을 수 있도록 흐리게 하지 않는다.
     this.proposalFlags.setProposers(proposers);
@@ -291,6 +299,30 @@ export class SeatView {
     this.character.add(this.roleBadge);
   }
 
+  /**
+   * 탐정 돋보기를 달거나 뗀다. 이미 달려 있으면 다시 그리지 않고, 직업 표시에 맞춰 높이만 맞춘다.
+   * 마취는 밤에만, 탐정 공개는 낮에만 보이므로 마취 아이콘과는 겹치지 않는다.
+   */
+  private setDetectiveMark(detective: boolean) {
+    if (!detective) {
+      this.detectiveMark?.destroy();
+      this.detectiveMark = null;
+      return;
+    }
+
+    if (!this.detectiveMark) {
+      this.detectiveMark = new DetectiveMark(this.character.scene).face(
+        this.currentFacingLeft,
+      );
+      this.character.add(this.detectiveMark);
+    }
+    this.detectiveMark.setY(
+      this.roleBadge
+        ? this.roleBadgeTop - DETECTIVE_MARK.stackGap
+        : DETECTIVE_MARK.bottom,
+    );
+  }
+
   /** 용의자 팻말을 달거나 뗀다. 이미 그 상태면 다시 그리지 않는다. */
   private setSuspectSign(suspect: boolean) {
     if (suspect === (this.suspectSign !== null)) return;
@@ -305,10 +337,25 @@ export class SeatView {
     }
   }
 
+  /** 탐정 돋보기를 머리 위로 튀어나오게 한다. 탐정 공개 연출에서 쓴다. 돋보기가 없으면 바로 resolve된다. */
+  popDetectiveMark(): Promise<void> {
+    return this.detectiveMark?.pop() ?? Promise.resolve();
+  }
+
+  /** 용의자 팻말이 날아와 몸통에 붙게 한다. 탐정 공개 연출에서 쓴다. 팻말이 없으면 바로 resolve된다. */
+  slapSuspectSign(): Promise<void> {
+    return this.suspectSign?.slap() ?? Promise.resolve();
+  }
+
+  /** 직업 표시 위 끝 위치. 그 위에 마취 아이콘·탐정 돋보기를 올린다. */
+  private get roleBadgeTop(): number {
+    return ROLE_BADGE.bottom - (this.roleBadge?.badgeHeight ?? 0);
+  }
+
   /** 마취 아이콘 아래 끝 위치. 직업 표시가 있으면 겹치지 않도록 그 위로 올린다. */
   private get sedatedBadgeY(): number {
     if (!this.roleBadge) return SEDATED_BADGE.offset.y;
-    return ROLE_BADGE.bottom - this.roleBadge.badgeHeight - ROLE_BADGE.stackGap;
+    return this.roleBadgeTop - ROLE_BADGE.stackGap;
   }
 
   /**
@@ -533,13 +580,14 @@ export class SeatView {
     this.setArmed(null);
   }
 
-  /** 캐릭터 그림과 총(과 용의자 팻말)이 바라보는 방향을 바꾼다. 좌석 배치(그루터기 위치)는 그대로 둔다. */
+  /** 캐릭터 그림과 총(과 용의자 팻말·탐정 돋보기)이 바라보는 방향을 바꾼다. 좌석 배치(그루터기 위치)는 그대로 둔다. */
   private face(left: boolean) {
     this.currentFacingLeft = left;
     this.body.setFlipX(left);
     this.detail.setFlipX(left);
     this.weapon?.face(left);
     this.suspectSign?.face(left);
+    this.detectiveMark?.face(left);
   }
 
   /** 서 있는 그림과 쓰러진 그림(그림자 크기 포함)을 바꾼다. */

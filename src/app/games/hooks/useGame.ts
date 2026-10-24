@@ -211,10 +211,9 @@ export function useGame() {
     wizardShieldNotice: game.wizardShieldNotice,
     infectionNotice: game.infectionNotice,
     informantReveals: game.informantReveals,
+    detectiveReveals: game.detectiveReveals,
     investigations: me.investigations,
     independentKills: me.independentKills,
-    /** 탐정 결과의 용의자. 서버가 DAY에만 보내 준다. */
-    suspectIds: me.detectiveResult?.suspectIds ?? NO_PLAYER_IDS,
     gameOver: game.gameOver,
     myId: me.playerId,
     myTeam: me.team,

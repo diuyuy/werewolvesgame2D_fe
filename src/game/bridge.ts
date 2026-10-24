@@ -1,4 +1,5 @@
 import type {
+  DetectiveReveal,
   IndependentKillResult,
   EngineerDetection,
   InformantReveal,
@@ -70,6 +71,11 @@ export interface VillageRegistry {
    */
   informantReveals: InformantReveal[];
   /**
+   * 탐정 신원과 용의자. DAY_ANNOUNCE 연출에서 차례로 탐정에게 카메라를 당겨 머리 위에 돋보기를 띄우고,
+   * 이어서 용의자에게 한 명씩 카메라를 옮기며 몸통에 "용의자" 팻말을 붙인다. 서버가 비울 때까지 유지한다.
+   */
+  detectiveReveals: DetectiveReveal[];
+  /**
    * 내가 늑대 진영(하얀 늑대 포함)이면 서로 아는 늑대 진영 플레이어. 페이즈와 관계없이 이름을 붉은 글자로 그린다.
    * 늑대 진영이 아니면 빈 배열.
    */
@@ -89,11 +95,6 @@ export interface VillageRegistry {
    * 조사 결과와 같은 모양으로 대상 머리 위에 띄운다.
    */
   independentKills: IndependentKillResult[];
-  /**
-   * 내가 탐정이면 DAY 동안 받는 용의자. 캐릭터 몸통에 "용의자" 팻말을 단다.
-   * 결과가 없거나 DAY가 아니면 빈 배열.
-   */
-  suspectIds: PlayerId[];
   /** 이번 게임에 포함된 직업. 왼쪽 목록에 진영과 함께 직업 아이콘으로 보여 준다. */
   gameRoles: RoleId[];
   /** 진영별 인원 수. 직업 목록의 진영 아이콘 모서리에 뱃지로 보여 준다. null이면 뱃지를 숨긴다. */
@@ -128,11 +129,11 @@ export const REGISTRY_KEYS = {
   wizardShieldNotice: 'wizardShieldNotice',
   infectionNotice: 'infectionNotice',
   informantReveals: 'informantReveals',
+  detectiveReveals: 'detectiveReveals',
   knownWolfIds: 'knownWolfIds',
   targetIds: 'targetIds',
   investigations: 'investigations',
   independentKills: 'independentKills',
-  suspectIds: 'suspectIds',
   gameRoles: 'gameRoles',
   teamCounts: 'teamCounts',
   volume: 'volume',
