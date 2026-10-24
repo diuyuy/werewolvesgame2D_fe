@@ -348,6 +348,7 @@ export const PHASE_START_TITLES: Partial<Record<Phase, string>> = {
   DAY: '낮 투표 시작',
   WOLF_VOTE: '늑대인간 투표',
   NIGHT_ABILITY: '능력 사용',
+  HUNTER: '사냥꾼 사격',
   DICTATOR: '독재자 사격',
 };
 /** 페이즈 시작 알림창은 다른 알림보다 짧게 띄운다. */
