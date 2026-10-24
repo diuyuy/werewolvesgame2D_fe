@@ -80,12 +80,10 @@ export class VillageScene extends Phaser.Scene {
   private aimReticle!: AimReticle;
   private phaseClock!: PhaseClock;
   private settingsButton!: SettingsButton;
-  /** 반복 재생 중인 배경음. 다 불러오기 전에는 null. */
-  private bgm:
-    | Phaser.Sound.WebAudioSound
-    | Phaser.Sound.HTML5AudioSound
-    | Phaser.Sound.NoAudioSound
-    | null = null;
+  /** 반복 재생 중인 배경음. 소리를 끈 설정이면 null. */
+  private bgm: HTMLAudioElement | null = null;
+  /** 배경음 음량 노드. Web Audio를 못 쓰는 환경이면 null이고 audio.volume으로 조절한다. */
+  private bgmGain: GainNode | null = null;
   private teamList!: RoleList;
   private roleList!: RoleList;
   private seats = new Map<PlayerId, SeatView>();
@@ -187,6 +185,7 @@ export class VillageScene extends Phaser.Scene {
       this.registry.events.off('setdata', this.handleRegistryChange, this);
       this.registry.events.off('changedata', this.handleRegistryChange, this);
       this.scale.off(Phaser.Scale.Events.RESIZE, this.layoutHud, this);
+      this.stopBgm();
     });
   }
 
@@ -335,22 +334,41 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /**
-   * 배경음을 반복 재생한다. 용량이 커서 씬을 만든 뒤 불러오고, 다 불러오면 재생을 시작한다.
+   * 배경음을 반복 재생한다. 용량이 커서 한 번에 디코딩해 메모리에 올리지 않고 audio 요소로 스트리밍한다.
+   * Web Audio를 쓸 수 있으면 사운드 매니저의 출력에 연결해, iOS에서도 음량이 조절되고 전체 음량이 함께 곱해지게 한다.
    * 게임이 끝나 씬이 사라지면 함께 멈춘다.
    */
   private playBgm() {
-    const play = () => {
-      this.bgm = this.sound.add(BGM.key, { loop: true });
-      this.applyVolume();
-      this.bgm.play();
-    };
-    if (this.cache.audio.exists(BGM.key)) {
-      play();
-      return;
+    if (this.sound instanceof Phaser.Sound.NoAudioSoundManager) return;
+    const audio = new Audio(BGM.url);
+    audio.loop = true;
+    this.bgm = audio;
+    if (this.sound instanceof Phaser.Sound.WebAudioSoundManager) {
+      const { context, destination } = this.sound;
+      this.bgmGain = context.createGain();
+      context
+        .createMediaElementSource(audio)
+        .connect(this.bgmGain)
+        .connect(destination);
     }
-    this.load.once(`filecomplete-audio-${BGM.key}`, play);
-    this.load.audio(BGM.key, BGM.url);
-    this.load.start();
+    this.applyVolume();
+    // 자동재생 정책에 막히면 사용자가 화면을 조작해 사운드가 풀릴 때 다시 시도한다.
+    audio.play().catch(() => {
+      this.sound.once(Phaser.Sound.Events.UNLOCKED, () => {
+        this.bgm?.play().catch(() => {});
+      });
+    });
+  }
+
+  private stopBgm() {
+    if (!this.bgm) return;
+    this.bgm.pause();
+    // src를 비워야 브라우저가 남은 스트리밍 연결을 끊는다.
+    this.bgm.removeAttribute('src');
+    this.bgm.load();
+    this.bgmGain?.disconnect();
+    this.bgm = null;
+    this.bgmGain = null;
   }
 
   /**
@@ -360,7 +378,13 @@ export class VillageScene extends Phaser.Scene {
   private applyVolume() {
     const { volume } = readVillageState(this.registry);
     this.sound.volume = volume.master;
-    this.bgm?.setVolume(BGM_VOLUME * volume.bgm);
+    const bgmVolume = BGM_VOLUME * volume.bgm;
+    if (this.bgmGain) {
+      this.bgmGain.gain.value = bgmVolume;
+    } else if (this.bgm) {
+      // 사운드 매니저를 거치지 않으므로 전체 음량을 직접 곱한다.
+      this.bgm.volume = volume.master * bgmVolume;
+    }
   }
 
   /** 화면 가운데에 알림창을 띄운다. 닫히면 resolve된다. */

@@ -142,8 +142,8 @@ const SOUND_URLS: Record<keyof typeof SOUNDS, string> = {
   detectiveFind: '/sound/detective-find.mp3',
 };
 
-/** 배경음. 용량이 커서 씬 시작을 막지 않도록 preload가 아니라 씬을 만든 뒤 따로 불러온다. */
-export const BGM = { key: 'bgm', url: '/sound/bgm.mp3' } as const;
+/** 배경음. 용량이 커서 Phaser 로더로 디코딩하지 않고 audio 요소로 스트리밍한다. */
+export const BGM = { url: '/sound/bgm.mp3' } as const;
 
 /** 아이콘 래스터화 크기 (원본 px). 고해상도 화면에서도 흐려지지 않도록 표시 크기보다 크게 잡는다. */
 const ICON_RASTER_SIZE = 256;
