@@ -135,22 +135,6 @@ export function informantRevealContent(
   };
 }
 
-/** 엔지니어 장비가 감지한 플레이어의 지난밤 능력 사용 여부를 알리는 내용. */
-export function engineerDetectionContent(
-  player: PublicPlayer,
-  usedAbility: boolean,
-): AnnouncementContent {
-  return {
-    title: `${player.nickname}의 지난밤 능력은`,
-    character: playerCharacter(player),
-    label: {
-      text: usedAbility ? '사용함' : '사용하지 않음',
-      color: usedAbility ? '--arcane' : '--text-muted',
-      icon: ROLE_ICONS.ENGINEER,
-    },
-  };
-}
-
 /** 사망한 플레이어의 진영을 알리는 내용. */
 export function teamRevealContent(
   player: PublicPlayer,
