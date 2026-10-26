@@ -318,7 +318,7 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /**
-   * 직업 구성·인원·내 직업이 바뀌면 진영·직업 목록을 새로 만든다. 월드 카메라가 무시하도록 만든 직후에 지정한다.
+   * 직업 구성·인원·생존 인원·내 직업이 바뀌면 진영·직업 목록을 새로 만든다. 월드 카메라가 무시하도록 만든 직후에 지정한다.
    * (HUD 카메라는 월드 오브젝트만 무시하므로 새 목록은 그대로 보인다.)
    * 직업 목록을 접어 둔 상태는 새 목록에도 이어 간다.
    */
@@ -479,7 +479,8 @@ export class VillageScene extends Phaser.Scene {
       this.updateSeats();
     } else if (
       key === REGISTRY_KEYS.gameRoles ||
-      key === REGISTRY_KEYS.teamCounts
+      key === REGISTRY_KEYS.teamCounts ||
+      key === REGISTRY_KEYS.aliveTeamCounts
     ) {
       this.rebuildRoleLists();
     } else if (key === REGISTRY_KEYS.phaseEndsAt) {

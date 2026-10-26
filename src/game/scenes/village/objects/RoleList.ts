@@ -8,7 +8,7 @@ import {
   TEAM_LABELS,
   WEREWOLF_ROLES,
 } from '@/lib/roles';
-import type { RoleId, Team } from '@/types/types';
+import type { IndependentRole, RoleId, Team } from '@/types/types';
 import Phaser from 'phaser';
 import { ROLE_ICONS, TEAM_ICONS } from '../assets';
 import {
@@ -51,20 +51,43 @@ export interface RoleListOptions {
   popover: 'right' | 'below';
 }
 
+/** 생존 인원(aliveTeamCounts)에서 각 진영·독립 직업의 키. */
+const ALIVE_COUNT_KEYS: Record<
+  Team | IndependentRole,
+  keyof NonNullable<VillageRegistry['aliveTeamCounts']> | null
+> = {
+  CITIZEN: 'citizen',
+  WEREWOLF: 'werewolf',
+  INDEPENDENT: null,
+  WHITE_WOLF: 'whiteWolf',
+  ASSASSIN: 'assassin',
+  WIZARD: 'wizard',
+};
+
 /**
- * 진영 목록 항목. 시민·늑대인간 진영과, 이번 게임에 포함된 독립 직업(하얀 늑대·마법사)을 진영처럼 보여 준다.
+ * 진영 목록 항목. 시민·늑대인간 진영과, 이번 게임에 포함된 독립 직업(하얀 늑대·마법사·암살자)을 진영처럼 보여 준다.
+ * 인원 수는 생존 인원을 보여 주고, 블라인드 모드라 생존 인원을 모르면 전체 인원을 보여 준다.
  */
 export function teamEntries({
   gameRoles,
   teamCounts,
-}: Pick<VillageRegistry, 'gameRoles' | 'teamCounts'>): Entry[] {
+  aliveTeamCounts,
+}: Pick<
+  VillageRegistry,
+  'gameRoles' | 'teamCounts' | 'aliveTeamCounts'
+>): Entry[] {
+  const aliveCount = (key: Team | IndependentRole) => {
+    const aliveKey = ALIVE_COUNT_KEYS[key];
+    return aliveTeamCounts && aliveKey ? aliveTeamCounts[aliveKey] : null;
+  };
+
   return [
     ...TEAMS.map((team): Entry => ({
       icon: TEAM_ICONS[team],
       title: TEAM_LABELS[team],
       description: TEAM_DESCRIPTIONS[team],
       color: TEAM_COLORS[team],
-      count: teamCounts?.[team] ?? null,
+      count: aliveCount(team) ?? teamCounts?.[team] ?? null,
       exclusiveTeam: null,
     })),
     ...gameRoles.filter(isIndependentRole).map((role): Entry => ({
@@ -73,7 +96,7 @@ export function teamEntries({
       description: ROLE_DESCRIPTIONS[role],
       color: INDEPENDENT_ROLE_COLORS[role],
       // 독립 직업은 게임당 1명만 배정된다.
-      count: 1,
+      count: aliveCount(role) ?? 1,
       exclusiveTeam: null,
     })),
   ];

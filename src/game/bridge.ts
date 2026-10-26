@@ -7,6 +7,7 @@ import type {
   Phase,
   PlayerId,
   PublicNightResult,
+  PublicGameState,
   PublicPlayer,
   PublicShotResult,
   PublicVoteResult,
@@ -99,6 +100,11 @@ export interface VillageRegistry {
   gameRoles: RoleId[];
   /** 진영별 인원 수. 직업 목록의 진영 아이콘 모서리에 뱃지로 보여 준다. null이면 뱃지를 숨긴다. */
   teamCounts: Record<Team, number> | null;
+  /**
+   * 현재 진영 기준 생존 인원(사망·감염 반영). 진영 목록 아이콘 모서리 뱃지에 보여 준다.
+   * 블라인드 모드면 null이며, 그때는 teamCounts(전체 인원)를 대신 보여 준다.
+   */
+  aliveTeamCounts: PublicGameState['aliveTeamCounts'];
   /** 사용자가 설정한 음량. 전체 음량은 사운드 매니저에, 배경음·효과음 음량은 각 소리에 곱한다. */
   volume: SoundVolume;
   /** 내 PlayerId. ROLE_REVEAL 알림창에 내 망토색 캐릭터를 그린다. */
@@ -136,6 +142,7 @@ export const REGISTRY_KEYS = {
   independentKills: 'independentKills',
   gameRoles: 'gameRoles',
   teamCounts: 'teamCounts',
+  aliveTeamCounts: 'aliveTeamCounts',
   volume: 'volume',
   myId: 'myId',
   myTeam: 'myTeam',

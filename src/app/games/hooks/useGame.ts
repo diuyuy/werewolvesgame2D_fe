@@ -8,6 +8,7 @@ import type {
   NightAction,
   PlayerId,
   PrivateNightView,
+  PublicGameState,
   PublicPlayer,
   RoleId,
   Team,
@@ -154,6 +155,13 @@ export function useGame() {
     [settings],
   );
 
+  // game:state마다 새 객체가 오므로 값이 같으면 참조를 유지해 진영 목록을 다시 만들지 않게 한다.
+  const aliveKey = JSON.stringify(game?.aliveTeamCounts ?? null);
+  const aliveTeamCounts = useMemo(
+    () => JSON.parse(aliveKey) as PublicGameState['aliveTeamCounts'],
+    [aliveKey],
+  );
+
   const phase = game?.phase;
   const players = game?.players;
   const dayTally = game?.dayVote?.tally ?? null;
@@ -220,6 +228,7 @@ export function useGame() {
     myRole: me.role,
     gameRoles,
     teamCounts,
+    aliveTeamCounts,
     actions,
   };
 }

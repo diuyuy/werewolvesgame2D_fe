@@ -50,6 +50,7 @@ const SYNC_ORDER = syncOrder([
   'independentKills',
   'gameRoles',
   'teamCounts',
+  'aliveTeamCounts',
   'volume',
 ]);
 

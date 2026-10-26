@@ -68,6 +68,7 @@ export default function GameScreen({
     independentKills,
     gameRoles,
     teamCounts,
+    aliveTeamCounts,
     myId,
     myTeam,
     myRole,
@@ -152,6 +153,7 @@ export default function GameScreen({
     independentKills,
     gameRoles,
     teamCounts,
+    aliveTeamCounts,
     selectedTargetId,
     myVote: highlightedVote(phase, {
       myVote,

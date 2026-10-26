@@ -35,6 +35,7 @@ export function readVillageState(
     independentKills: registry.get(REGISTRY_KEYS.independentKills) ?? [],
     gameRoles: registry.get(REGISTRY_KEYS.gameRoles) ?? [],
     teamCounts: registry.get(REGISTRY_KEYS.teamCounts) ?? null,
+    aliveTeamCounts: registry.get(REGISTRY_KEYS.aliveTeamCounts) ?? null,
     volume: registry.get(REGISTRY_KEYS.volume) ?? DEFAULT_VOLUME,
     myId: registry.get(REGISTRY_KEYS.myId) ?? null,
     myTeam: registry.get(REGISTRY_KEYS.myTeam) ?? null,

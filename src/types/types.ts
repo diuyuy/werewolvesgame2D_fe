@@ -287,6 +287,14 @@ export interface PublicGameState {
   serverNow: Timestamp;
   modes: GameModes;
   players: PublicPlayer[];
+  /** 현재 진영 기준 생존 인원. 사망·감염을 반영하며 블라인드 모드에서는 null. */
+  aliveTeamCounts: {
+    citizen: number;
+    werewolf: number;
+    whiteWolf: number;
+    assassin: number;
+    wizard: number;
+  } | null;
   mayorId: PlayerId | null;
   /** WOLF_VOTE / NIGHT_ABILITY 중 이번 밤 마취된 사용자. 그 외에는 빈 배열. */
   sedatedIds: PlayerId[];
