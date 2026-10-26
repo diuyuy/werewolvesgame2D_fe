@@ -207,9 +207,12 @@ export const PROPOSAL_FLAG = {
  */
 export const ROLE_LIST = {
   left: 16,
-  size: 52,
-  iconSize: 32,
-  gap: 8,
+  size: 56,
+  iconSize: 34,
+  /** 같은 열에서 위아래로 이웃한 아이콘 사이 간격. */
+  rowGap: 8,
+  /** 옆 열과의 아이콘 사이 간격. */
+  columnGap: 12,
   /** 직업 목록의 한 열 아이콘 수. 진영 목록은 가로 한 줄로 놓는다. */
   rows: 8,
   /** 진영 목록 아래 끝과 직업 목록 사이의 최소 간격. */

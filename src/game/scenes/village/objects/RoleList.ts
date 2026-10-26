@@ -164,14 +164,14 @@ export class RoleList extends Phaser.GameObjects.Container {
   ) {
     super(scene, 0, 0);
 
-    const { size, gap, iconSize } = ROLE_LIST;
+    const { size, rowGap, columnGap, iconSize } = ROLE_LIST;
     this.entries = entries;
     this.popoverPlacement = popover;
     const columns = Math.ceil(this.entries.length / rows);
     this.grid = new Phaser.GameObjects.Container(scene, 0, 0);
     this.entries.forEach((entry, index) => {
-      const y = (index % rows) * (size + gap);
-      const centerX = Math.floor(index / rows) * (size + gap);
+      const y = (index % rows) * (size + rowGap);
+      const centerX = Math.floor(index / rows) * (size + columnGap);
       this.tops.push(y);
       this.centersX.push(centerX);
       const centerY = y + size / 2;
@@ -221,11 +221,11 @@ export class RoleList extends Phaser.GameObjects.Container {
     const rowCount = Math.min(rows, this.entries.length);
     const { toggle } = ROLE_LIST;
     const gridTop = label === undefined ? 0 : toggle.height + toggle.gap;
-    const gridWidth = columns * (size + gap) - gap;
+    const gridWidth = columns * (size + columnGap) - columnGap;
     this.grid.setPosition(0, gridTop);
     this.listHeight =
-      gridTop + rowCount * (size + gap) - gap + ROLE_LIST.shadow;
-    this.popoverX = (columns - 1) * (size + gap) + size / 2;
+      gridTop + rowCount * (size + rowGap) - rowGap + ROLE_LIST.shadow;
+    this.popoverX = (columns - 1) * (size + columnGap) + size / 2;
 
     this.panel = new Phaser.GameObjects.Graphics(scene);
     this.title = createText(scene, ROLE_LIST.popover.titleFontSize);
