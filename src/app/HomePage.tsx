@@ -17,7 +17,7 @@ export default function HomePage() {
           <MoonStar aria-hidden="true" className="size-6 sm:size-7" />
         </span>
         <div className="min-w-0">
-          <h1 className="text-headline sm:text-display">늑대인간 마을</h1>
+          <h1 className="text-headline sm:text-display">Werewolves Game</h1>
           <p className="text-text-muted">이름을 정하고 마을에 들어가 보세요.</p>
         </div>
       </header>

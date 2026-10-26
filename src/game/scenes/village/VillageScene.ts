@@ -1,10 +1,10 @@
 import {
   GAME_EVENTS,
   REGISTRY_KEYS,
-  type SettingsAnchor,
   RENDER_SCALE,
   WORLD_HEIGHT,
   WORLD_WIDTH,
+  type SettingsAnchor,
 } from '@/game/bridge';
 import { readSafeAreaInsets } from '@/lib/safe-area';
 import type {
@@ -53,7 +53,7 @@ import { NightOverlay } from './objects/NightOverlay';
 import { PhaseClock } from './objects/PhaseClock';
 import type { Proposer } from './objects/ProposalFlags';
 import { playRevealEffect } from './objects/RevealEffect';
-import { RoleList, roleEntries, teamEntries } from './objects/RoleList';
+import { roleEntries, RoleList, teamEntries } from './objects/RoleList';
 import { SeatView } from './objects/SeatView';
 import { SettingsButton } from './objects/SettingsButton';
 import { playWizardShieldEffect } from './objects/WizardShieldEffect';
