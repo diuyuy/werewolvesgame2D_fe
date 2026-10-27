@@ -1302,14 +1302,18 @@ export class VillageScene extends Phaser.Scene {
     }
     // 같은 대상을 여러 번 조사했으면 뒤에 쌓인(마지막) 결과가 남는다.
     // 처치 결과는 사망 당시 정보라 그 전의 조사 결과보다 최신이다.
-    // 밀고자 공개는 모두가 아는 최신 정보이므로 조사 결과보다 우선하되, 공개 연출 차례가 온 뒤에만 띄운다.
+    // 조사·처치 결과는 늑대 투표·밤 능력 페이즈에만 띄운다.
+    // 밀고자 공개는 모두가 아는 최신 정보이므로 조사 결과보다 우선하되,
+    // DAY_ANNOUNCE 동안 공개 연출 차례가 온 뒤에만 띄운다.
+    const showPrivateRoles = phase === 'WOLF_VOTE' || phase === 'NIGHT_ABILITY';
     const investigated = new Map<
       PlayerId,
       Pick<InvestigationResult, 'team' | 'role'>
     >([
-      ...investigations.map((result) => [result.targetId, result] as const),
-      ...independentKills.map((result) => [result.targetId, result] as const),
-      ...informantReveals
+      ...(showPrivateRoles ? [...investigations, ...independentKills] : []).map(
+        (result) => [result.targetId, result] as const,
+      ),
+      ...(phase === 'DAY_ANNOUNCE' ? informantReveals : [])
         .filter(({ targetId }) => !this.unrevealedInformantIds.has(targetId))
         .map((reveal) => [reveal.targetId, reveal] as const),
     ]);
