@@ -1,7 +1,6 @@
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { FullscreenToggle } from '@/components/FullscreenToggle';
-import { Switch } from '@/components/Switch';
 import { formatSeconds } from '@/lib/time';
 import type { SettingsIssue } from '@/types/socket';
 import {
@@ -39,7 +38,7 @@ interface LobbySettingsProps {
 }
 
 /**
- * 방 정보와 직업 외 게임 설정(모드·페이즈 시간).
+ * 방 정보와 직업 외 게임 설정(최대 인원·페이즈 시간).
  * 방장이 고친 내용은 진영 인원·직업까지 함께 저장해야 마을 사람 모두에게 반영된다.
  */
 export function LobbySettings({
@@ -53,7 +52,7 @@ export function LobbySettings({
   className,
 }: LobbySettingsProps) {
   const { draft, issues, isDirty, change, save, discard } = form;
-  const { maxPlayers, modes, phaseDurations } = draft;
+  const { maxPlayers, phaseDurations } = draft;
   const disabled = !editable;
 
   return (
@@ -122,16 +121,6 @@ export function LobbySettings({
           format={(value) => `${value}명`}
           disabled={disabled}
           onChange={(value) => change('maxPlayers', value)}
-        />
-      </Section>
-
-      <Section title="게임 모드">
-        <Switch
-          label="블라인드 모드"
-          description="죽어도 진영과 직업을 공개하지 않아요"
-          checked={modes.blind}
-          disabled={disabled}
-          onCheckedChange={(blind) => change('modes', { ...modes, blind })}
         />
       </Section>
 
