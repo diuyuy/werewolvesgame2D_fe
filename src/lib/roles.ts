@@ -15,6 +15,7 @@ export const ROLE_LABELS: Record<RoleId, string> = {
   WITCH: '마녀',
   DETECTIVE: '탐정',
   BLACK_WOLF: '검은 늑대',
+  GRAY_WOLF: '회색 늑대',
   ANESTHETIST: '마취사',
   GRAVEKEEPER: '묘지기',
   AGITATOR: '선동가',
@@ -43,6 +44,7 @@ export const CITIZEN_ROLES = [
 
 export const WEREWOLF_ROLES = [
   'BLACK_WOLF',
+  'GRAY_WOLF',
 ] as const satisfies readonly WerewolfRole[];
 
 export const SHARED_ROLES = [
@@ -68,7 +70,7 @@ export const ROLE_GROUPS = [
   { key: 'independent', label: '독립', roles: INDEPENDENT_ROLES },
 ] as const;
 
-/** React UI에서 쓰는 직업 아이콘. 전용 아이콘이 없는 검은 늑대·하얀 늑대는 늑대인간 아이콘을 쓴다. */
+/** React UI에서 쓰는 직업 아이콘. 전용 아이콘이 없는 검은 늑대·회색 늑대·하얀 늑대는 늑대인간 아이콘을 쓴다. */
 export const ROLE_ICON_URLS: Record<RoleId, string> = {
   DOCTOR: '/images/icons/doctor.svg',
   GUARD: '/images/icons/guard.svg',
@@ -77,6 +79,7 @@ export const ROLE_ICON_URLS: Record<RoleId, string> = {
   WITCH: '/images/icons/witch.svg',
   DETECTIVE: '/images/icons/detective.svg',
   BLACK_WOLF: '/images/icons/werewolf.svg',
+  GRAY_WOLF: '/images/icons/werewolf.svg',
   ANESTHETIST: '/images/icons/anesthetist.svg',
   GRAVEKEEPER: '/images/icons/grave-keeper.svg',
   AGITATOR: '/images/icons/agitator.svg',
@@ -101,6 +104,8 @@ export const ROLE_DESCRIPTIONS: Record<RoleId, string> = {
     '매일 밤 1명을 지켜봅니다. 그 대상이 밤에 죽으면 다음 낮에 범인 1명이 섞인 용의자 2명을 알게 됩니다.',
   BLACK_WOLF:
     '단 한 번, 늑대 투표로 정해진 대상을 죽이는 대신 늑대인간으로 감염시킵니다.',
+  GRAY_WOLF:
+    '이틀에 한 번, 밤에 능력을 쓰면 다음 낮 투표로 사망한 플레이어의 진영이 "알 수 없음"으로 공개됩니다.',
   ANESTHETIST:
     '매일 밤 1명을 마취해 다음 날 밤의 늑대 투표와 능력 사용을 막습니다. 같은 대상에게 연속으로 쓸 수 없습니다.',
   GRAVEKEEPER:

@@ -10,6 +10,7 @@ import {
   Cog,
   Crown,
   Eye,
+  EyeOff,
   FlaskConical,
   HeartPulse,
   Lasso,
@@ -80,6 +81,7 @@ const NIGHT_ABILITIES: Partial<Record<RoleId, AbilityOption[]>> = {
   BLACK_WOLF: [
     { type: 'BLACK_WOLF_INFECT', label: '능력 사용', Icon: Sparkles },
   ],
+  GRAY_WOLF: [{ type: 'GRAY_WOLF_HIDE', label: '진영 숨기기', Icon: EyeOff }],
   ANESTHETIST: [
     {
       type: 'ANESTHETIST_SEDATE',

@@ -48,11 +48,13 @@ export type TimedPhase = Extract<
   'MAYOR_ELECTION' | 'MAYOR_SUCCESSION' | 'WOLF_VOTE' | 'NIGHT_ABILITY' | 'DAY'
 >;
 export type Team = 'CITIZEN' | 'WEREWOLF' | 'INDEPENDENT';
+/** 전체 공개용 진영. 'unknown'은 회색 늑대가 숨긴 낮 투표 사망자의 표시값이며 실제 진영이 아니다. */
+export type PublicTeam = Team | 'unknown';
 /** 시민 전용. */
 export type CitizenRole =
   'DOCTOR' | 'GUARD' | 'HUNTER' | 'DICTATOR' | 'WITCH' | 'DETECTIVE';
 /** 늑대인간 전용. */
-export type WerewolfRole = 'BLACK_WOLF';
+export type WerewolfRole = 'BLACK_WOLF' | 'GRAY_WOLF';
 /** 공용 (시민·늑대인간 어느 쪽에도 배정 가능). */
 export type SharedRole =
   | 'ANESTHETIST'
@@ -129,6 +131,8 @@ export type NightAction =
   | { type: 'WITCH_DEATH_POTION'; targetId: PlayerId }
   /** 늑대 투표 결과 대상에게 적용. */
   | { type: 'BLACK_WOLF_INFECT' }
+  /** 이어지는 낮 투표 사망자의 진영을 숨긴다. */
+  | { type: 'GRAY_WOLF_HIDE' }
   | { type: 'ANESTHETIST_SEDATE'; targetId: PlayerId }
   | { type: 'GRAVEKEEPER_INVESTIGATE'; targetId: PlayerId }
   | { type: 'AGITATOR_AGITATE'; targetId: PlayerId }
@@ -222,7 +226,7 @@ export interface PublicPlayer {
   isMayor: boolean;
   isHost: boolean;
   /** 일반 모드: 사망자는 Team, 생존자는 null. 블라인드 모드: 항상 null. */
-  revealedTeam: Team | null;
+  revealedTeam: PublicTeam | null;
 }
 
 /** 공개용 사망 정보 (사망 원인 및 사냥꾼 여부 포함) */
@@ -230,8 +234,8 @@ export interface PublicDeath {
   playerId: PlayerId;
   cause: DeathCause;
   isHunter: boolean;
-  /** 블라인드 모드면 null */
-  team: Team | null;
+  /** 블라인드 모드면 null. 회색 늑대가 숨긴 낮 투표 사망자는 'unknown' */
+  team: PublicTeam | null;
   /** 독립 진영은 직업이 곧 진영이므로 함께 공개한다. 독립 진영이 아니거나 블라인드 모드면 null */
   independentRole: IndependentRole | null;
 }
