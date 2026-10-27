@@ -31,6 +31,7 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
   BAD_REQUEST: '잘못된 요청이에요',
   ALREADY_VOTED: '이미 투표했어요',
   SEDATED: '마취되어 오늘 밤은 능력을 쓸 수 없어요',
+  LASSOED: '올가미에 묶여 오늘은 투표할 수 없어요',
   NO_ABILITY: '쓸 수 있는 능력이 없어요',
   ABILITY_UNAVAILABLE: '지금은 능력을 쓸 수 없어요',
   TARGET_BLOCKED: '이번에는 이 대상을 고를 수 없어요',

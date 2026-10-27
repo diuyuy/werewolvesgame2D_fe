@@ -38,6 +38,7 @@ import { playTweenChain } from '../tween';
 import { DetectiveMark } from './DetectiveMark';
 import { EngineerDevice } from './EngineerDevice';
 import { HeldWeapon } from './HeldWeapon';
+import { LassoRope } from './LassoRope';
 import { NamePlate } from './NamePlate';
 import { ProposalFlags, type Proposer } from './ProposalFlags';
 import { RoleBadge } from './RoleBadge';
@@ -64,6 +65,8 @@ export interface SeatViewState {
   detective: boolean;
   /** 탐정 결과의 용의자면 몸통에 "용의자" 팻말을 단다. */
   suspect: boolean;
+  /** 카우보이 올가미에 묶여 이번 낮 투표를 못 하면 몸통에 밧줄을 두른다. */
+  lassoed: boolean;
   /** 이 좌석을 늑대 투표 대상으로 제안한 늑대. 그루터기에 제안자 망토색 깃발을 꽂는다. */
   proposers: Proposer[];
 }
@@ -114,6 +117,8 @@ export class SeatView {
   private detectiveMark: DetectiveMark | null = null;
   /** 용의자 팻말. 몸통에 걸려 함께 들썩이도록 캐릭터 그림에 둔다. */
   private suspectSign: SuspectSign | null = null;
+  /** 올가미 밧줄. 몸통에 감겨 함께 들썩이도록 캐릭터 그림에 두고, 무기·용의자 팻말 아래에 그린다. */
+  private lassoRope: LassoRope | null = null;
   /** 엔지니어 장비와 그 위치. 그루터기 그림 바로 위(득표 수·이름표 아래)에 그린다. */
   private device: EngineerDevice | null = null;
   private deviceAnchor: { x: number; y: number };
@@ -239,7 +244,7 @@ export class SeatView {
     this.deviceAnchor = deviceAnchor(player.seatIndex, facingLeft);
   }
 
-  /** 득표 수, 선택 불빛, 흐림, 이름표 색, 마취 아이콘, 직업 표시, 탐정 돋보기, 용의자 팻말, 제안 깃발을 갱신한다. */
+  /** 득표 수, 선택 불빛, 흐림, 이름표 색, 마취 아이콘, 직업 표시, 탐정 돋보기, 용의자 팻말, 올가미, 제안 깃발을 갱신한다. */
   render({
     votes,
     showCount,
@@ -251,6 +256,7 @@ export class SeatView {
     investigation,
     detective,
     suspect,
+    lassoed,
     proposers,
   }: SeatViewState) {
     this.votes = votes;
@@ -268,6 +274,7 @@ export class SeatView {
     this.setRoleBadge(investigation);
     this.setDetectiveMark(detective);
     this.setSuspectSign(suspect);
+    this.setLassoRope(lassoed);
     // 제안 깃발도 고를 수 없어도 읽을 수 있도록 흐리게 하지 않는다.
     this.proposalFlags.setProposers(proposers);
     this.sedatedBadge.setVisible(sedated).setY(this.sedatedBadgeY);
@@ -336,6 +343,26 @@ export class SeatView {
       );
       this.sprite.add(this.suspectSign);
     }
+  }
+
+  /** 올가미 밧줄을 두르거나 푼다. 이미 그 상태면 다시 그리지 않는다. */
+  private setLassoRope(lassoed: boolean) {
+    if (lassoed === (this.lassoRope !== null)) return;
+
+    this.lassoRope?.destroy();
+    this.lassoRope = null;
+    if (lassoed) {
+      this.lassoRope = new LassoRope(this.character.scene).face(
+        this.currentFacingLeft,
+      );
+      // 캐릭터 그림(망토·윤곽) 바로 위에 두어 나중에 다는 무기·용의자 팻말이 밧줄을 덮게 한다.
+      this.sprite.addAt(this.lassoRope, this.sprite.getIndex(this.detail) + 1);
+    }
+  }
+
+  /** 올가미가 머리 위에서 떨어져 몸통에 감기게 한다. 낮 투표 시작 연출에서 쓴다. 밧줄이 없으면 바로 resolve된다. */
+  throwLasso(): Promise<void> {
+    return this.lassoRope?.throwIn() ?? Promise.resolve();
   }
 
   /**
@@ -586,13 +613,14 @@ export class SeatView {
     this.setArmed(null);
   }
 
-  /** 캐릭터 그림과 총(과 용의자 팻말·탐정 돋보기)이 바라보는 방향을 바꾼다. 좌석 배치(그루터기 위치)는 그대로 둔다. */
+  /** 캐릭터 그림과 총(과 용의자 팻말·올가미·탐정 돋보기)이 바라보는 방향을 바꾼다. 좌석 배치(그루터기 위치)는 그대로 둔다. */
   private face(left: boolean) {
     this.currentFacingLeft = left;
     this.body.setFlipX(left);
     this.detail.setFlipX(left);
     this.weapon?.face(left);
     this.suspectSign?.face(left);
+    this.lassoRope?.face(left);
     this.detectiveMark?.face(left);
   }
 

@@ -198,6 +198,8 @@ export function useGame() {
     nightInput: me.night ?? NO_NIGHT_INPUT,
     ability: me.ability,
     sedated: me.sedated,
+    /** 카우보이 올가미에 묶여 이번 낮 투표를 할 수 없다. */
+    lassoed: game.lassoedIds.includes(me.playerId),
     /** 늑대 진영(하얀 늑대 포함)이면 늑대 투표에 참여한다. */
     isWolfVoter: me.knownWolfIds !== null,
     /** 늑대 진영(하얀 늑대 포함)이면서 마취되지 않았을 때만 늑대 투표를 할 수 있다. */
@@ -220,6 +222,7 @@ export function useGame() {
     infectionNotice: game.infectionNotice,
     informantReveals: game.informantReveals,
     detectiveReveals: game.detectiveReveals,
+    lassoedIds: game.lassoedIds,
     investigations: me.investigations,
     independentKills: me.independentKills,
     gameOver: game.gameOver,

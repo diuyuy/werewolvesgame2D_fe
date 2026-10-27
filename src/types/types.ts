@@ -55,7 +55,12 @@ export type CitizenRole =
 export type WerewolfRole = 'BLACK_WOLF';
 /** 공용 (시민·늑대인간 어느 쪽에도 배정 가능). */
 export type SharedRole =
-  'ANESTHETIST' | 'GRAVEKEEPER' | 'AGITATOR' | 'INFORMANT' | 'ENGINEER';
+  | 'ANESTHETIST'
+  | 'GRAVEKEEPER'
+  | 'AGITATOR'
+  | 'INFORMANT'
+  | 'ENGINEER'
+  | 'COWBOY';
 /** 독립 진영 고유 능력. 직업과 같은 슬롯으로 취급. */
 export type IndependentRole = 'WHITE_WOLF' | 'WIZARD' | 'ASSASSIN';
 export type RoleId = CitizenRole | WerewolfRole | SharedRole | IndependentRole;
@@ -129,6 +134,7 @@ export type NightAction =
   | { type: 'AGITATOR_AGITATE'; targetId: PlayerId }
   | { type: 'INFORMANT_REVEAL'; targetId: PlayerId }
   | { type: 'ENGINEER_INSTALL'; targetId: PlayerId }
+  | { type: 'COWBOY_LASSO'; targetId: PlayerId }
   | { type: 'WHITE_WOLF_KILL'; targetId: PlayerId }
   | { type: 'ASSASSIN_KILL'; targetId: PlayerId }
   | { type: 'WIZARD_PROTECT' }
@@ -307,6 +313,8 @@ export interface PublicGameState {
   mayorElectionVotedIds: PlayerId[] | null;
   /** DAY 페이즈 중에만 값 존재. */
   dayVote: PublicDayVote | null;
+  /** 카우보이에게 묶여 이번 낮 투표를 할 수 없는 대상. DAY에서만 공개하며 그 외에는 빈 배열. */
+  lassoedIds: PlayerId[];
   /**
    * 지난밤 마법사가 자기 보호로 공격을 막아냈으면 true. 마법사가 누구인지, 어떤 공격이었는지는 공개하지 않는다.
    * 의사·마녀도 같은 밤 마법사를 치료했으면 정체가 드러날 수 있어 false. DAY_ANNOUNCE 시작 전에는 false.
@@ -340,7 +348,7 @@ export interface PrivateAbilityView {
   remainingUses: number | null;
   /** 마녀 전용. */
   witchPotions?: { heal: boolean; death: boolean };
-  /** 의사·마취사: 연속 대상 제한 등을 반영한 선택 불가 대상. 암살자·탐정: 자기 자신. */
+  /** 의사·마취사: 연속 대상 제한 등을 반영한 선택 불가 대상. 암살자·탐정·카우보이: 자기 자신. */
   blockedTargetIds?: PlayerId[];
 }
 

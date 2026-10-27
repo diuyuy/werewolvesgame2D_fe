@@ -77,6 +77,11 @@ export interface VillageRegistry {
    */
   detectiveReveals: DetectiveReveal[];
   /**
+   * DAY 페이즈에 카우보이 올가미에 묶여 투표할 수 없는 플레이어. 낮 투표 시작 알림이 닫히면 올가미가 날아와
+   * 몸통에 감기고, DAY 내내 밧줄을 두른다. 서버가 DAY 밖에서는 비우므로 VOTE_RESULT가 되면 풀린다.
+   */
+  lassoedIds: PlayerId[];
+  /**
    * 내가 늑대 진영(하얀 늑대 포함)이면 서로 아는 늑대 진영 플레이어. 페이즈와 관계없이 이름을 붉은 글자로 그린다.
    * 늑대 진영이 아니면 빈 배열.
    */
@@ -136,6 +141,7 @@ export const REGISTRY_KEYS = {
   infectionNotice: 'infectionNotice',
   informantReveals: 'informantReveals',
   detectiveReveals: 'detectiveReveals',
+  lassoedIds: 'lassoedIds',
   knownWolfIds: 'knownWolfIds',
   targetIds: 'targetIds',
   investigations: 'investigations',

@@ -12,6 +12,7 @@ import {
   Eye,
   FlaskConical,
   HeartPulse,
+  Lasso,
   type LucideIcon,
   Megaphone,
   ScrollText,
@@ -116,6 +117,14 @@ const NIGHT_ABILITIES: Partial<Record<RoleId, AbilityOption[]>> = {
       type: 'ENGINEER_INSTALL',
       label: '설치하기',
       Icon: Cog,
+      targets: 'ALIVE',
+    },
+  ],
+  COWBOY: [
+    {
+      type: 'COWBOY_LASSO',
+      label: '묶기',
+      Icon: Lasso,
       targets: 'ALIVE',
     },
   ],

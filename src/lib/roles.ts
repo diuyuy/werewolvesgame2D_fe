@@ -20,6 +20,7 @@ export const ROLE_LABELS: Record<RoleId, string> = {
   AGITATOR: '선동가',
   INFORMANT: '밀고자',
   ENGINEER: '엔지니어',
+  COWBOY: '카우보이',
   WHITE_WOLF: '하얀 늑대',
   WIZARD: '마법사',
   ASSASSIN: '암살자',
@@ -50,6 +51,7 @@ export const SHARED_ROLES = [
   'AGITATOR',
   'INFORMANT',
   'ENGINEER',
+  'COWBOY',
 ] as const satisfies readonly SharedRole[];
 
 export const INDEPENDENT_ROLES = [
@@ -80,6 +82,7 @@ export const ROLE_ICON_URLS: Record<RoleId, string> = {
   AGITATOR: '/images/icons/agitator.svg',
   INFORMANT: '/images/icons/informant.svg',
   ENGINEER: '/images/icons/engineer.svg',
+  COWBOY: '/images/icons/cowboy.svg',
   WHITE_WOLF: '/images/icons/werewolf.svg',
   WIZARD: '/images/icons/wizard.svg',
   ASSASSIN: '/images/icons/assassin.svg',
@@ -107,6 +110,8 @@ export const ROLE_DESCRIPTIONS: Record<RoleId, string> = {
   INFORMANT: '단 한 번, 1명의 진영과 직업을 모두에게 공개합니다.',
   ENGINEER:
     '매일 밤 1명에게 감지 장비를 달아, 다음 낮 투표 때 그 대상이 능력을 썼는지 모두에게 공개합니다.',
+  COWBOY:
+    '이틀에 한 번, 밤에 1명을 올가미로 묶어 다음 낮 투표를 하지 못하게 합니다. 묶인 대상은 낮이 되면 모두에게 공개됩니다.',
   WHITE_WOLF:
     '늑대인간에게는 같은 편으로 보이지만 홀로 살아남아야 합니다. 2일차 밤부터 1명을 제거할 수 있고, 쓴 뒤 이틀 뒤에 다시 쓸 수 있습니다. 제거에 성공하면 다음 낮에 그 대상의 진영과 직업을 알게 됩니다.',
   WIZARD:
