@@ -43,6 +43,7 @@ export type ErrorCode =
   | 'BAD_REQUEST'
   | 'ALREADY_VOTED'
   | 'SEDATED'
+  | 'LASSOED'
   | 'NO_ABILITY'
   | 'ABILITY_UNAVAILABLE'
   | 'TARGET_BLOCKED'

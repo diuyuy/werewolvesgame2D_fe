@@ -29,6 +29,17 @@ const GROUP_NAMES: Record<keyof RoleSettings, string> = {
   independent: '독립',
 };
 
+// 진영 인원이 먼저 보이도록 공용 직업은 맨 아래에 둔다.
+const LINEUP_GROUP_ORDER: (keyof RoleSettings)[] = [
+  'citizen',
+  'werewolf',
+  'independent',
+  'shared',
+];
+const LINEUP_GROUPS = LINEUP_GROUP_ORDER.map(
+  (key) => ROLE_GROUPS.find((group) => group.key === key)!,
+);
+
 /** 이번 게임에 쓰는 진영 인원과 직업. 직업을 누르면 뺀다. */
 export function LobbyRoleLineup({
   form,
@@ -81,7 +92,7 @@ export function LobbyRoleLineup({
         </p>
       }
     >
-      {ROLE_GROUPS.map(({ key, roles: groupRoles }) => {
+      {LINEUP_GROUPS.map(({ key, roles: groupRoles }) => {
         const stepper = teamSteppers[key];
         const picked = groupRoles.filter((role) => enabled[role]);
         if (!stepper && picked.length === 0) return null;

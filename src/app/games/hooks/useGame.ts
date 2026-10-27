@@ -8,6 +8,7 @@ import type {
   NightAction,
   PlayerId,
   PrivateNightView,
+  PublicGameState,
   PublicPlayer,
   RoleId,
   Team,
@@ -154,6 +155,13 @@ export function useGame() {
     [settings],
   );
 
+  // game:state마다 새 객체가 오므로 값이 같으면 참조를 유지해 진영 목록을 다시 만들지 않게 한다.
+  const aliveKey = JSON.stringify(game?.aliveTeamCounts ?? null);
+  const aliveTeamCounts = useMemo(
+    () => JSON.parse(aliveKey) as PublicGameState['aliveTeamCounts'],
+    [aliveKey],
+  );
+
   const phase = game?.phase;
   const players = game?.players;
   const dayTally = game?.dayVote?.tally ?? null;
@@ -190,6 +198,8 @@ export function useGame() {
     nightInput: me.night ?? NO_NIGHT_INPUT,
     ability: me.ability,
     sedated: me.sedated,
+    /** 카우보이 올가미에 묶여 이번 낮 투표를 할 수 없다. */
+    lassoed: game.lassoedIds.includes(me.playerId),
     /** 늑대 진영(하얀 늑대 포함)이면 늑대 투표에 참여한다. */
     isWolfVoter: me.knownWolfIds !== null,
     /** 늑대 진영(하얀 늑대 포함)이면서 마취되지 않았을 때만 늑대 투표를 할 수 있다. */
@@ -212,6 +222,7 @@ export function useGame() {
     infectionNotice: game.infectionNotice,
     informantReveals: game.informantReveals,
     detectiveReveals: game.detectiveReveals,
+    lassoedIds: game.lassoedIds,
     investigations: me.investigations,
     independentKills: me.independentKills,
     gameOver: game.gameOver,
@@ -220,6 +231,7 @@ export function useGame() {
     myRole: me.role,
     gameRoles,
     teamCounts,
+    aliveTeamCounts,
     actions,
   };
 }

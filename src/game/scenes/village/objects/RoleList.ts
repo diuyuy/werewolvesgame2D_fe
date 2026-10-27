@@ -8,7 +8,7 @@ import {
   TEAM_LABELS,
   WEREWOLF_ROLES,
 } from '@/lib/roles';
-import type { RoleId, Team } from '@/types/types';
+import type { IndependentRole, RoleId, Team } from '@/types/types';
 import Phaser from 'phaser';
 import { ROLE_ICONS, TEAM_ICONS } from '../assets';
 import {
@@ -51,20 +51,43 @@ export interface RoleListOptions {
   popover: 'right' | 'below';
 }
 
+/** 생존 인원(aliveTeamCounts)에서 각 진영·독립 직업의 키. */
+const ALIVE_COUNT_KEYS: Record<
+  Team | IndependentRole,
+  keyof NonNullable<VillageRegistry['aliveTeamCounts']> | null
+> = {
+  CITIZEN: 'citizen',
+  WEREWOLF: 'werewolf',
+  INDEPENDENT: null,
+  WHITE_WOLF: 'whiteWolf',
+  ASSASSIN: 'assassin',
+  WIZARD: 'wizard',
+};
+
 /**
- * 진영 목록 항목. 시민·늑대인간 진영과, 이번 게임에 포함된 독립 직업(하얀 늑대·마법사)을 진영처럼 보여 준다.
+ * 진영 목록 항목. 시민·늑대인간 진영과, 이번 게임에 포함된 독립 직업(하얀 늑대·마법사·암살자)을 진영처럼 보여 준다.
+ * 인원 수는 생존 인원을 보여 주고, 블라인드 모드라 생존 인원을 모르면 전체 인원을 보여 준다.
  */
 export function teamEntries({
   gameRoles,
   teamCounts,
-}: Pick<VillageRegistry, 'gameRoles' | 'teamCounts'>): Entry[] {
+  aliveTeamCounts,
+}: Pick<
+  VillageRegistry,
+  'gameRoles' | 'teamCounts' | 'aliveTeamCounts'
+>): Entry[] {
+  const aliveCount = (key: Team | IndependentRole) => {
+    const aliveKey = ALIVE_COUNT_KEYS[key];
+    return aliveTeamCounts && aliveKey ? aliveTeamCounts[aliveKey] : null;
+  };
+
   return [
     ...TEAMS.map((team): Entry => ({
       icon: TEAM_ICONS[team],
       title: TEAM_LABELS[team],
       description: TEAM_DESCRIPTIONS[team],
       color: TEAM_COLORS[team],
-      count: teamCounts?.[team] ?? null,
+      count: aliveCount(team) ?? teamCounts?.[team] ?? null,
       exclusiveTeam: null,
     })),
     ...gameRoles.filter(isIndependentRole).map((role): Entry => ({
@@ -73,7 +96,7 @@ export function teamEntries({
       description: ROLE_DESCRIPTIONS[role],
       color: INDEPENDENT_ROLE_COLORS[role],
       // 독립 직업은 게임당 1명만 배정된다.
-      count: 1,
+      count: aliveCount(role) ?? 1,
       exclusiveTeam: null,
     })),
   ];
@@ -164,14 +187,14 @@ export class RoleList extends Phaser.GameObjects.Container {
   ) {
     super(scene, 0, 0);
 
-    const { size, gap, iconSize } = ROLE_LIST;
+    const { size, rowGap, columnGap, iconSize } = ROLE_LIST;
     this.entries = entries;
     this.popoverPlacement = popover;
     const columns = Math.ceil(this.entries.length / rows);
     this.grid = new Phaser.GameObjects.Container(scene, 0, 0);
     this.entries.forEach((entry, index) => {
-      const y = (index % rows) * (size + gap);
-      const centerX = Math.floor(index / rows) * (size + gap);
+      const y = (index % rows) * (size + rowGap);
+      const centerX = Math.floor(index / rows) * (size + columnGap);
       this.tops.push(y);
       this.centersX.push(centerX);
       const centerY = y + size / 2;
@@ -221,11 +244,11 @@ export class RoleList extends Phaser.GameObjects.Container {
     const rowCount = Math.min(rows, this.entries.length);
     const { toggle } = ROLE_LIST;
     const gridTop = label === undefined ? 0 : toggle.height + toggle.gap;
-    const gridWidth = columns * (size + gap) - gap;
+    const gridWidth = columns * (size + columnGap) - columnGap;
     this.grid.setPosition(0, gridTop);
     this.listHeight =
-      gridTop + rowCount * (size + gap) - gap + ROLE_LIST.shadow;
-    this.popoverX = (columns - 1) * (size + gap) + size / 2;
+      gridTop + rowCount * (size + rowGap) - rowGap + ROLE_LIST.shadow;
+    this.popoverX = (columns - 1) * (size + columnGap) + size / 2;
 
     this.panel = new Phaser.GameObjects.Graphics(scene);
     this.title = createText(scene, ROLE_LIST.popover.titleFontSize);

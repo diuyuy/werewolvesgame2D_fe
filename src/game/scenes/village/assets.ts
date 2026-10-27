@@ -19,6 +19,7 @@ export const TEXTURES = {
   deviceBase: 'device_base',
   deviceLampOn: 'device_lamp_on',
   deviceGlow: 'device_glow',
+  lasso: 'lasso',
 } as const;
 
 const TEXTURE_URLS: Record<keyof typeof TEXTURES, string> = {
@@ -37,6 +38,7 @@ const TEXTURE_URLS: Record<keyof typeof TEXTURES, string> = {
   deviceBase: '/images/device_base.png',
   deviceLampOn: '/images/device_lamp_on.png',
   deviceGlow: '/images/device_glow.png',
+  lasso: '/images/lasso.png',
 };
 
 /** 무기별 손(망토색으로 칠함)과 무기 그림 텍스처. */
@@ -67,8 +69,10 @@ export const ICON_TEXTURES = {
   agitator: 'icon_agitator',
   informant: 'icon_informant',
   engineer: 'icon_engineer',
+  cowboy: 'icon_cowboy',
   assassin: 'icon_assassin',
   detective: 'icon_detective',
+  unknown: 'icon_unknown',
 } as const;
 
 const ICON_URLS: Record<keyof typeof ICON_TEXTURES, string> = {
@@ -85,11 +89,13 @@ const ICON_URLS: Record<keyof typeof ICON_TEXTURES, string> = {
   agitator: '/images/icons/agitator.svg',
   informant: '/images/icons/informant.svg',
   engineer: '/images/icons/engineer.svg',
+  cowboy: '/images/icons/cowboy.svg',
   assassin: '/images/icons/assassin.svg',
   detective: '/images/icons/detective.svg',
+  unknown: '/images/icons/unknown.svg',
 };
 
-/** 직업별 아이콘. 전용 아이콘이 없는 검은 늑대·하얀 늑대는 늑대인간 아이콘을 쓴다. */
+/** 직업별 아이콘. 전용 아이콘이 없는 검은 늑대·회색 늑대·하얀 늑대는 늑대인간 아이콘을 쓴다. */
 export const ROLE_ICONS: Record<RoleId, string> = {
   DOCTOR: ICON_TEXTURES.doctor,
   GUARD: ICON_TEXTURES.guard,
@@ -98,11 +104,13 @@ export const ROLE_ICONS: Record<RoleId, string> = {
   WITCH: ICON_TEXTURES.witch,
   DETECTIVE: ICON_TEXTURES.detective,
   BLACK_WOLF: ICON_TEXTURES.werewolf,
+  GRAY_WOLF: ICON_TEXTURES.werewolf,
   ANESTHETIST: ICON_TEXTURES.anesthetist,
   GRAVEKEEPER: ICON_TEXTURES.graveKeeper,
   AGITATOR: ICON_TEXTURES.agitator,
   INFORMANT: ICON_TEXTURES.informant,
   ENGINEER: ICON_TEXTURES.engineer,
+  COWBOY: ICON_TEXTURES.cowboy,
   WHITE_WOLF: ICON_TEXTURES.werewolf,
   WIZARD: ICON_TEXTURES.wizard,
   ASSASSIN: ICON_TEXTURES.assassin,

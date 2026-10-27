@@ -1,16 +1,4 @@
-import type {
-  DeathCause,
-  DetectiveReveal,
-  EngineerDetection,
-  InformantReveal,
-  Phase,
-  PublicDeath,
-  PublicNightResult,
-  PublicShotResult,
-  PublicVoteResult,
-  RoleId,
-  Team,
-} from '@/types/types';
+import type { Phase, RoleId, Team } from '@/types/types';
 import Phaser from 'phaser';
 import type { Rect } from './layout';
 
@@ -173,6 +161,26 @@ export const SUSPECT_SIGN = {
   squashMs: 60,
 };
 /**
+ * 카우보이 올가미에 묶인 대상의 몸통을 두르는 밧줄. 원본 이미지 1254×1254 px,
+ * 불투명 영역 원본 px 62~1191, 448~931이며 원점은 매듭 위 밧줄 가운데(626, 640)다.
+ * center는 캐릭터 발 기준 원점 위치(월드 px, 오른쪽을 볼 때)이며 몸통 아랫부분을 두른다.
+ * DAY가 되면 머리 위에서 크게 벌어진 채 떨어져 몸통에 감기고, 조이는 순간 가로로 눌렸다 돌아온다.
+ */
+export const LASSO = {
+  center: { x: 3, y: -16 },
+  origin: { x: 626 / 1254, y: 640 / 1254 },
+  /** 몸통 폭에 딱 맞도록 가로는 세로보다 좁게 줄인다. */
+  scale: { x: 0.036, y: 0.042 },
+  /** 떨어지기 시작하는 높이(center 기준 위로, 월드 px)와 그때의 배율. */
+  dropHeight: 60,
+  dropFromScale: 1.7,
+  dropMs: 320,
+  squash: { scaleX: 0.84, scaleY: 1.12 },
+  squashMs: 90,
+  /** 낮 투표 시작 알림창이 닫힌 뒤 던지기 전까지 기다리는 시간. */
+  delayMs: 200,
+};
+/**
  * 탐정 머리 위에 뜨는 돋보기 표시. bottom은 캐릭터 발 기준 아래 끝이며, 크기는 월드 px.
  * 직업 표시와 함께 뜨면 stackGap만큼 띄워 그 위에 올린다.
  * 탐정 공개 연출에서는 작게 기울어진 채 위에서 튀어나와 제자리에 선다.
@@ -207,9 +215,12 @@ export const PROPOSAL_FLAG = {
  */
 export const ROLE_LIST = {
   left: 16,
-  size: 52,
-  iconSize: 32,
-  gap: 8,
+  size: 56,
+  iconSize: 34,
+  /** 같은 열에서 위아래로 이웃한 아이콘 사이 간격. */
+  rowGap: 8,
+  /** 옆 열과의 아이콘 사이 간격. */
+  columnGap: 12,
   /** 직업 목록의 한 열 아이콘 수. 진영 목록은 가로 한 줄로 놓는다. */
   rows: 8,
   /** 진영 목록 아래 끝과 직업 목록 사이의 최소 간격. */
@@ -689,243 +700,6 @@ export const DETECTIVE_SCENE = {
   /** 팻말이 붙은 뒤 다음으로 넘어가기 전까지 머무는 시간. */
   signHoldMs: 600,
 };
-
-/** 별 모양 자국 + 파티클 효과(총상·역효과)가 끝날 때까지 걸리는 시간. */
-function impactMs({
-  burstMs,
-  burstHoldMs,
-  burstFadeMs,
-  particles,
-}: typeof GUNSHOT | typeof BACKFIRE) {
-  return burstMs + burstHoldMs + burstFadeMs + particles.lifespan.max;
-}
-
-/** 사망 원인별 효과(playDeathEffect)가 끝날 때까지 걸리는 시간. 효과가 없는 원인은 0. */
-export function deathEffectMs(cause: DeathCause) {
-  switch (cause) {
-    case 'WOLF_ATTACK':
-    case 'WHITE_WOLF_ATTACK':
-      return (
-        CLAW.slashMs +
-        CLAW.staggerMs * (CLAW.count - 1) +
-        CLAW.holdMs +
-        CLAW.fadeMs
-      );
-    case 'ASSASSIN_ATTACK':
-      return DAGGER.slashMs + DAGGER.holdMs + DAGGER.fadeMs;
-    case 'DEATH_POTION':
-      return BUBBLES.durationMs + BUBBLES.lifespan.max;
-    case 'DAY_VOTE':
-      return (
-        VERDICT.staggerMs * (VERDICT.ballotCount - 1) +
-        VERDICT.flyMs +
-        VERDICT.stampMs +
-        VERDICT.holdMs +
-        VERDICT.fadeMs
-      );
-    case 'HUNTER_SHOT':
-    case 'DICTATOR_SHOT':
-      return impactMs(GUNSHOT);
-    case 'DICTATOR_BACKFIRE':
-      return impactMs(BACKFIRE);
-    case 'WIZARD_GUESS':
-    case 'WIZARD_BACKFIRE':
-      return LIGHTNING.flickers * (LIGHTNING.flickerMs + LIGHTNING.gapMs);
-    default:
-      return 0;
-  }
-}
-
-/** 알림창이 떠서 자동으로 닫힐 때까지 걸리는 시간. 닫히는 연출까지 포함한다. */
-export const ANNOUNCEMENT_TOTAL_MS =
-  ANNOUNCEMENT.autoCloseMs + ANNOUNCEMENT.hideMs;
-
-/** 카메라를 당겨 보여 주는 연출의 확대·머무름·복귀 시간. */
-const FOCUS_FRAME_MS =
-  DEATH_SCENE.focusMs + DEATH_SCENE.holdMs + DEATH_SCENE.returnMs;
-
-/** 치료 1명의 연출 시간(playHeal). */
-export const HEAL_SCENE_MS =
-  FOCUS_FRAME_MS + HEAL.durationMs + HEAL.lifespan.max;
-
-/**
- * 사망 1명의 연출 시간(playDeath). 사냥꾼은 쓰러지는 대신 총을 들고 진영 알림도 없다.
- * 블라인드 모드(team이 null)면 진영 알림이 없다.
- * reducedMotion이면 카메라·효과를 건너뛰므로 이보다 짧다.
- */
-export function deathSceneMs({ cause, team, isHunter }: PublicDeath) {
-  const pose = isHunter
-    ? SHOT_SCENE.weaponFadeMs
-    : DEATH_SCENE.tipMs + DEATH_SCENE.settleMs;
-  const announce = !isHunter && team ? ANNOUNCEMENT_TOTAL_MS : 0;
-  return FOCUS_FRAME_MS + deathEffectMs(cause) + pose + announce;
-}
-
-/**
- * NIGHT_RESULT 연출 전체 시간. 치료(고유 인원)와 사망을 모두 차례로 보여 준다.
- * 사용자가 알림창을 눌러 일찍 닫으면 이보다 짧아질 수 있으므로 상한으로 쓴다.
- */
-export function nightResultSceneMs({
-  lastNightDeaths,
-  protectedId,
-  healedIds,
-}: PublicNightResult) {
-  const savedCount = new Set(
-    protectedId ? [protectedId, ...healedIds] : healedIds,
-  ).size;
-  const deathsMs = lastNightDeaths.reduce(
-    (sum, death) => sum + deathSceneMs(death),
-    0,
-  );
-  return savedCount * HEAL_SCENE_MS + deathsMs;
-}
-
-/**
- * VOTE_RESULT 연출 전체 시간. 처형자가 있으면 사망 연출, 없으면 "아무도 처형되지 않았습니다" 알림창이 뜬다.
- * 사용자가 알림창을 눌러 일찍 닫으면 이보다 짧아질 수 있으므로 상한으로 쓴다.
- */
-export function voteResultSceneMs({ killed }: PublicVoteResult) {
-  return killed ? deathSceneMs(killed) : ANNOUNCEMENT_TOTAL_MS;
-}
-
-/** 독재자 시장 취임 연출 시간. 잠시 기다린 뒤 금빛 효과(도중에 이름표 별이 뜬다)가 끝나고 머문다. */
-export const MAYOR_INAUGURATION_SCENE_MS =
-  MAYOR_INAUGURATION.delayMs +
-  MAYOR_INAUGURATION.durationMs +
-  Math.max(MAYOR_INAUGURATION.lifespan.max, MAYOR_INAUGURATION.glowOutMs) +
-  SHOT_SCENE.holdMs;
-
-/**
- * HUNTER_RESULT / DICTATOR_RESULT 연출 전체 시간(playShotResult).
- * 겨눔 → 발사와 피격(동시) → 머무름 → 사격자 정리 → 머무름 → (독재자 사격 성공 시) 시장 취임 → 사망자 진영 알림 순서다.
- * 사격하지 않았으면 발사와 피격은 없다.
- * 사격자 정리는 역효과면 총이 터지고 쓰러지며, 아니면 총을 내려놓고 사냥꾼만 쓰러진다(독재자는 살아 있다).
- * 진영 알림은 블라인드 모드(team이 null)와 사격자 본인(역효과), 독재자에게 맞은 사냥꾼에게는 없다.
- * reducedMotion이면 사격 연출을 건너뛰므로 이보다 짧다.
- */
-export function shotResultSceneMs(
-  { shooterId, targetId, deaths }: PublicShotResult,
-  phase: Phase,
-) {
-  const backfire = deaths.find(({ playerId }) => playerId === shooterId);
-  const hits = deaths.filter(({ playerId }) => playerId !== shooterId);
-  const collapseMs = DEATH_SCENE.tipMs + DEATH_SCENE.settleMs;
-
-  // 발사 반동과 피격자의 효과·쓰러짐은 동시에 진행되므로 가장 긴 쪽만 센다.
-  // 독재자에게 맞은 사냥꾼은 쓰러지는 대신 장총을 든다.
-  const fireMs = targetId
-    ? Math.max(
-        SHOT_SCENE.recoilMs + SHOT_SCENE.recoilReturnMs,
-        ...hits.map(
-          ({ cause, isHunter }) =>
-            deathEffectMs(cause) +
-            (isHunter ? SHOT_SCENE.weaponFadeMs : collapseMs),
-        ),
-      )
-    : 0;
-  const shooterMs = backfire
-    ? deathEffectMs(backfire.cause) + collapseMs
-    : SHOT_SCENE.weaponFadeMs +
-      (SHOT_RESULT_WEAPONS[phase] === 'hunterGun' ? collapseMs : 0);
-  // 독재자가 시민이 아닌 대상을 쏘면(역효과 없음) 시장이 된다.
-  const inaugurationMs =
-    phase === 'DICTATOR_RESULT' && targetId && !backfire
-      ? MAYOR_INAUGURATION_SCENE_MS
-      : 0;
-  const announceMs =
-    hits.filter(({ team, isHunter }) => team && !isHunter).length *
-    ANNOUNCEMENT_TOTAL_MS;
-
-  return (
-    SHOT_SCENE.aimHoldMs +
-    fireMs +
-    SHOT_SCENE.holdMs +
-    shooterMs +
-    SHOT_SCENE.holdMs +
-    inaugurationMs +
-    announceMs
-  );
-}
-
-/** 마법사 보호 공지 연출 시간. 섬광 → 결계 퍼짐 → 머무름 → 별가루로 부서진 뒤 알림창이 뜬다. */
-export const WIZARD_SHIELD_SCENE_MS =
-  WIZARD_SHIELD.flash.inMs +
-  WIZARD_SHIELD.spreadMs +
-  WIZARD_SHIELD.holdMs +
-  Math.max(WIZARD_SHIELD.shatterMs, WIZARD_SHIELD.particles.lifespan.max) +
-  ANNOUNCEMENT_TOTAL_MS;
-
-/** 감염 공지 연출 시간. 안개가 깔렸다 걷힌 뒤 알림창이 뜬다. */
-export const INFECTION_SCENE_MS =
-  INFECTION.fadeInMs +
-  INFECTION.holdMs +
-  INFECTION.fadeOutMs +
-  ANNOUNCEMENT_TOTAL_MS;
-
-/** 밀고자 공개 1건의 연출 시간. 카메라를 당겨 빛기둥을 보여 주고, 되돌린 뒤 진영·직업 알림창이 뜬다. */
-export const INFORMANT_SCENE_MS =
-  FOCUS_FRAME_MS +
-  REVEAL.inMs +
-  REVEAL.holdMs +
-  REVEAL.outMs +
-  ANNOUNCEMENT_TOTAL_MS;
-
-/** 엔지니어 감지 결과 연출 시간. 카메라를 당겨 장비가 떨어지는 모습을 보여 주고 되돌린다. 알림창은 띄우지 않는다. */
-export const ENGINEER_SCENE_MS =
-  DEATH_SCENE.focusMs +
-  ENGINEER_DEVICE.dropMs +
-  ENGINEER_SCENE.holdMs +
-  DEATH_SCENE.returnMs;
-
-/** 용의자 1명의 연출 시간. 카메라를 옮기고 팻말이 날아와 붙은 뒤 머문다. */
-const SUSPECT_SCENE_MS =
-  DETECTIVE_SCENE.panMs +
-  DETECTIVE_SCENE.signDelayMs +
-  SUSPECT_SIGN.slapInMs +
-  SUSPECT_SIGN.squashMs * 2 +
-  DETECTIVE_SCENE.signHoldMs;
-
-/**
- * 탐정 공개 1건의 연출 시간. 탐정에게 카메라를 당겨 돋보기를 띄우고, 용의자에게 차례로 팻말을 붙인 뒤 카메라를 되돌린다.
- * 용의자가 2명이면 5,460ms, 1명이면 3,930ms다. 서버는 용의자 수와 관계없이 1건당 5,500ms를 잡는다.
- */
-export function detectiveSceneMs({ suspectIds }: DetectiveReveal) {
-  return (
-    DEATH_SCENE.focusMs +
-    DETECTIVE_MARK.popMs +
-    DETECTIVE_SCENE.markHoldMs +
-    suspectIds.length * SUSPECT_SCENE_MS +
-    DEATH_SCENE.returnMs
-  );
-}
-
-/**
- * DAY_ANNOUNCE 연출 전체 시간. 마법사 보호 → 감염 공지 → 밀고자 공개(차례로) → 엔지니어 감지 결과 → 탐정 공개(차례로) 순서다.
- * 엔지니어 장비는 게임당 하나뿐이다.
- * 사용자가 알림창을 눌러 일찍 닫으면 이보다 짧아질 수 있으므로 상한으로 쓴다.
- * reducedMotion이면 카메라·효과를 건너뛰므로 이보다 짧다.
- */
-export function dayAnnounceSceneMs({
-  wizardShieldNotice,
-  infectionNotice,
-  informantReveals,
-  engineerDetections,
-  detectiveReveals,
-}: {
-  wizardShieldNotice: boolean;
-  infectionNotice: boolean;
-  informantReveals: InformantReveal[];
-  engineerDetections: EngineerDetection[];
-  detectiveReveals: DetectiveReveal[];
-}) {
-  return (
-    (wizardShieldNotice ? WIZARD_SHIELD_SCENE_MS : 0) +
-    (infectionNotice ? INFECTION_SCENE_MS : 0) +
-    informantReveals.length * INFORMANT_SCENE_MS +
-    (engineerDetections.length > 0 ? ENGINEER_SCENE_MS : 0) +
-    detectiveReveals.reduce((sum, reveal) => sum + detectiveSceneMs(reveal), 0)
-  );
-}
 
 /** 배경음 음량 (0~1). 효과음(1)이 묻히지 않도록 낮춘다. */
 export const BGM_VOLUME = 0.35;

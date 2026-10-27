@@ -7,6 +7,7 @@ import type {
   Phase,
   PlayerId,
   PublicNightResult,
+  PublicGameState,
   PublicPlayer,
   PublicShotResult,
   PublicVoteResult,
@@ -76,6 +77,11 @@ export interface VillageRegistry {
    */
   detectiveReveals: DetectiveReveal[];
   /**
+   * DAY 페이즈에 카우보이 올가미에 묶여 투표할 수 없는 플레이어. 낮 투표 시작 알림이 닫히면 올가미가 날아와
+   * 몸통에 감기고, DAY 내내 밧줄을 두른다. 서버가 DAY 밖에서는 비우므로 VOTE_RESULT가 되면 풀린다.
+   */
+  lassoedIds: PlayerId[];
+  /**
    * 내가 늑대 진영(하얀 늑대 포함)이면 서로 아는 늑대 진영 플레이어. 페이즈와 관계없이 이름을 붉은 글자로 그린다.
    * 늑대 진영이 아니면 빈 배열.
    */
@@ -99,6 +105,11 @@ export interface VillageRegistry {
   gameRoles: RoleId[];
   /** 진영별 인원 수. 직업 목록의 진영 아이콘 모서리에 뱃지로 보여 준다. null이면 뱃지를 숨긴다. */
   teamCounts: Record<Team, number> | null;
+  /**
+   * 현재 진영 기준 생존 인원(사망·감염 반영). 진영 목록 아이콘 모서리 뱃지에 보여 준다.
+   * 블라인드 모드면 null이며, 그때는 teamCounts(전체 인원)를 대신 보여 준다.
+   */
+  aliveTeamCounts: PublicGameState['aliveTeamCounts'];
   /** 사용자가 설정한 음량. 전체 음량은 사운드 매니저에, 배경음·효과음 음량은 각 소리에 곱한다. */
   volume: SoundVolume;
   /** 내 PlayerId. ROLE_REVEAL 알림창에 내 망토색 캐릭터를 그린다. */
@@ -130,12 +141,14 @@ export const REGISTRY_KEYS = {
   infectionNotice: 'infectionNotice',
   informantReveals: 'informantReveals',
   detectiveReveals: 'detectiveReveals',
+  lassoedIds: 'lassoedIds',
   knownWolfIds: 'knownWolfIds',
   targetIds: 'targetIds',
   investigations: 'investigations',
   independentKills: 'independentKills',
   gameRoles: 'gameRoles',
   teamCounts: 'teamCounts',
+  aliveTeamCounts: 'aliveTeamCounts',
   volume: 'volume',
   myId: 'myId',
   myTeam: 'myTeam',

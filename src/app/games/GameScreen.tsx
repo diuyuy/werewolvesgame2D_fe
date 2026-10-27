@@ -45,6 +45,7 @@ export default function GameScreen({
     nightInput,
     ability,
     sedated,
+    lassoed,
     isWolfVoter,
     canWolfVote,
     isShooter,
@@ -64,10 +65,12 @@ export default function GameScreen({
     infectionNotice,
     informantReveals,
     detectiveReveals,
+    lassoedIds,
     investigations,
     independentKills,
     gameRoles,
     teamCounts,
+    aliveTeamCounts,
     myId,
     myTeam,
     myRole,
@@ -76,6 +79,7 @@ export default function GameScreen({
   // 능력 사용 페이즈에는 내 능력의 대상만 고를 수 있고, 쓸 수 없거나 이미 제출했으면 아무도 고를 수 없다.
   // 사격 페이즈에는 사격자만 고를 수 있다.
   // 시장 승계 페이즈에는 아직 지명하지 않은 지명 권한자(사망한 이전 시장)만 생존자를 고를 수 있다.
+  // 낮 투표 페이즈에 올가미에 묶였으면 아무도 고를 수 없다.
   const canNominate =
     phase === 'MAYOR_SUCCESSION' &&
     mayorNomination !== null &&
@@ -89,6 +93,7 @@ export default function GameScreen({
         ? players.filter(({ alive }) => alive).map(({ id }) => id)
         : NO_TARGETS;
     }
+    if (phase === 'DAY') return lassoed ? NO_TARGETS : null;
     if (phase !== 'NIGHT_ABILITY') return null;
     if (!ability?.availableTonight || sedated || nightInput.ready) {
       return [];
@@ -102,6 +107,7 @@ export default function GameScreen({
     phase,
     isShooter,
     canNominate,
+    lassoed,
     ability,
     sedated,
     nightInput.ready,
@@ -148,10 +154,12 @@ export default function GameScreen({
     infectionNotice,
     informantReveals,
     detectiveReveals,
+    lassoedIds,
     investigations,
     independentKills,
     gameRoles,
     teamCounts,
+    aliveTeamCounts,
     selectedTargetId,
     myVote: highlightedVote(phase, {
       myVote,
@@ -202,8 +210,11 @@ export default function GameScreen({
   const isMayorElection = phase === 'MAYOR_ELECTION';
   // 늑대 투표는 늑대 진영에게만 투표하기 버튼을 보여 주며, 건너뛸 수 없다.
   const isWolfVoting = phase === 'WOLF_VOTE' && canWolfVote;
+  // 올가미에 묶이면 낮 투표(건너뛰기 포함)를 할 수 없다.
+  const isDayLassoed = !isDead && phase === 'DAY' && lassoed;
   const isVoting =
-    !isDead && (phase === 'DAY' || isMayorElection || isWolfVoting);
+    !isDead &&
+    ((phase === 'DAY' && !lassoed) || isMayorElection || isWolfVoting);
   const canSkip = phase === 'DAY';
   // 마취된 늑대는 투표하기 버튼 대신 마취 안내를 본다.
   const isWolfVoteSedated =
@@ -275,6 +286,10 @@ export default function GameScreen({
 
       {isWolfVoteSedated && (
         <BottomNotice>마취되어 오늘 밤에는 투표할 수 없습니다.</BottomNotice>
+      )}
+
+      {isDayLassoed && (
+        <BottomNotice>올가미에 묶여 오늘은 투표할 수 없습니다.</BottomNotice>
       )}
 
       <NominateControl

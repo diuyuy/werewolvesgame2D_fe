@@ -1,10 +1,10 @@
 import {
   GAME_EVENTS,
   REGISTRY_KEYS,
-  type SettingsAnchor,
   RENDER_SCALE,
   WORLD_HEIGHT,
   WORLD_WIDTH,
+  type SettingsAnchor,
 } from '@/game/bridge';
 import { readSafeAreaInsets } from '@/lib/safe-area';
 import type {
@@ -23,6 +23,7 @@ import {
   DETECTIVE_SCENE,
   ENGINEER_DEVICE,
   ENGINEER_SCENE,
+  LASSO,
   MAYOR_INAUGURATION,
   PHASE_CLOCK,
   PHASE_START_AUTO_CLOSE_MS,
@@ -53,7 +54,7 @@ import { NightOverlay } from './objects/NightOverlay';
 import { PhaseClock } from './objects/PhaseClock';
 import type { Proposer } from './objects/ProposalFlags';
 import { playRevealEffect } from './objects/RevealEffect';
-import { RoleList, roleEntries, teamEntries } from './objects/RoleList';
+import { roleEntries, RoleList, teamEntries } from './objects/RoleList';
 import { SeatView } from './objects/SeatView';
 import { SettingsButton } from './objects/SettingsButton';
 import { playWizardShieldEffect } from './objects/WizardShieldEffect';
@@ -131,6 +132,14 @@ export class VillageScene extends Phaser.Scene {
    */
   private unrevealedDetectiveIds = new Set<PlayerId>();
   private unrevealedSuspectIds = new Set<PlayerId>();
+  /**
+   * 올가미 연출 차례가 오지 않은 플레이어. 그동안은 밧줄을 두르지 않는다. 페이즈가 바뀌면 비운다.
+   */
+  private unrevealedLassoIds = new Set<PlayerId>();
+  /** 이번 DAY 페이즈에 올가미 연출을 이미 시작했는지. 페이즈가 바뀌면 초기화한다. */
+  private lassoPlayed = false;
+  /** 이번 페이즈 시작 알림창이 닫히면 resolve된다. 알림창이 없는 페이즈면 바로 resolve된다. */
+  private phaseStartClosed: Promise<void> = Promise.resolve();
   /** 이번 DAY_ANNOUNCE 연출에서 엔지니어 장비를 보여 줄 차례가 왔는지. 페이즈가 바뀌면 초기화한다. */
   private devicesRevealed = false;
   /** 이번 ROLE_REVEAL 페이즈에 내 직업을 이미 알렸는지. 페이즈가 바뀌면 초기화한다. */
@@ -318,7 +327,7 @@ export class VillageScene extends Phaser.Scene {
   }
 
   /**
-   * 직업 구성·인원·내 직업이 바뀌면 진영·직업 목록을 새로 만든다. 월드 카메라가 무시하도록 만든 직후에 지정한다.
+   * 직업 구성·인원·생존 인원·내 직업이 바뀌면 진영·직업 목록을 새로 만든다. 월드 카메라가 무시하도록 만든 직후에 지정한다.
    * (HUD 카메라는 월드 오브젝트만 무시하므로 새 목록은 그대로 보인다.)
    * 직업 목록을 접어 둔 상태는 새 목록에도 이어 간다.
    */
@@ -444,6 +453,7 @@ export class VillageScene extends Phaser.Scene {
       this.updateDevices(true);
       this.playRoleReveal();
       this.playPhaseStart();
+      void this.playLasso();
       void this.playMayorResult();
       void this.playMayorSuccessionResult();
       void this.playNightResult();
@@ -468,6 +478,9 @@ export class VillageScene extends Phaser.Scene {
     } else if (key === REGISTRY_KEYS.engineerDetections) {
       void this.playDayAnnounce();
       this.updateDevices(true);
+    } else if (key === REGISTRY_KEYS.lassoedIds) {
+      void this.playLasso();
+      this.updateSeats();
     } else if (key === REGISTRY_KEYS.wizardShieldNotice) {
       void this.playDayAnnounce();
     } else if (
@@ -479,7 +492,8 @@ export class VillageScene extends Phaser.Scene {
       this.updateSeats();
     } else if (
       key === REGISTRY_KEYS.gameRoles ||
-      key === REGISTRY_KEYS.teamCounts
+      key === REGISTRY_KEYS.teamCounts ||
+      key === REGISTRY_KEYS.aliveTeamCounts
     ) {
       this.rebuildRoleLists();
     } else if (key === REGISTRY_KEYS.phaseEndsAt) {
@@ -528,9 +542,43 @@ export class VillageScene extends Phaser.Scene {
   private playPhaseStart() {
     const { phase } = readVillageState(this.registry);
     const title = phase ? PHASE_START_TITLES[phase] : undefined;
-    if (!title) return;
+    if (!title) {
+      this.phaseStartClosed = Promise.resolve();
+      return;
+    }
 
-    void this.announce({ title, autoCloseMs: PHASE_START_AUTO_CLOSE_MS });
+    this.phaseStartClosed = this.announce({
+      title,
+      autoCloseMs: PHASE_START_AUTO_CLOSE_MS,
+    });
+  }
+
+  /**
+   * DAY 페이즈에 낮 투표 시작 알림창이 닫히면 올가미에 묶인 플레이어에게 올가미가 날아와 몸통에 감긴다.
+   * 연출 중에도 투표할 수 있도록 결과 연출처럼 타이머를 숨기거나 카메라를 당기지 않는다.
+   * 페이즈와 올가미 대상 중 어느 쪽이 먼저 들어와도 둘 다 갖춰지면 한 번만 시작한다.
+   */
+  private async playLasso() {
+    const { phase, lassoedIds } = readVillageState(this.registry);
+    if (phase !== 'DAY' || lassoedIds.length === 0 || this.lassoPlayed) return;
+
+    this.lassoPlayed = true;
+    if (this.reducedMotion) return;
+
+    const id = this.sequenceId;
+    lassoedIds.forEach((playerId) => this.unrevealedLassoIds.add(playerId));
+    this.updateSeats();
+    await this.phaseStartClosed;
+    await this.wait(LASSO.delayMs);
+    // 그동안 페이즈가 바뀌었으면 cancelSequence가 이미 목록을 비웠다.
+    if (id !== this.sequenceId) return;
+
+    this.unrevealedLassoIds.clear();
+    this.updateSeats();
+    // 밧줄을 두르는 동안 좌석이 다시 만들어졌을 수 있으므로 좌석은 지금 찾는다.
+    await Promise.all(
+      lassoedIds.map((playerId) => this.seats.get(playerId)?.throwLasso()),
+    );
   }
 
   /**
@@ -898,7 +946,7 @@ export class VillageScene extends Phaser.Scene {
   /**
    * 진행 중인 결과 연출을 멈추고 연출이 바꿔 둔 카메라·타이머를 되돌린다.
    * 아직 연출하지 못한 사망자는 바로 쓰러진 모습으로, 밀고자 공개 대상은 바로 직업 표시를 띄운 모습으로,
-   * 탐정·용의자는 바로 돋보기·팻말을 단 모습으로 그리도록 목록을 비운다.
+   * 탐정·용의자는 바로 돋보기·팻말을 단 모습으로, 올가미 대상은 바로 밧줄을 두른 모습으로 그리도록 목록을 비운다.
    * 이미 띄운 알림창은 스스로 줄을 세우므로 그대로 둔다.
    */
   private cancelSequence() {
@@ -908,6 +956,8 @@ export class VillageScene extends Phaser.Scene {
     this.unrevealedInformantIds.clear();
     this.unrevealedDetectiveIds.clear();
     this.unrevealedSuspectIds.clear();
+    this.unrevealedLassoIds.clear();
+    this.lassoPlayed = false;
     this.devicesRevealed = false;
     this.standingHunterId = null;
     this.shotFacing = null;
@@ -1231,6 +1281,7 @@ export class VillageScene extends Phaser.Scene {
       independentKills,
       informantReveals,
       detectiveReveals,
+      lassoedIds,
       wolfProposals,
       players,
       myId,
@@ -1299,6 +1350,9 @@ export class VillageScene extends Phaser.Scene {
         investigation: investigated.get(playerId) ?? null,
         detective: detectiveIds.has(playerId),
         suspect: suspectIds.has(playerId),
+        lassoed:
+          lassoedIds.includes(playerId) &&
+          !this.unrevealedLassoIds.has(playerId),
         proposers: proposersByTarget.get(playerId) ?? NO_PROPOSERS,
       });
     });

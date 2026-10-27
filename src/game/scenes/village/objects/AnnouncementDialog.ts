@@ -6,6 +6,7 @@ import type {
   IndependentRole,
   InformantReveal,
   PublicPlayer,
+  PublicTeam,
   RoleId,
   Team,
 } from '@/types/types';
@@ -51,6 +52,13 @@ const TEAM_LABELS: Record<Team, { text: string; color: string; icon: string }> =
       icon: ICON_TEXTURES.wizard,
     },
   };
+
+/** 회색 늑대가 진영을 숨긴 사망자를 알리는 강조 문구. */
+const UNKNOWN_TEAM_LABEL: NonNullable<AnnouncementContent['label']> = {
+  text: '알 수 없음',
+  color: '--lantern',
+  icon: ICON_TEXTURES.unknown,
+};
 
 /** 독립 진영은 직업이 곧 진영이므로 "독립" 대신 직업 이름과 아이콘으로 알린다. */
 function independentRoleLabel(
@@ -135,18 +143,21 @@ export function informantRevealContent(
   };
 }
 
-/** 사망한 플레이어의 진영을 알리는 내용. */
+/** 사망한 플레이어의 진영을 알리는 내용. 회색 늑대가 숨긴 진영은 "알 수 없음"으로 알린다. */
 export function teamRevealContent(
   player: PublicPlayer,
-  team: Team,
+  team: PublicTeam,
   independentRole: IndependentRole | null,
 ): AnnouncementContent {
   return {
     title: `${player.nickname}의 진영은`,
     character: { cloak: player.color, dead: true },
-    label: independentRole
-      ? independentRoleLabel(independentRole)
-      : TEAM_LABELS[team],
+    label:
+      team === 'unknown'
+        ? UNKNOWN_TEAM_LABEL
+        : independentRole
+          ? independentRoleLabel(independentRole)
+          : TEAM_LABELS[team],
   };
 }
 
