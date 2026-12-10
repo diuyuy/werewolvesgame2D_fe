@@ -25,8 +25,7 @@
 
 ## 프로젝트 소개
 
-여러 사람이 모여 플레이하는 실시간 멀티플레이 늑대인간 게임입니다.
-플레이어는 **시민 / 늑대인간 / 독립** 진영 중 하나에 무작위로 배정되고, 밤에는 능력을 쓰고 낮에는 토론과 투표로 상대 진영을 찾아내 제거합니다.
+여러 사람이 모여 플레이하는 실시간 멀티플레이 늑대인간(마피아) 게임입니다. 플레이어는 시민 / 늑대인간 / 독립 진영 중 하나에 무작위로 배정됩니다. 늑대인간은 밤에 시민 1명을 투표로 제거할 수 있으며, 시민들은 낮에 토론과 투표로 늑대인간을 찾아내 제거할 수 있습니다.
 
 이 저장소는 게임 클라이언트이며 아래 원칙을 따릅니다.
 
@@ -197,12 +196,11 @@ React와 Phaser는 `game/bridge.ts`에 정의한 규약으로만 통신합니다
 | React → Phaser | `game.registry` | 플레이어 목록, 페이즈, 투표 현황, 밤·투표·사격 결과, 음량 등 |
 | Phaser → React | `game.events`   | 그루터기(플레이어) 클릭, 설정 버튼 클릭                      |
 
-씬은 상태를 직접 갖지 않고 registry 값만 그립니다. 바뀐 키만 정해진 순서로 넣는 방식은 [기술적 도전과 해결 1](#1-react-상태와-phaser-씬의-동기화)에서 자세히 다룹니다.
+씬은 상태를 직접 갖지 않고 registry 값만 그립니다.
 
 ### 연결과 재접속
 
-소켓은 방 화면에 있는 동안만 연결하고, 화면을 벗어나면 연결을 끊고 방 관련 스토어를 초기화합니다. 연결될 때마다 서버에서 전체 상태를 다시 받아 복구합니다. 세션 유지와 시계 보정까지 포함한 자세한 내용은 [기술적 도전과 해결 3](#3-재접속과-새로고침-시-상태-복원)에서 다룹니다.
-
+소켓은 방 화면에 있는 동안만 연결하고, 화면을 벗어나면 연결을 끊고 방 관련 스토어를 초기화합니다. 연결될 때마다 서버에서 전체 상태를 다시 받아 복구합니다.
 <br>
 
 ## 기술적 도전과 해결
@@ -211,7 +209,7 @@ React와 Phaser는 `game/bridge.ts`에 정의한 규약으로만 통신합니다
 
 **문제**
 
-게임 상태는 React 쪽(Zustand)이 갖고 있지만 마을과 캐릭터는 Phaser 캔버스가 그립니다. 두 쪽은 렌더링 방식이 달라서 상태를 그대로 넘기면 두 가지 문제가 생겼습니다.
+게임 상태는 React 쪽(Zustand)이 갖고 있지만 마을과 캐릭터는 Phaser 캔버스가 그립니다. 둘은 렌더링 방식이 달라서 상태를 그대로 넘기면 두 가지 문제가 생겼습니다.
 
 - **불필요한 재실행**: Phaser의 `registry.set`은 값이 같아도 `changedata` 핸들러를 다시 실행합니다. React가 리렌더될 때마다 모든 값을 넣으면 좌석이 다시 만들어지거나 같은 연출이 다시 시작됩니다.
 - **값을 넣는 순서**: 씬은 키마다 다르게 반응합니다. 예를 들어 `phase`가 `NIGHT_RESULT`로 바뀌면 곧바로 밤 결과 연출을 시작합니다. 이때 `lastNightResult`가 아직 들어오지 않았다면 연출이 이전 결과나 빈 값을 읽습니다.
@@ -221,32 +219,6 @@ React와 Phaser는 `game/bridge.ts`에 정의한 규약으로만 통신합니다
 - React와 Phaser가 주고받는 값을 `game/bridge.ts` 한 곳에 규약으로 정의했습니다. React → Phaser는 `game.registry`, Phaser → React는 `game.events`로만 통신합니다.
 - `useVillageRegistry`가 이전에 넣은 값과 `Object.is`로 비교해 **바뀐 키만** registry에 넣습니다. 비교가 제대로 되도록 배열·객체 값은 `useMemo`나 상수로 만들어 참조를 유지했습니다.
 - 키를 넣는 순서를 `SYNC_ORDER`로 고정했습니다. 결과 데이터와 내 정보는 `phase`보다 먼저, 사격자 정보는 `phase`보다 뒤에 넣습니다.
-- 새 키를 추가하고 순서 목록에 넣는 것을 잊지 않도록, 빠진 키가 있으면 타입 오류가 나게 만들었습니다.
-
-```ts
-/** 키를 빠짐없이 담았는지 타입으로 확인한다. 빠진 키가 있으면 인자가 never가 되어 타입 오류가 난다. */
-function syncOrder<const K extends readonly (keyof VillageRegistry)[]>(
-  keys: Exclude<keyof VillageRegistry, K[number]> extends never ? K : never,
-) {
-  return keys;
-}
-
-const SYNC_ORDER = syncOrder([
-  'voteTally',
-  'players',
-  'lastNightResult',
-  // ...결과 데이터는 phase보다 먼저
-  'phase',
-  'shooterId', // 사격자는 phase 뒤에
-  // ...
-]);
-
-// 바뀐 키만, 정해진 순서대로 넣는다.
-for (const key of SYNC_ORDER) {
-  if (prev && Object.is(prev[key], state[key])) continue;
-  game.registry.set(key, state[key]);
-}
-```
 
 **결과**
 
@@ -258,7 +230,7 @@ for (const key of SYNC_ORDER) {
 
 **문제**
 
-게임 한 판이 길고 모바일 플레이가 많아서, 네트워크 전환이나 화면 꺼짐으로 연결이 자주 끊깁니다. 끊긴 동안 놓친 이벤트를 하나씩 다시 받아 맞추는 방식은 이벤트 종류가 많아 복잡하고 오류가 나기 쉬웠습니다. 기기마다 시계가 달라서 페이즈 타이머가 플레이어마다 다르게 보이는 문제도 있었습니다.
+게임 한 판의 플레이 시간이 길고 모바일로도 플레이도 할 수 있어서 네트워크 전환이나 화면 꺼짐으로 연결이 자주 끊길 수 있습니다. 연결이 끊긴 동안 놓친 이벤트를 하나씩 다시 받아 맞추는 방식은 이벤트 종류가 많아 복잡하고 오류가 나기 쉬웠습니다. 또한, 기기마다 시계가 달라서 페이즈 타이머가 플레이어마다 다르게 보이는 문제도 있었습니다.
 
 **해결**
 
@@ -272,7 +244,6 @@ export const socket = io(API_BASE_URL, {
   autoConnect: false,
   transports: ['websocket', 'polling'],
   tryAllTransports: true,
-  // 재연결할 때마다 다시 호출되므로 항상 최신 세션 토큰을 보낸다.
   auth: (cb) =>
     cb({
       sessionToken: useSessionStore.getState().session?.sessionToken ?? '',
